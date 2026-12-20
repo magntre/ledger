@@ -54,6 +54,14 @@ public sealed class TestCluster : IAsyncDisposable
         return name;
     }
 
+    public async Task<string> CreateEmptyDatabaseAsync(CancellationToken cancellationToken)
+    {
+        await EnsureReadyAsync();
+        var name = $"magntre_test_{Guid.NewGuid():N}";
+        await ExecuteAsync($"CREATE DATABASE \"{name}\" TEMPLATE template0 OWNER {MigratorRole}", cancellationToken);
+        return name;
+    }
+
     public Task DropDatabaseAsync(string name) =>
         ExecuteAsync($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)", CancellationToken.None);
 
@@ -84,7 +92,7 @@ public sealed class TestCluster : IAsyncDisposable
         await context.Database.MigrateAsync(cancel);
     }
 
-    private async Task ExecuteAsync(string sql, CancellationToken cancellationToken)
+    public async Task ExecuteAsync(string sql, CancellationToken cancellationToken)
     {
         await using var connection = new NpgsqlConnection(ConnectionString("postgres"));
         await connection.OpenAsync(cancellationToken);
