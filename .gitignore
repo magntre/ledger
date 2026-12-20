@@ -9,3 +9,7 @@
 bin/
 obj/
 TestResults/
+
+# Local environment files for docker compose (may hold connection strings)
+.env
+.env.*

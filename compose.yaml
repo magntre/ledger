@@ -35,6 +35,8 @@ services:
     networks: [default, db]
     environment:
       MAGNTRE_TEST_DATABASE: Host=postgres;Username=postgres;Database=postgres
+      MAGNTRE_MIGRATOR_CONNECTION: ${MAGNTRE_MIGRATOR_CONNECTION:-}
+      MAGNTRE_MIGRATOR_STATEMENT_TIMEOUT: ${MAGNTRE_MIGRATOR_STATEMENT_TIMEOUT:-}
 
   postgres:
     image: postgres:19.0
