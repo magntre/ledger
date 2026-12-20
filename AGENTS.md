@@ -32,12 +32,19 @@ them.
 - Run `dotnet`, `buf` and similar tools only through the project's Docker
   wrapper, never directly on the host.
 - Do not add comments to code: names and structure should say it, and comments go stale.
+- Keep tests and CI fast, because every contributor waits for them on every
+  change: unit tests first, a database test only when nothing else can show the
+  behaviour, and a CI run within two minutes. Anything that adds noticeable time
+  to either needs a stated reason (`docs/dev/`).
 - Prefer built-in libraries. A new NuGet package needs a stated reason and a
   license check (see `docs/dev/`).
 - Keep modules and PRs small. Vertical slices per feature, not horizontal
   layers.
 - Ask before any architectural decision not already covered by an ADR in
   `docs/architecture/`.
+- If the existing code makes a task awkward, say so and suggest changing it, as
+  a preparatory pull request of its own. Do not bend new work around structure
+  that should move.
 
 ## Where to look
 

@@ -35,6 +35,11 @@ branch protection setting in GitHub, not part of this repository. Every run
 downloads the NuGet packages and the container images again, so runs are slower
 than local ones.
 
+CI has a time budget (see Database tests below), and every contributor waits
+for CI and for the test run on every change. A change that adds noticeable time
+to either (a database test, a wait or timeout a test runs into, a new step, a
+slower restore) says in its pull request why it is worth it.
+
 ## Database tests
 
 Tests are unit tests wherever that is possible. A test that connects to Postgres
