@@ -129,10 +129,7 @@ public static class SchemaMigrator
     internal static string Describe(Exception exception, string step, string? inProgress, IReadOnlyCollection<string> pending, MigrationRequest request)
     {
         var postgres = exception as PostgresException ?? exception.InnerException as PostgresException;
-        var reason = postgres is null
-            ? Chain(exception)
-            : $"{postgres.SqlState} {postgres.MessageText}";
-        return $"Failed while {step}: {reason}.{Remaining(pending)} {Effect(inProgress)} {Advice(postgres?.SqlState)} Lock timeout {(int)LockTimeout.TotalSeconds} s, statement timeout {(int)request.StatementTimeout.TotalSeconds} s.";
+        return $"Failed while {step}: {FailureText.Reason(exception)}.{Remaining(pending)} {Effect(inProgress)} {Advice(postgres?.SqlState)} Lock timeout {(int)LockTimeout.TotalSeconds} s, statement timeout {(int)request.StatementTimeout.TotalSeconds} s.";
     }
 
     private static string Advice(string? sqlState) =>
@@ -159,21 +156,6 @@ public static class SchemaMigrator
         new(CoreDbContext.CreateOptions(connection, ClientCommandTimeout(request)), tenant: null);
 
     internal static TimeSpan ClientCommandTimeout(MigrationRequest request) => request.StatementTimeout + ClientGrace;
-
-    private static string Chain(Exception exception)
-    {
-        var messages = new List<string>();
-        for (var next = exception; next is not null; next = next.InnerException)
-        {
-            var message = next.Message.TrimEnd('.');
-            if (!messages.Contains(message))
-            {
-                messages.Add(message);
-            }
-        }
-
-        return string.Join(": ", messages);
-    }
 
     private static async Task<bool> SetLimitsAsync(NpgsqlConnection connection, TimeSpan statementTimeout, CancellationToken cancellationToken)
     {

@@ -83,7 +83,7 @@ start Postgres.
 
 ## Migrations
 
-Each pull request that changes the model adds a migration (ADR 0007, still proposed until the schema lock lands). They are
+Each pull request that changes the model adds a migration (ADR 0007). They are
 scaffolded with the `dotnet-ef` tool pinned in `.config/dotnet-tools.json`,
 which runs only through `./dev`: run `./dev dotnet tool restore` once (each `./dev` run is a fresh container, so
 the `dotnet-home` volume keeps the tool restore between runs), then `ef migrations add`. The tool's
@@ -131,6 +131,25 @@ where that file is readable. TLS with certificate verification (`SSL Mode=Verify
 is the default unless the string sets `SSL Mode`; the `SSL Mode=Disable` above is
 for this throwaway database only. The exit codes are in the usage text, which a run
 with no command prints, and in ADR 0007.
+
+## Running check
+
+`check` is the server's start-up check, run on its own: it confirms that the server's
+role is as required (it owns nothing and has no special attribute), that the
+migrations in the database are exactly the ones in this build, and that row-level
+security and the tenant policy are in place on every table. It changes nothing.
+The connection string is `MAGNTRE_SERVER_CONNECTION`, with the same rules as the
+migration string (no password, TLS with certificate verification by default), and the
+command refuses to run while any `MAGNTRE_MIGRATOR_*` variable is set and not blank.
+
+    MAGNTRE_SERVER_CONNECTION='Host=postgres;Database=<name>;Username=magntre_server;SSL Mode=Disable' \
+      ./dev dotnet-db run --project src/Magntre.Core.Server -- check
+
+The `dotnet-db` service passes `MAGNTRE_SERVER_CONNECTION` through from the host
+environment, as it does the migration variables, so a `check` run with
+`MAGNTRE_MIGRATOR_CONNECTION` exported is refused. Exit codes are in the usage text and in ADR 0007: 0 the database
+fits this build, 2 bad usage or configuration, 3 refused (each reason is one line,
+`refused (environment|role|history|catalog): ...`), 5 the check could not be completed.
 
 ## Build policy
 

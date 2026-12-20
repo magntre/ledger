@@ -23,13 +23,17 @@ public sealed class CommandLineTests
             return Task.FromResult(new MigrationResult(outcome, message));
         };
 
+    private static readonly Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>> NoCheck =
+        (_, _) => throw new InvalidOperationException("check must not run");
+
     private static async Task<(int Code, string Output)> RunAsync(
         string[] args,
         IReadOnlyDictionary<string, string?> environment,
-        Func<MigrationRequest, CancellationToken, Task<MigrationResult>> migrate)
+        Func<MigrationRequest, CancellationToken, Task<MigrationResult>> migrate,
+        Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>>? check = null)
     {
         var error = new StringWriter();
-        var code = await CommandLine.RunAsync(args, environment, error, migrate, TestContext.Current.CancellationToken);
+        var code = await CommandLine.RunAsync(args, environment, error, migrate, check ?? NoCheck, TestContext.Current.CancellationToken);
         return (code, error.ToString());
     }
 
@@ -90,7 +94,10 @@ public sealed class CommandLineTests
         Assert.Contains(MigrationRequest.ConnectionVariable, output, StringComparison.Ordinal);
         Assert.Contains(MigrationRequest.StatementTimeoutVariable, output, StringComparison.Ordinal);
         Assert.Contains("exit codes:", output, StringComparison.Ordinal);
-        foreach (var row in new[] { "0  done", "1  failed", "2  bad usage", "3  refused", "4  another migrate" })
+        Assert.Contains("usage: Magntre.Core.Server migrate", output, StringComparison.Ordinal);
+        Assert.Contains("Magntre.Core.Server check", output, StringComparison.Ordinal);
+        Assert.Contains(SchemaLockRequest.ConnectionVariable, output, StringComparison.Ordinal);
+        foreach (var row in new[] { "0  done", "1  migrate failed", "2  bad usage", "3  refused", "4  another migrate", "5  check could not be completed" })
         {
             Assert.Contains(row, output, StringComparison.Ordinal);
         }
@@ -187,8 +194,158 @@ public sealed class CommandLineTests
                 received = token;
                 return Task.FromResult(new MigrationResult(MigrationOutcome.Done, ""));
             },
+            NoCheck,
             source.Token);
 
         Assert.Equal(source.Token, received);
+    }
+
+    private const string ServerConnection = "Host=db;Database=core;Username=magntre_server";
+
+    private static Dictionary<string, string?> ServerEnvironment(string? connection = ServerConnection, params (string Name, string? Value)[] extra)
+    {
+        var environment = new Dictionary<string, string?> { [SchemaLockRequest.ConnectionVariable] = connection };
+        foreach (var (name, value) in extra)
+        {
+            environment[name] = value;
+        }
+
+        return environment;
+    }
+
+    private static Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>> Checking(
+        SchemaLockOutcome outcome,
+        string message = "message",
+        Action<SchemaLockRequest>? seen = null) =>
+        (request, _) =>
+        {
+            seen?.Invoke(request);
+            return Task.FromResult(new SchemaLockResult(outcome, message));
+        };
+
+    private static Func<MigrationRequest, CancellationToken, Task<MigrationResult>> NoMigration { get; } =
+        (_, _) => throw new InvalidOperationException("migrate must not run");
+
+    [Theory]
+    [InlineData(SchemaLockOutcome.Passed, 0)]
+    [InlineData(SchemaLockOutcome.Refused, 3)]
+    [InlineData(SchemaLockOutcome.Failed, 5)]
+    public async Task Each_check_outcome_has_its_exit_code(SchemaLockOutcome outcome, int expected)
+    {
+        var (code, _) = await RunAsync(["check"], ServerEnvironment(), NoMigration, Checking(outcome));
+
+        Assert.Equal(expected, code);
+    }
+
+    [Fact]
+    public async Task Every_check_outcome_has_an_exit_code()
+    {
+        foreach (var outcome in Enum.GetValues<SchemaLockOutcome>())
+        {
+            var (code, _) = await RunAsync(["check"], ServerEnvironment(), NoMigration, Checking(outcome));
+
+            Assert.True(code is 0 or 3 or 5);
+        }
+    }
+
+    [Fact]
+    public async Task A_passing_check_prints_nothing_to_the_error_stream()
+    {
+        var (_, output) = await RunAsync(["check"], ServerEnvironment(), NoMigration, Checking(SchemaLockOutcome.Passed));
+
+        Assert.Equal("", output);
+    }
+
+    [Theory]
+    [InlineData(SchemaLockOutcome.Refused)]
+    [InlineData(SchemaLockOutcome.Failed)]
+    public async Task A_check_that_stops_prints_its_message(SchemaLockOutcome outcome)
+    {
+        var (_, output) = await RunAsync(["check"], ServerEnvironment(), NoMigration, Checking(outcome, "the reason"));
+
+        Assert.Contains("the reason", output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("MAGNTRE_MIGRATOR_CONNECTION")]
+    [InlineData("MAGNTRE_MIGRATOR_STATEMENT_TIMEOUT")]
+    [InlineData("MAGNTRE_MIGRATOR_SOMETHING_NEW")]
+    public async Task A_migration_variable_in_the_environment_refuses_the_check_before_it_runs(string name)
+    {
+        var (code, output) = await RunAsync(
+            ["check"],
+            ServerEnvironment(ServerConnection, (name, "sentinel-secret")),
+            NoMigration);
+
+        Assert.Equal(3, code);
+        Assert.StartsWith("refused (environment):", output, StringComparison.Ordinal);
+        Assert.Contains(name, output, StringComparison.Ordinal);
+        Assert.DoesNotContain("sentinel-secret", output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task An_empty_migration_variable_does_not_refuse_the_check(string? value)
+    {
+        var (code, _) = await RunAsync(
+            ["check"],
+            ServerEnvironment(ServerConnection, ("MAGNTRE_MIGRATOR_CONNECTION", value)),
+            NoMigration,
+            Checking(SchemaLockOutcome.Passed));
+
+        Assert.Equal(0, code);
+    }
+
+    [Fact]
+    public async Task A_variable_that_only_looks_similar_does_not_refuse_the_check()
+    {
+        var (code, _) = await RunAsync(
+            ["check"],
+            ServerEnvironment(ServerConnection, ("MAGNTRE_MIGRATORS", "x"), ("OTHER_MAGNTRE_MIGRATOR_CONNECTION", "x")),
+            NoMigration,
+            Checking(SchemaLockOutcome.Passed));
+
+        Assert.Equal(0, code);
+    }
+
+    [Fact]
+    public async Task A_missing_server_connection_is_a_usage_error()
+    {
+        var (code, output) = await RunAsync(["check"], ServerEnvironment(connection: null), NoMigration);
+
+        Assert.Equal(2, code);
+        Assert.Contains(SchemaLockRequest.ConnectionVariable, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_password_in_the_server_connection_is_refused_and_never_printed()
+    {
+        var (code, output) = await RunAsync(
+            ["check"],
+            ServerEnvironment(ServerConnection + ";Password=sentinel-secret"),
+            NoMigration);
+
+        Assert.Equal(2, code);
+        Assert.DoesNotContain("sentinel-secret", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_server_connection_reaches_the_check_with_certificate_verification_by_default()
+    {
+        SchemaLockRequest? seen = null;
+
+        await RunAsync(["check"], ServerEnvironment(), NoMigration, Checking(SchemaLockOutcome.Passed, seen: request => seen = request));
+
+        Assert.Contains("SSL Mode=VerifyFull", seen!.ConnectionString, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_migrate_command_never_runs_the_check()
+    {
+        var (code, _) = await RunAsync(["migrate"], Environment(), Returning(MigrationOutcome.Done));
+
+        Assert.Equal(0, code);
     }
 }
