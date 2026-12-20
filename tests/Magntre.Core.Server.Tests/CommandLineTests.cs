@@ -6,12 +6,11 @@ public sealed class CommandLineTests
 {
     private const string Connection = "Host=db;Database=core;Username=magntre_migrator";
 
-    private static Func<string, string?> Environment(string? connection = Connection, string? timeout = null) =>
-        name => name switch
+    private static Dictionary<string, string?> Environment(string? connection = Connection, string? timeout = null) =>
+        new()
         {
-            MigrationRequest.ConnectionVariable => connection,
-            MigrationRequest.StatementTimeoutVariable => timeout,
-            _ => null,
+            [MigrationRequest.ConnectionVariable] = connection,
+            [MigrationRequest.StatementTimeoutVariable] = timeout,
         };
 
     private static Func<MigrationRequest, CancellationToken, Task<MigrationResult>> Returning(
@@ -26,7 +25,7 @@ public sealed class CommandLineTests
 
     private static async Task<(int Code, string Output)> RunAsync(
         string[] args,
-        Func<string, string?> environment,
+        IReadOnlyDictionary<string, string?> environment,
         Func<MigrationRequest, CancellationToken, Task<MigrationResult>> migrate)
     {
         var error = new StringWriter();

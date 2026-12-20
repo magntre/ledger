@@ -35,20 +35,34 @@ internal static class CommandLine
 
     public static async Task<int> RunAsync(
         string[] args,
-        Func<string, string?> environment,
+        IReadOnlyDictionary<string, string?> environment,
         TextWriter error,
         Func<MigrationRequest, CancellationToken, Task<MigrationResult>> migrate,
         CancellationToken cancellationToken)
     {
-        if (args is not ["migrate"])
+        var commands = new Dictionary<string, Func<Task<int>>>(StringComparer.Ordinal)
+        {
+            ["migrate"] = () => MigrateAsync(environment, error, migrate, cancellationToken),
+        };
+
+        if (args is not [var name] || !commands.TryGetValue(name, out var run))
         {
             error.WriteLine(UsageText);
             return Usage;
         }
 
+        return await run();
+    }
+
+    private static async Task<int> MigrateAsync(
+        IReadOnlyDictionary<string, string?> environment,
+        TextWriter error,
+        Func<MigrationRequest, CancellationToken, Task<MigrationResult>> migrate,
+        CancellationToken cancellationToken)
+    {
         if (!MigrationRequest.TryParse(
-                environment(MigrationRequest.ConnectionVariable),
-                environment(MigrationRequest.StatementTimeoutVariable),
+                environment.GetValueOrDefault(MigrationRequest.ConnectionVariable),
+                environment.GetValueOrDefault(MigrationRequest.StatementTimeoutVariable),
                 out var request,
                 out var problem))
         {
