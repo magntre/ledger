@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Runtime.InteropServices;
 using Magntre.Core.Persistence;
 using Magntre.Core.Server;
@@ -28,9 +29,13 @@ using var loggers = LoggerFactory.Create(builder => builder
     .AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Warning));
 var logger = loggers.CreateLogger("Magntre.Core.Migrate");
 
+var environment = Environment.GetEnvironmentVariables()
+    .Cast<DictionaryEntry>()
+    .ToDictionary(entry => (string)entry.Key, entry => entry.Value as string, StringComparer.Ordinal);
+
 return await CommandLine.RunAsync(
     args,
-    Environment.GetEnvironmentVariable,
+    environment,
     Console.Error,
     (request, token) => SchemaMigrator.MigrateAsync(request, logger, token),
     cancellation.Token);

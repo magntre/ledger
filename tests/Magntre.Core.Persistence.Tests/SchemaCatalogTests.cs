@@ -10,23 +10,12 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
     [Fact]
     public async Task EveryTable_HasForcedRowLevelSecurityAndOneTenantPolicy()
     {
-        var tables = await database.QueryAsync("""
-            SELECT c.relname,
-                   c.relrowsecurity,
-                   c.relforcerowsecurity,
-                   EXISTS (SELECT 1 FROM pg_attribute a
-                           WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped),
-                   (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid),
-                   (SELECT count(*) FROM pg_policy p
-                    WHERE p.polrelid = c.oid AND p.polpermissive AND p.polcmd = '*' AND p.polroles = '{0}'
-                      AND pg_get_expr(p.polqual, p.polrelid) = '(tenant_id = ( SELECT current_tenant_id() AS current_tenant_id))'
-                      AND pg_get_expr(p.polwithcheck, p.polrelid) = '(tenant_id = ( SELECT current_tenant_id() AS current_tenant_id))')
-            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast') AND c.relkind IN ('r', 'p') AND c.relname <> '__EFMigrationsHistory'
-            """);
+        await using var connection = await database.OpenAsync();
 
-        Assert.NotEmpty(tables);
-        Assert.All(tables, table => Assert.Equal(new object[] { table[0]!, true, true, true, 1L, 1L }, table));
+        var tables = await SchemaCatalog.ReadTablesAsync(connection, TestContext.Current.CancellationToken);
+
+        Assert.Contains(tables, table => table.Name == "ledgers");
+        Assert.All(tables, table => Assert.Equal(new TableFacts(table.Name, true, true, true, 1, 1), table));
     }
 
     [Fact]
