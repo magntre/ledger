@@ -47,6 +47,14 @@ core is one application (ADR 0005), and the server project is its only executabl
   failure reports the migration, the SQLSTATE and message of the error (never its
   detail, which can hold tenant values), the migrations still pending and the
   timeouts in force.
+- The exit code is the contract with the operator's tooling, and changing it
+  follows ADR 0006: 0 done or nothing to apply; 1 failed (a migration, the
+  connection, or cancellation by an interrupt, SIGTERM or SIGHUP, which rolls back the
+  migration in progress); 2 bad usage or configuration; 3 refused (the role, or a
+  migration history that does not fit this build: ahead of it, or a pending migration
+  that sorts before an applied one); 4 another `migrate` is running. A second
+  signal ends the process at once with the system's signal status, which is outside
+  this table.
 - The code that applies the migrations and compares them with the database lives in
   the persistence project. The server project calls it.
 
@@ -110,7 +118,6 @@ core is one application (ADR 0005), and the server project is its only executabl
 
 ### Not decided here
 
-- A table of exit codes, which comes with the executable that returns them.
 - Backups, and how an operator takes and verifies one.
 - Zero-downtime upgrades, and relaxing the lock when a release is compatible with
   the one before it (ADR 0006).

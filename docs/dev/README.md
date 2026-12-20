@@ -104,6 +104,29 @@ design-time only and never reaches the server.
   then no tenant is set and the database raises. Persistence code always opens
   its own transaction, as `LedgerStore` does.
 
+## Running migrate
+
+The server project is the one executable, and `migrate` is its only command so
+far. Against the throwaway development database it needs a role and a database
+that follow ADR 0007: create the role with `CREATE ROLE magntre_migrator LOGIN`
+and the database with `CREATE DATABASE <name> OWNER magntre_migrator`, for
+example through `docker compose -f compose.yaml exec postgres psql -U postgres`
+(the tests may have created the role already). The `dotnet-db` service passes
+`MAGNTRE_MIGRATOR_CONNECTION` and `MAGNTRE_MIGRATOR_STATEMENT_TIMEOUT` (seconds, optional)
+through from the host environment, and a `.env`
+file next to `compose.yaml` is ignored by git for that purpose:
+
+    MAGNTRE_MIGRATOR_CONNECTION='Host=postgres;Database=<name>;Username=magntre_migrator;SSL Mode=Disable' \
+      ./dev dotnet-db run --project src/Magntre.Core.Server -- migrate
+
+The string has no password: it comes from a password file (`PGPASSFILE`, or the
+default pgpass location). The development database trusts connections from the
+compose network, so it needs none; against any other database, run the command
+where that file is readable. TLS with certificate verification (`SSL Mode=VerifyFull`)
+is the default unless the string sets `SSL Mode`; the `SSL Mode=Disable` above is
+for this throwaway database only. The exit codes are in the usage text, which a run
+with no command prints, and in ADR 0007.
+
 ## Build policy
 
 Set in `Directory.Build.props` and `.editorconfig`, for every project:

@@ -1,0 +1,36 @@
+using System.Runtime.InteropServices;
+using Magntre.Core.Persistence;
+using Magntre.Core.Server;
+using Microsoft.Extensions.Logging;
+
+using var cancellation = new CancellationTokenSource();
+Console.CancelKeyPress += (_, eventArgs) =>
+{
+    eventArgs.Cancel = !cancellation.IsCancellationRequested;
+    cancellation.Cancel();
+};
+void Stop(PosixSignalContext context)
+{
+    context.Cancel = !cancellation.IsCancellationRequested;
+    cancellation.Cancel();
+}
+
+using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
+using var hangup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, Stop);
+
+using var loggers = LoggerFactory.Create(builder => builder
+    .AddSimpleConsole(options =>
+    {
+        options.SingleLine = true;
+        options.UseUtcTimestamp = true;
+        options.TimestampFormat = "yyyy-MM-dd HH:mm:ss'Z' ";
+    })
+    .AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Warning));
+var logger = loggers.CreateLogger("Magntre.Core.Migrate");
+
+return await CommandLine.RunAsync(
+    args,
+    Environment.GetEnvironmentVariable,
+    Console.Error,
+    (request, token) => SchemaMigrator.MigrateAsync(request, logger, token),
+    cancellation.Token);
