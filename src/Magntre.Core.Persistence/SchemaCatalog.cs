@@ -10,8 +10,12 @@ internal sealed record TableFacts(
     long PolicyCount,
     long TenantPolicyCount);
 
+internal sealed record FunctionFacts(bool SecurityDefiner);
+
 internal static class SchemaCatalog
 {
+    public const string TenantFunction = "current_tenant_id";
+
     public const string TenantPredicate = "(tenant_id = ( SELECT current_tenant_id() AS current_tenant_id))";
 
     public static async Task<IReadOnlyList<TableFacts>> ReadTablesAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
@@ -48,5 +52,25 @@ internal static class SchemaCatalog
         }
 
         return tables;
+    }
+
+    public static async Task<IReadOnlyList<FunctionFacts>> ReadTenantFunctionsAsync(NpgsqlConnection connection, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT p.prosecdef
+            FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast') AND p.proname = @name
+            """,
+            connection);
+        command.Parameters.AddWithValue("name", TenantFunction);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var functions = new List<FunctionFacts>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            functions.Add(new FunctionFacts(reader.GetBoolean(0)));
+        }
+
+        return functions;
     }
 }

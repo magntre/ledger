@@ -1,13 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using Npgsql;
 
 namespace Magntre.Core.Persistence;
 
 public sealed record MigrationRequest(string ConnectionString, TimeSpan StatementTimeout)
 {
-    public const string ConnectionVariable = "MAGNTRE_MIGRATOR_CONNECTION";
-    public const string StatementTimeoutVariable = "MAGNTRE_MIGRATOR_STATEMENT_TIMEOUT";
+    public const string VariablePrefix = "MAGNTRE_MIGRATOR_";
+    public const string ConnectionVariable = VariablePrefix + "CONNECTION";
+    public const string StatementTimeoutVariable = VariablePrefix + "STATEMENT_TIMEOUT";
 
     public const int MaxStatementTimeoutSeconds = 7 * 24 * 60 * 60;
 
@@ -20,32 +20,9 @@ public sealed record MigrationRequest(string ConnectionString, TimeSpan Statemen
         [NotNullWhen(false)] out string? error)
     {
         request = null;
-        if (string.IsNullOrWhiteSpace(connectionString))
+        if (!ConnectionSettings.TryRead(ConnectionVariable, connectionString, out var builder, out error))
         {
-            error = $"{ConnectionVariable} is not set.";
             return false;
-        }
-
-        NpgsqlConnectionStringBuilder builder;
-        try
-        {
-            builder = new NpgsqlConnectionStringBuilder(connectionString);
-        }
-        catch (ArgumentException)
-        {
-            error = $"{ConnectionVariable} is not a valid connection string.";
-            return false;
-        }
-
-        if (!string.IsNullOrEmpty(builder.Password) || !string.IsNullOrEmpty(builder.SslPassword))
-        {
-            error = $"{ConnectionVariable} must not contain a password or a key passphrase. Pass the password in a password file (PGPASSFILE, or the default pgpass location); keep a certificate's passphrase out of the connection string.";
-            return false;
-        }
-
-        if (!builder.ShouldSerialize("SSL Mode"))
-        {
-            builder.SslMode = SslMode.VerifyFull;
         }
 
         var timeout = DefaultStatementTimeout;

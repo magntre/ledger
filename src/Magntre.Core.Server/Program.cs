@@ -28,6 +28,7 @@ using var loggers = LoggerFactory.Create(builder => builder
     })
     .AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Warning));
 var logger = loggers.CreateLogger("Magntre.Core.Migrate");
+var checkLogger = loggers.CreateLogger("Magntre.Core.Check");
 
 var environment = Environment.GetEnvironmentVariables()
     .Cast<DictionaryEntry>()
@@ -38,4 +39,5 @@ return await CommandLine.RunAsync(
     environment,
     Console.Error,
     (request, token) => SchemaMigrator.MigrateAsync(request, logger, token),
+    (request, token) => SchemaLock.CheckAsync(request, checkLogger, token),
     cancellation.Token);

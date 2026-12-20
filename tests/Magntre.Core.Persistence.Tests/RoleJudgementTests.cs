@@ -11,8 +11,9 @@ public sealed class RoleJudgementTests
         RoleRow[] memberships,
         string sessionUser = Migrator,
         string currentUser = Migrator,
-        bool serverIsMember = false) =>
-        new(sessionUser, currentUser, serverIsMember, memberships);
+        bool serverIsMember = false,
+        string[]? owned = null) =>
+        new(sessionUser, currentUser, serverIsMember, memberships, owned ?? []);
 
     [Fact]
     public void An_ordinary_role_is_accepted() =>
@@ -96,4 +97,55 @@ public sealed class RoleJudgementTests
 
         Assert.Equal(3, refusals.Count);
     }
+
+    private const string Server = "magntre_server";
+
+    [Fact]
+    public void An_ordinary_server_role_is_accepted() =>
+        Assert.Empty(RoleJudgement.ServerRefusals(Facts([Row(Server)], Server, Server)));
+
+    [Fact]
+    public void A_server_role_that_owns_something_is_refused_and_names_it() =>
+        Assert.Equal(
+            ["role magntre_server owns, or through the roles it is a member of inherits ownership of, relation ledgers, schema extra, and the server must own nothing"],
+            RoleJudgement.ServerRefusals(Facts([Row(Server)], Server, Server, owned: ["relation ledgers", "schema extra"])));
+
+    [Fact]
+    public void The_migration_role_is_refused_as_the_server_role() =>
+        Assert.Contains(
+            "role magntre_migrator is the migration role",
+            RoleJudgement.ServerRefusals(Facts([Row(Migrator)], Migrator, Migrator, owned: ["relation ledgers"])));
+
+    [Fact]
+    public void A_server_role_that_is_a_member_of_the_migration_role_is_refused() =>
+        Assert.Equal(
+            ["role magntre_server is a member of magntre_migrator, which is the migration role"],
+            RoleJudgement.ServerRefusals(Facts([Row(Server), Row(Migrator)], Server, Server)));
+
+    [Fact]
+    public void A_server_role_that_bypasses_row_level_security_is_refused() =>
+        Assert.Equal(
+            ["role magntre_server bypasses row-level security"],
+            RoleJudgement.ServerRefusals(Facts([Row(Server, bypass: true)], Server, Server)));
+
+    [Fact]
+    public void A_server_role_that_is_a_superuser_is_refused_with_one_reason() =>
+        Assert.Equal(
+            ["role magntre_server is a superuser"],
+            RoleJudgement.ServerRefusals(Facts([Row(Server, superuser: true)], Server, Server, owned: ["relation ledgers"])));
+
+    [Theory]
+    [InlineData("pg_execute_server_program")]
+    [InlineData("pg_read_server_files")]
+    [InlineData("pg_write_server_files")]
+    public void A_server_role_with_access_to_the_host_is_refused(string predefined) =>
+        Assert.Equal(
+            [$"role magntre_server has access to the database host's files or programs through {predefined}"],
+            RoleJudgement.ServerRefusals(Facts([Row(Server), Row(predefined)], Server, Server)));
+
+    [Fact]
+    public void A_server_session_that_used_set_role_is_refused() =>
+        Assert.Equal(
+            ["the session user login differs from the current role magntre_server: connect directly as the server role, without SET ROLE"],
+            RoleJudgement.ServerRefusals(Facts([Row(Server)], "login", Server)));
 }

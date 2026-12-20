@@ -6,4 +6,5 @@ internal sealed record RoleFacts(
     string SessionUser,
     string CurrentUser,
     bool ServerRoleIsMemberOfCurrentUser,
-    IReadOnlyList<RoleRow> Memberships);
+    IReadOnlyList<RoleRow> Memberships,
+    IReadOnlyList<string> Owned);

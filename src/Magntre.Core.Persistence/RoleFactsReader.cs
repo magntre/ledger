@@ -44,6 +44,25 @@ internal static class RoleFactsReader
             }
         }
 
-        return new RoleFacts(sessionUser, currentUser, serverIsMember, memberships);
+        var owned = new List<string>();
+        await using (var command = new NpgsqlCommand(
+            """
+            WITH me AS (SELECT oid FROM pg_roles WHERE pg_has_role(current_user, oid, 'MEMBER'))
+            SELECT 'relation ' || relname FROM pg_class WHERE relowner IN (SELECT oid FROM me)
+            UNION ALL SELECT 'function ' || proname FROM pg_proc WHERE proowner IN (SELECT oid FROM me)
+            UNION ALL SELECT 'schema ' || nspname FROM pg_namespace WHERE nspowner IN (SELECT oid FROM me)
+            UNION ALL SELECT 'database ' || datname FROM pg_database WHERE datdba IN (SELECT oid FROM me)
+            ORDER BY 1
+            """,
+            connection))
+        {
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                owned.Add(reader.GetString(0));
+            }
+        }
+
+        return new RoleFacts(sessionUser, currentUser, serverIsMember, memberships, owned);
     }
 }

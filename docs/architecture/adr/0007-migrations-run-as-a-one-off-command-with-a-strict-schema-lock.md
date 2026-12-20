@@ -1,6 +1,6 @@
 # 0007: Migrations run as a one-off command, and the server refuses a schema that does not match
 
-Status: proposed
+Status: accepted (2026-12-20)
 
 ## Context
 
@@ -30,7 +30,7 @@ core is one application (ADR 0005), and the server project is its only executabl
 - The command does not create the database or the roles. The operator creates them
   first. A missing database or right is reported with the message Postgres gives.
 - The credential is one connection string in the environment variable
-  `MAGNTRE_MIGRATOR_CONNECTION`, which the server never reads. It is refused when
+  `MAGNTRE_MIGRATOR_CONNECTION`, which the server never uses. It is refused when
   it contains a password or a key passphrase, and the password comes from Npgsql's own mechanisms such
   as a password file (`PGPASSFILE`, or the default pgpass location), or a client certificate. TLS with
   certificate verification (`SSL Mode=VerifyFull`) is required unless the
@@ -48,13 +48,16 @@ core is one application (ADR 0005), and the server project is its only executabl
   detail, which can hold tenant values), the migrations still pending and the
   timeouts in force.
 - The exit code is the contract with the operator's tooling, and changing it
-  follows ADR 0006: 0 done or nothing to apply; 1 failed (a migration, the
+  follows ADR 0006. For `migrate`: 0 done or nothing to apply; 1 failed (a migration, the
   connection, or cancellation by an interrupt, SIGTERM or SIGHUP, which rolls back the
   migration in progress); 2 bad usage or configuration; 3 refused (the role, or a
   migration history that does not fit this build: ahead of it, or a pending migration
   that sorts before an applied one); 4 another `migrate` is running. A second
   signal ends the process at once with the system's signal status, which is outside
-  this table.
+  this table. The `check` command below uses 0 (the database fits this build), 2, 3
+  (refused: the environment, the role, the migration history or the catalog, one line
+  `refused (kind): reason` for each reason) and 5 (the check could not be completed:
+  the database is unreachable or could not be read, or the check was interrupted).
 - The code that applies the migrations and compares them with the database lives in
   the persistence project. The server project calls it.
 
@@ -63,14 +66,43 @@ core is one application (ADR 0005), and the server project is its only executabl
 - The server refuses to start when the migrations recorded in the database differ
   from the migrations compiled into it, whether the database is behind or ahead. The
   message names both sets, and says to run `migrate` when the database is behind. A
-  database with no migration history counts as behind.
+  database with no migration history, or no history table, counts as behind.
 - The check also confirms that row-level security is enabled and forced on every
-  table and that every table has its policy. Once the journal tables exist it also
-  confirms that their append-only and balance triggers are present and enabled.
-  Switching row-level security off, dropping a policy or disabling one of those
-  triggers outside the migrations is therefore caught the next time the server
-  starts, and not before.
-- The check runs at start-up only, together with the role check of ADR 0005.
+  table, that every table has a `tenant_id` column and exactly one policy, and that
+  this policy is the tenant policy: permissive, for every command and every role,
+  with the expected `USING` and `WITH CHECK` expression. It confirms that
+  `current_tenant_id()` exists and is not `SECURITY DEFINER`. Switching row-level
+  security off, dropping or replacing a policy outside the migrations is therefore
+  caught the next time the server starts, and not before. The body of
+  `current_tenant_id()` is not compared, at start-up or by any test: a content hash
+  per migration is a later item. The privileges of the server role are not read at
+  start-up either; a test over the migrated schema covers them.
+- The check judges the connected role by its attributes, ownership and memberships,
+  never by its name alone: it refuses a superuser, a role with the permission to
+  bypass row-level security, to create roles or to stream replication, a member of
+  any of these, a role that reaches the host through `pg_execute_server_program`,
+  `pg_read_server_files` or `pg_write_server_files`, the migration role or a member
+  of it, a session whose login role differs from its current role, and a role that
+  owns anything, directly or through a role it is a member of. This is the role check of ADR 0005.
+- The server connection is one string in `MAGNTRE_SERVER_CONNECTION`, with the same
+  rules as the migration credential: no password in it, and TLS with certificate
+  verification unless the string sets another `SSL Mode`. The server may pool.
+- The server refuses to start while any `MAGNTRE_MIGRATOR_*` variable is set and not
+  blank. It tests only whether a value is blank, and never prints or logs one. This
+  is a guard against a mistake, not a control: the same string can reach the server
+  under another name, and the role judgement above is what stops it from working.
+- The check fails closed: when it cannot connect, read the role, the history or the
+  catalog, or runs past its timeouts (10 seconds to connect, 15 per statement), the
+  server does not start.
+- Until the server host exists, the `check` command of the same executable is the
+  start path: it runs this check, changes nothing and exits. The server's start-up
+  runs the same code.
+- The check runs at start-up only, together with the role check of ADR 0005. A server
+  that is already running is not checked again.
+- Once the journal tables exist the check also confirms that their append-only and
+  balance triggers are present and enabled. That part is not built: the journal tables
+  do not exist yet, and the pull request that creates them adds the check and a test
+  over the migrated schema.
 
 ### Upgrading and rolling back
 
@@ -122,6 +154,8 @@ core is one application (ADR 0005), and the server project is its only executabl
 - Zero-downtime upgrades, and relaxing the lock when a release is compatible with
   the one before it (ADR 0006).
 - A role that may read or change all tenants' rows, for jobs that cross tenants.
+- Checking again while the server runs, for example on a timer, since a running
+  server does not notice an out-of-band `ALTER TABLE`.
 
 ## Consequences
 

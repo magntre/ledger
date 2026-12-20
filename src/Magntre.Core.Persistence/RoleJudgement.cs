@@ -3,6 +3,7 @@ namespace Magntre.Core.Persistence;
 internal static class RoleJudgement
 {
     public const string ServerRole = "magntre_server";
+    public const string MigratorRole = "magntre_migrator";
 
     private static readonly string[] PredefinedRolesWithHostAccess =
     [
@@ -13,20 +14,54 @@ internal static class RoleJudgement
 
     public static IReadOnlyList<string> Refusals(RoleFacts facts, string serverRole = ServerRole)
     {
+        var early = Early(facts, "the migration role");
+        if (early is not null)
+        {
+            return early;
+        }
+
+        var refusals = Memberships(facts, serverRole, "the server role");
+        if (facts.ServerRoleIsMemberOfCurrentUser)
+        {
+            refusals.Add($"the server role is a member of {facts.CurrentUser}, so the server could act as it");
+        }
+
+        return refusals;
+    }
+
+    public static IReadOnlyList<string> ServerRefusals(RoleFacts facts)
+    {
+        var early = Early(facts, "the server role");
+        if (early is not null)
+        {
+            return early;
+        }
+
+        var refusals = Memberships(facts, MigratorRole, "the migration role");
+        if (facts.Owned.Count > 0)
+        {
+            refusals.Add($"role {facts.CurrentUser} owns, or through the roles it is a member of inherits ownership of, {string.Join(", ", facts.Owned)}, and the server must own nothing");
+        }
+
+        return refusals;
+    }
+
+    private static List<string>? Early(RoleFacts facts, string connectAs)
+    {
         if (facts.SessionUser != facts.CurrentUser)
         {
             return
             [
-                $"the session user {facts.SessionUser} differs from the current role {facts.CurrentUser}: connect directly as the migration role, without SET ROLE",
+                $"the session user {facts.SessionUser} differs from the current role {facts.CurrentUser}: connect directly as {connectAs}, without SET ROLE",
             ];
         }
 
         var own = facts.Memberships.FirstOrDefault(row => row.Name == facts.CurrentUser);
-        if (own is { Superuser: true })
-        {
-            return [$"role {facts.CurrentUser} is a superuser"];
-        }
+        return own is { Superuser: true } ? [$"role {facts.CurrentUser} is a superuser"] : null;
+    }
 
+    private static List<string> Memberships(RoleFacts facts, string forbiddenRole, string forbiddenLabel)
+    {
         var refusals = new List<string>();
         foreach (var row in facts.Memberships)
         {
@@ -53,20 +88,15 @@ internal static class RoleJudgement
                 refusals.Add($"{subject} may stream replication, which carries every tenant's rows");
             }
 
-            if (row.Name == serverRole)
+            if (row.Name == forbiddenRole)
             {
-                refusals.Add($"{subject} is the server role");
+                refusals.Add($"{subject} is {forbiddenLabel}");
             }
 
             if (PredefinedRolesWithHostAccess.Contains(row.Name))
             {
                 refusals.Add($"role {facts.CurrentUser} has access to the database host's files or programs through {row.Name}");
             }
-        }
-
-        if (facts.ServerRoleIsMemberOfCurrentUser)
-        {
-            refusals.Add($"the server role is a member of {facts.CurrentUser}, so the server could act as it");
         }
 
         return refusals;

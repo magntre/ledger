@@ -26,7 +26,7 @@ deletes zero rows without a word.
   it, so a read or an update of an empty table finds no row to test and returns or
   changes nothing, which is the right answer for that table; an insert always
   fails. A migration that has to touch tenant rows sets the
-  tenant first (ADR 0007, still proposed, keeps migrations schema-only for now).
+  tenant first (ADR 0007 keeps migrations schema-only for now).
 - The check in code stays: a context built without a tenant throws before it sends
   anything.
 - Every statement on a tenant table runs in a transaction that sets the tenant. EF
