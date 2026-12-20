@@ -30,6 +30,13 @@ a new upstream build can make CI and a local run differ. The workflow has
 read-only permissions and no secrets, and `actions/checkout` is pinned to a
 commit in `ci.yml`. Change that pin deliberately.
 
+The test step passes `--timeout 2m`. The whole run is meant to finish within two
+minutes, so a test session still going at two minutes is hung. The step is
+aborted and fails there, or about 30 s later when a test ignores cancellation
+and the test host is killed, and not at the job's 15-minute limit. The output
+names the test assembly that was running, not the test. Local runs have no
+timeout.
+
 The job is named `build`. Requiring it before a pull request can merge is a
 branch protection setting in GitHub, not part of this repository. Every run
 downloads the NuGet packages and the container images again, so runs are slower
