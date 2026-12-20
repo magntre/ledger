@@ -19,9 +19,34 @@ core is one application (ADR 0005), and the server project is its only executabl
   version is started. It applies the pending migrations and exits.
 - The server never applies migrations and never holds the migration credential. The
   command refuses to run as a superuser, as a role with the permission to bypass
-  row-level security, as a member of either, or as the server role or a role that
-  reaches it through other roles. It judges the role by its attributes and
-  memberships, not its name.
+  row-level security, to create roles or to stream replication, as a member of any of these, or as the
+  server role or a role that reaches it through other roles. It also refuses a role
+  that reaches the database host through the predefined roles
+  `pg_execute_server_program`, `pg_read_server_files` or `pg_write_server_files`,
+  a session whose login role differs from its current role (a `SET ROLE`), and a
+  role of which the server role is a member, because the server could then act as
+  it. It judges the role by its attributes and memberships, and knows the server
+  role only by its fixed name below. It reads the role before it changes anything.
+- The command does not create the database or the roles. The operator creates them
+  first. A missing database or right is reported with the message Postgres gives.
+- The credential is one connection string in the environment variable
+  `MAGNTRE_MIGRATOR_CONNECTION`, which the server never reads. It is refused when
+  it contains a password or a key passphrase, and the password comes from Npgsql's own mechanisms such
+  as a password file (`PGPASSFILE`, or the default pgpass location), or a client certificate. TLS with
+  certificate verification (`SSL Mode=VerifyFull`) is required unless the
+  connection string sets another `SSL Mode`. The connection goes straight to
+  Postgres, not through a transaction-mode pooler, because the advisory lock and
+  the session limits belong to one session.
+- Only one `migrate` runs at a time: the command takes a Postgres advisory lock
+  on its session and stops at once, without waiting, when another run holds it.
+- The command refuses a migration history that does not fit the executable: a
+  migration it does not contain, for example after the wrong image was started, or
+  a pending migration that sorts before an applied one. It does not report that
+  there is nothing to apply.
+- Each migration is applied on its own, with one log line before and after it. A
+  failure reports the migration, the SQLSTATE and message of the error (never its
+  detail, which can hold tenant values), the migrations still pending and the
+  timeouts in force.
 - The code that applies the migrations and compares them with the database lives in
   the persistence project. The server project calls it.
 
@@ -58,7 +83,9 @@ core is one application (ADR 0005), and the server project is its only executabl
 ### Migration rules
 
 - Each migration runs in one transaction. The session that applies them sets a
-  short lock timeout and a statement timeout.
+  lock timeout of 5 seconds and a statement timeout of one hour, which the
+  environment variable `MAGNTRE_MIGRATOR_STATEMENT_TIMEOUT` (seconds) changes for a
+  release whose migration needs longer.
 - A run that fails leaves the migrations that finished applied and the failed one
   not applied. Running `migrate` again continues from there, and until it succeeds
   the server refuses to start.
@@ -83,10 +110,8 @@ core is one application (ADR 0005), and the server project is its only executabl
 
 ### Not decided here
 
+- A table of exit codes, which comes with the executable that returns them.
 - Backups, and how an operator takes and verifies one.
-- How the migration credential is passed to the command.
-- A table of exit codes, and whether the command may create the database itself or
-  only the schema inside an existing one.
 - Zero-downtime upgrades, and relaxing the lock when a release is compatible with
   the one before it (ADR 0006).
 - A role that may read or change all tenants' rows, for jobs that cross tenants.

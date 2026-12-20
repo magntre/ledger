@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace Magntre.Core.Persistence;
@@ -15,6 +16,12 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
     public static DbContextOptions<CoreDbContext> CreateOptions(string connectionString) =>
         new DbContextOptionsBuilder<CoreDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql.SetPostgresVersion(19, 0))
+            .AddInterceptors(Interceptor)
+            .Options;
+
+    public static DbContextOptions<CoreDbContext> CreateOptions(DbConnection connection, TimeSpan commandTimeout) =>
+        new DbContextOptionsBuilder<CoreDbContext>()
+            .UseNpgsql(connection, npgsql => npgsql.SetPostgresVersion(19, 0).CommandTimeout((int)commandTimeout.TotalSeconds))
             .AddInterceptors(Interceptor)
             .Options;
 
