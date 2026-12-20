@@ -114,7 +114,8 @@ design-time only and never reaches the server.
   `ServerRole_HasExactlyTheAllowedTablePrivileges`.
 - EF skips the transaction for a `SaveChanges` that runs a single statement, and
   then no tenant is set and the database raises. Persistence code always opens
-  its own transaction, as `LedgerStore` does.
+  its own transaction, through `CoreDbContext.InTenantTransactionAsync`, as
+  `LedgerStore` does.
 
 ## Running migrate
 

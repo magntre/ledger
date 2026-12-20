@@ -13,6 +13,16 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
     internal TenantId RequiredTenant =>
         Tenant ?? throw new InvalidOperationException("This context has no tenant.");
 
+    internal async Task<T> InTenantTransactionAsync<T>(
+        Func<CancellationToken, Task<T>> work,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+        var result = await work(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
+
     public static DbContextOptions<CoreDbContext> CreateOptions(string connectionString) =>
         new DbContextOptionsBuilder<CoreDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql.SetPostgresVersion(19, 0))
