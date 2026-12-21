@@ -8,6 +8,8 @@ internal static class SchemaLockJudgement
 
     private const string LocksMigration = "20261221200443_CreateLedgerLocks";
 
+    private const string LineDateMigration = "20261221205034_StampLinePostingDate";
+
     private sealed record ExpectedTable(string Name, string Migration);
 
     private static readonly ExpectedTable[] ExpectedTables =
@@ -180,15 +182,15 @@ internal static class SchemaLockJudgement
             Events: "INSERT",
             SourceHash: "e08f1bee3da33ea34754c80ddd944c87bb5324cd95c570b1881217dd1c3735a9"),
         new(
-            Migration: JournalMigration,
+            Migration: LineDateMigration,
             Table: "lines",
             Name: "line_in_entry_transaction",
-            Function: "check_line_belongs_to_new_entry",
+            Function: "stamp_line_from_entry",
             Before: true,
             ForEachRow: true,
             Deferred: false,
             Events: "INSERT",
-            SourceHash: "3e12fdf190c95bea452b847948ab5601256b5ebf87f0b0b2a0d48d5430d70bb1"),
+            SourceHash: "41fd11ac87a89de9860dd44483b02ef97a23bdcaef23f43d0a58ef49c230ace4"),
         new(
             Migration: LocksMigration,
             Table: "entries",

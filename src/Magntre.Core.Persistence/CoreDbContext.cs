@@ -179,6 +179,11 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             line.Property(row => row.Amount).HasColumnName("amount");
             line.Property(row => row.Currency).HasColumnName("currency").HasColumnType("character(3)");
             line.Property(row => row.Side).HasColumnName("side").HasConversion<short>();
+            line.Property<DateOnly>("PostingDate")
+                .HasColumnName("posting_date")
+                .ValueGeneratedOnAdd();
+            line.HasIndex("TenantId", "LedgerId", "AccountId", "PostingDate")
+                .HasDatabaseName("ix_lines_account_posting_date");
             line.HasOne<JournalEntry>().WithMany()
                 .HasForeignKey(row => new { row.TenantId, row.LedgerId, row.EntryId })
                 .HasPrincipalKey(entry => new { entry.TenantId, entry.LedgerId, entry.Id })

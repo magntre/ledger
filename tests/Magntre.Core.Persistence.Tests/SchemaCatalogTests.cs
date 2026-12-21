@@ -38,7 +38,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
             ORDER BY 1
             """);
 
-        Assert.Equal(["check_entry_balanced", "check_line_belongs_to_new_entry", "check_lock_moves_forward", "check_period_is_open", "reject_journal_change", "stamp_entry_transaction"], functions);
+        Assert.Equal(["check_entry_balanced", "check_lock_moves_forward", "check_period_is_open", "reject_journal_change", "stamp_entry_transaction", "stamp_line_from_entry"], functions);
         Assert.Equal(functions, pinned);
     }
 
@@ -82,6 +82,24 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
                 WHERE x.indisunique AND i.relname LIKE 'ux\_%'
                 GROUP BY i.relname
                 ORDER BY 1
+                """));
+
+    [Fact]
+    public async Task TheMigratedSchema_IndexesLinesByKeyAndByAccountAndDateOnly() =>
+        Assert.Equal(
+            [
+                "PK_lines:tenant_id,ledger_id,entry_id,position",
+                "ix_lines_account_posting_date:tenant_id,ledger_id,account_id,posting_date",
+            ],
+            await database.ColumnAsync("""
+                SELECT i.relname || ':' || string_agg(a.attname, ',' ORDER BY k.position)
+                FROM pg_index x
+                JOIN pg_class i ON i.oid = x.indexrelid
+                CROSS JOIN LATERAL unnest(x.indkey) WITH ORDINALITY AS k(attnum, position)
+                JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = k.attnum
+                WHERE x.indrelid = 'lines'::regclass
+                GROUP BY i.relname
+                ORDER BY i.relname COLLATE "C"
                 """));
 
     [Fact]

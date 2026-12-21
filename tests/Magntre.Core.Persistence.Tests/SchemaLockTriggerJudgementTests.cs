@@ -4,12 +4,12 @@ public sealed class SchemaLockTriggerJudgementTests
 {
     private const string BalancedHash = "05a32f452a3fe0db4ca7a81083d5ca24b7b0ec488fa41e180b7f01c1c50fca78";
     private const string StampHash = "e08f1bee3da33ea34754c80ddd944c87bb5324cd95c570b1881217dd1c3735a9";
-    private const string LineHash = "3e12fdf190c95bea452b847948ab5601256b5ebf87f0b0b2a0d48d5430d70bb1";
+    private const string LineHash = "41fd11ac87a89de9860dd44483b02ef97a23bdcaef23f43d0a58ef49c230ace4";
     private const string PeriodHash = "2746f14699c7a9c7332a1fc72c78e6b85a1c8130a4acac3aca6ab7933b21089d";
     private const string ForwardHash = "390bec538f9fa1f114c048eb5ff8c9925a50a0cff6740134fed1fc767b126b57";
     private const string RejectHash = "1f72fc5a8f2df510cd604b6d46ec9e95cbede11e701fba662e2c95331e1b4259";
 
-    private static readonly string[] Applied = ["20261218212502_CreateLedgers", "20261221010506_CreateJournal"];
+    private static readonly string[] Applied = ["20261218212502_CreateLedgers", "20261221010506_CreateJournal", "20261221205034_StampLinePostingDate"];
 
     private static readonly string[] AppliedWithLocks = [.. Applied, "20261221041635_RejectJournalChanges", "20261221200443_CreateLedgerLocks"];
 
@@ -52,7 +52,7 @@ public sealed class SchemaLockTriggerJudgementTests
     private static TriggerFacts Line(
         char state = 'O',
         bool before = true,
-        string function = "check_line_belongs_to_new_entry",
+        string function = "stamp_line_from_entry",
         string hash = LineHash,
         bool securityDefiner = false,
         string settings = Settings,
@@ -222,10 +222,10 @@ public sealed class SchemaLockTriggerJudgementTests
     }
 
     [Theory]
-    [InlineData("entry_balanced", "entries")]
-    [InlineData("entry_transaction_id", "entries")]
-    [InlineData("line_in_entry_transaction", "lines")]
-    public void A_missing_trigger_is_refused_and_says_the_owner_has_to_recreate_it(string missing, string table)
+    [InlineData("entry_balanced", "entries", "20261221010506_CreateJournal")]
+    [InlineData("entry_transaction_id", "entries", "20261221010506_CreateJournal")]
+    [InlineData("line_in_entry_transaction", "lines", "20261221205034_StampLinePostingDate")]
+    public void A_missing_trigger_is_refused_and_says_the_owner_has_to_recreate_it(string missing, string table, string migration)
     {
         TriggerFacts[] all = [Balanced(), Line(), Stamp()];
 
@@ -233,7 +233,7 @@ public sealed class SchemaLockTriggerJudgementTests
 
         var refusal = Assert.Single(refusals);
         Assert.Contains($"trigger {missing} on table {table} is missing", refusal, StringComparison.Ordinal);
-        Assert.Contains("the table owner, which is the migration role, has to recreate it using its definition in migration 20261221010506_CreateJournal", refusal, StringComparison.Ordinal);
+        Assert.Contains($"the table owner, which is the migration role, has to recreate it using its definition in migration {migration}", refusal, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -314,7 +314,7 @@ public sealed class SchemaLockTriggerJudgementTests
     {
         var refusal = Assert.Single(SchemaLockJudgement.Triggers(JournalTables, [Balanced(), Line(hash: new string('0', 64)), Stamp()], Applied));
 
-        Assert.Contains("the check_line_belongs_to_new_entry() this build installed (differs in: body)", refusal, StringComparison.Ordinal);
+        Assert.Contains("the stamp_line_from_entry() this build installed (differs in: body)", refusal, StringComparison.Ordinal);
     }
 
     [Fact]

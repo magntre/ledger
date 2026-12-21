@@ -44,6 +44,8 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   know the outcome, resends the same content under the same external ID.
 - The entry keeps its own copy of the lines and cannot be changed after it is
   built.
+- Each stored line carries the posting date of its entry. The database copies it when the line is
+  inserted and ignores any date sent with the line, so the two cannot differ (ADR 0018).
 - A rejection carries a reason from a fixed list, and the currency where one
   applies. It never carries an amount or an account. See ADR 0004.
 
