@@ -2,14 +2,14 @@ namespace Magntre.Core.Persistence.Tests;
 
 public sealed class SchemaLockTriggerJudgementTests
 {
-    private const string BalancedHash = "05a32f452a3fe0db4ca7a81083d5ca24b7b0ec488fa41e180b7f01c1c50fca78";
+    private const string BalancedHash = "15b7ba5a051bbefd35b70a29f5aca68160dc99ec8d072377bf4595d0e1fb8353";
     private const string StampHash = "e08f1bee3da33ea34754c80ddd944c87bb5324cd95c570b1881217dd1c3735a9";
     private const string LineHash = "41fd11ac87a89de9860dd44483b02ef97a23bdcaef23f43d0a58ef49c230ace4";
     private const string PeriodHash = "2746f14699c7a9c7332a1fc72c78e6b85a1c8130a4acac3aca6ab7933b21089d";
     private const string ForwardHash = "390bec538f9fa1f114c048eb5ff8c9925a50a0cff6740134fed1fc767b126b57";
     private const string RejectHash = "1f72fc5a8f2df510cd604b6d46ec9e95cbede11e701fba662e2c95331e1b4259";
 
-    private static readonly string[] Applied = ["20261218212502_CreateLedgers", "20261221010506_CreateJournal", "20261221205034_StampLinePostingDate"];
+    private static readonly string[] Applied = ["20261218212502_CreateLedgers", "20261221010506_CreateJournal", "20261221205034_StampLinePostingDate", "20261221221417_StoreLineAmountsIn128Bits"];
 
     private static readonly string[] AppliedWithLocks = [.. Applied, "20261221041635_RejectJournalChanges", "20261221200443_CreateLedgerLocks"];
 
@@ -222,7 +222,7 @@ public sealed class SchemaLockTriggerJudgementTests
     }
 
     [Theory]
-    [InlineData("entry_balanced", "entries", "20261221010506_CreateJournal")]
+    [InlineData("entry_balanced", "entries", "20261221221417_StoreLineAmountsIn128Bits")]
     [InlineData("entry_transaction_id", "entries", "20261221010506_CreateJournal")]
     [InlineData("line_in_entry_transaction", "lines", "20261221205034_StampLinePostingDate")]
     public void A_missing_trigger_is_refused_and_says_the_owner_has_to_recreate_it(string missing, string table, string migration)

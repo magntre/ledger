@@ -1,6 +1,7 @@
 # 0003: Amounts are never negative; direction is a debit or credit side
 
-Status: accepted (2026-12-03)
+Status: accepted (2026-12-03), partly superseded by 0021 (an amount is an `Int128`, not a `long`, so
+every total is bounded by `Int128.MaxValue`)
 
 ## Context
 

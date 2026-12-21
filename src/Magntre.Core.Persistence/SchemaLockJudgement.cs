@@ -10,6 +10,8 @@ internal static class SchemaLockJudgement
 
     private const string LineDateMigration = "20261221205034_StampLinePostingDate";
 
+    private const string AmountMigration = "20261221221417_StoreLineAmountsIn128Bits";
+
     private sealed record ExpectedTable(string Name, string Migration);
 
     private static readonly ExpectedTable[] ExpectedTables =
@@ -162,7 +164,7 @@ internal static class SchemaLockJudgement
     private static readonly ExpectedTrigger[] ExpectedTriggers =
     [
         new(
-            Migration: JournalMigration,
+            Migration: AmountMigration,
             Table: "entries",
             Name: "entry_balanced",
             Function: "check_entry_balanced",
@@ -170,7 +172,7 @@ internal static class SchemaLockJudgement
             ForEachRow: true,
             Deferred: true,
             Events: "INSERT",
-            SourceHash: "05a32f452a3fe0db4ca7a81083d5ca24b7b0ec488fa41e180b7f01c1c50fca78"),
+            SourceHash: "15b7ba5a051bbefd35b70a29f5aca68160dc99ec8d072377bf4595d0e1fb8353"),
         new(
             Migration: JournalMigration,
             Table: "entries",

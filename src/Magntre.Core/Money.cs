@@ -2,7 +2,7 @@ namespace Magntre.Core;
 
 public sealed record Money
 {
-    public Money(long amount, CurrencyCode currency)
+    public Money(Int128 amount, CurrencyCode currency)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(amount);
         ArgumentNullException.ThrowIfNull(currency);
@@ -10,7 +10,7 @@ public sealed record Money
         Currency = currency;
     }
 
-    public long Amount { get; }
+    public Int128 Amount { get; }
 
     public CurrencyCode Currency { get; }
 

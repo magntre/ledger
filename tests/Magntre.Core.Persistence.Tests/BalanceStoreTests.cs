@@ -114,23 +114,25 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
     }
 
     [Fact]
-    public async Task Balance_WhoseTotalIsExactlyTheLargestLong_IsReturned()
+    public async Task Balance_WhoseTotalIsExactlyTheLargestAmount_IsReturned_AndTheEntryRepeats()
     {
         var books = await BooksAsync();
-        await AppendAsync(books, "A", Day(10), (books.Cash, Usd, long.MaxValue, Side.Debit), (books.Sales, Usd, long.MaxValue, Side.Credit));
+        (Guid, CurrencyCode, Int128, Side)[] lines = [(books.Cash, Usd, Int128.MaxValue, Side.Debit), (books.Sales, Usd, Int128.MaxValue, Side.Credit)];
+        await AppendAsync(books, "A", Day(10), lines);
 
         var balance = Assert.IsType<BalanceRead>(await BalanceAsync(books, books.Cash, Day(20))).Balance;
 
-        Assert.Equal([new CurrencyBalance(Usd, long.MaxValue, 0)], balance.Currencies);
+        Assert.Equal([new CurrencyBalance(Usd, Int128.MaxValue, 0)], balance.Currencies);
+        Assert.IsType<Replayed>(await TryAppendAsync(books, "A", Day(10), lines));
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Balance_WhoseTotalDoesNotFitInALong_IsNamedAndNotWrapped(bool onTheDebitSide)
+    public async Task Balance_WhoseTotalDoesNotFitIn128Bits_IsNamedAndNotWrapped(bool onTheDebitSide)
     {
         var books = await BooksAsync();
-        var half = (long.MaxValue / 2) + 1;
+        var half = (Int128.MaxValue / 2) + 1;
         var (cash, sales) = onTheDebitSide ? (Side.Debit, Side.Credit) : (Side.Credit, Side.Debit);
         await AppendAsync(books, "A", Day(10), (books.Cash, Usd, half, cash), (books.Sales, Usd, half, sales));
         await AppendAsync(books, "B", Day(11), (books.Cash, Usd, half, cash), (books.Sales, Usd, half, sales));
@@ -206,17 +208,19 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
             .BalanceAsync(books.Ledger, new AccountId(account), asOf, Cancel);
     }
 
-    private async Task AppendAsync(Books books, string key, DateOnly posted, params (Guid Account, CurrencyCode Currency, long Amount, Side Side)[] lines)
+    private async Task AppendAsync(Books books, string key, DateOnly posted, params (Guid Account, CurrencyCode Currency, Int128 Amount, Side Side)[] lines) =>
+        Assert.IsType<Appended>(await TryAppendAsync(books, key, posted, lines));
+
+    private async Task<AppendResult> TryAppendAsync(Books books, string key, DateOnly posted, (Guid Account, CurrencyCode Currency, Int128 Amount, Side Side)[] lines)
     {
         await using var context = Context(books);
-        var result = await EntryStores.Create(context, new FixedTimeProvider(Now))
+        return await EntryStores.Create(context, new FixedTimeProvider(Now))
             .AppendAsync(
                 books.Ledger,
                 new ExternalId(key),
                 posted,
                 [.. lines.Select(line => new EntryLine(new AccountId(line.Account), new Money(line.Amount, line.Currency), line.Side))],
                 Cancel);
-        Assert.IsType<Appended>(result);
     }
 
     private async Task<Books> BooksAsync(TenantId? tenant = null, Guid? cash = null, LedgerId? ledger = null)

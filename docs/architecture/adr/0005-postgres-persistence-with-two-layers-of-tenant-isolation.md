@@ -2,8 +2,9 @@
 
 Status: accepted (2026-12-19), partly superseded by 0006 (the remark that loosening
 the repeat comparison breaks no plugin), by 0008 (the policy matches nothing when the
-tenant setting is missing), by 0009 (the posting date is decided) and by 0020 (a currency
-code is 1 to 16 characters, not three letters)
+tenant setting is missing), by 0009 (the posting date is decided), by 0020 (a currency
+code is 1 to 16 characters, not three letters) and by 0021 (each total fits in an `Int128`,
+not a `long`)
 
 ## Context
 

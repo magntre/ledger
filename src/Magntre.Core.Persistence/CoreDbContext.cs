@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Globalization;
+using System.Numerics;
 using Microsoft.EntityFrameworkCore;
 
 namespace Magntre.Core.Persistence;
@@ -10,6 +11,9 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
     public const int SupportedPostgresMajor = 19;
 
     private const string ExternalIdCheck = "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'";
+
+    internal static readonly string LineAmountCheck =
+        string.Create(CultureInfo.InvariantCulture, $"amount > 0 AND amount <= {Int128.MaxValue}");
 
     private static readonly TenantTransactionInterceptor Interceptor = new();
 
@@ -166,7 +170,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             line.ToTable("lines", table =>
             {
                 table.HasCheckConstraint("ck_lines_position", "position >= 0");
-                table.HasCheckConstraint("ck_lines_amount", "amount > 0");
+                table.HasCheckConstraint("ck_lines_amount", LineAmountCheck);
                 table.HasCheckConstraint(
                     "ck_lines_currency",
                     $"char_length(currency) <= {CurrencyCode.MaxLength} AND currency ~ '^[A-Z][A-Z0-9]*([._-][A-Z0-9]+)*$'");
@@ -178,7 +182,10 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             line.Property(row => row.EntryId).HasColumnName("entry_id");
             line.Property(row => row.Position).HasColumnName("position");
             line.Property(row => row.AccountId).HasColumnName("account_id");
-            line.Property(row => row.Amount).HasColumnName("amount");
+            line.Property(row => row.Amount)
+                .HasColumnName("amount")
+                .HasColumnType("numeric(39,0)")
+                .HasConversion(amount => (BigInteger)amount, stored => (Int128)stored);
             line.Property(row => row.Currency).HasColumnName("currency").HasColumnType("text");
             line.Property(row => row.Side).HasColumnName("side").HasConversion<short>();
             line.Property<DateOnly>("PostingDate")

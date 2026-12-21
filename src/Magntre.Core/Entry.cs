@@ -71,5 +71,5 @@ public sealed class Entry
         }
     }
 
-    private readonly record struct Totals(long Debits, long Credits);
+    private readonly record struct Totals(Int128 Debits, Int128 Credits);
 }

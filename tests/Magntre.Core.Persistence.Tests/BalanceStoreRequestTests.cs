@@ -18,13 +18,18 @@ public class BalanceStoreRequestTests
     public async Task Balance_WithoutAnAccount_Throws() =>
         await Assert.ThrowsAsync<ArgumentNullException>(() => Store().BalanceAsync(new LedgerId(Guid.NewGuid()), null!, new DateOnly(2026, 12, 1), Cancel));
 
+    public static readonly TheoryData<Int128, Int128, Int128> Nets = new()
+    {
+        { 10, 4, 6 },
+        { 4, 10, -6 },
+        { 7, 7, 0 },
+        { Int128.MaxValue, 0, Int128.MaxValue },
+        { 0, Int128.MaxValue, -Int128.MaxValue },
+    };
+
     [Theory]
-    [InlineData(10, 4, 6)]
-    [InlineData(4, 10, -6)]
-    [InlineData(7, 7, 0)]
-    [InlineData(long.MaxValue, 0, long.MaxValue)]
-    [InlineData(0, long.MaxValue, -long.MaxValue)]
-    public void Net_IsDebitsLessCredits_AndNeverOverflows(long debits, long credits, long expected) =>
+    [MemberData(nameof(Nets))]
+    public void Net_IsDebitsLessCredits_AndNeverOverflows(Int128 debits, Int128 credits, Int128 expected) =>
         Assert.Equal(expected, new CurrencyBalance(Usd, debits, credits).Net);
 
     [Theory]

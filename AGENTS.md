@@ -15,8 +15,8 @@ that fits only bookkeeping. This adds no feature to the list.
 
 ## Hard rules
 
-- Money is `long` minor units plus a currency code (ADR 0020). Never float,
-  double or decimal.
+- Money is an `Int128` amount of minor units plus a currency code (ADR 0020,
+  ADR 0021). Never float, double or decimal.
 - No personal data in the core or the journal, only opaque IDs.
 - Every row carries `tenant_id`; isolation is enforced by EF global query
   filters and Postgres row-level security.

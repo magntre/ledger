@@ -50,11 +50,11 @@ public class EntryStoreTests(ClonedDatabase database) : IClassFixture<ClonedData
         var entries = await database.QueryAsync($"SELECT id, external_id, posting_date, created_at FROM entries WHERE tenant_id = '{tenant}'");
         var entry = Assert.Single(entries);
         Assert.Equal(new object[] { appended.Entry.Id.Value, "INV-1", Posted, Now.UtcDateTime }, entry);
-        var lines = await database.QueryAsync($"SELECT position, account_id, amount, currency, side FROM lines WHERE tenant_id = '{tenant}' ORDER BY position");
+        var lines = await database.QueryAsync($"SELECT position, account_id, amount::text, currency, side FROM lines WHERE tenant_id = '{tenant}' ORDER BY position");
         Assert.Equal(
             [
-                new object[] { 0, credited, 250L, "USD", (short)2 },
-                new object[] { 1, debited, 250L, "USD", (short)1 },
+                new object[] { 0, credited, "250", "USD", (short)2 },
+                new object[] { 1, debited, "250", "USD", (short)1 },
             ],
             lines);
     }

@@ -12,7 +12,7 @@ internal sealed class JournalLine
 
     public required Guid AccountId { get; init; }
 
-    public required long Amount { get; init; }
+    public required Int128 Amount { get; init; }
 
     public required string Currency { get; init; }
 
