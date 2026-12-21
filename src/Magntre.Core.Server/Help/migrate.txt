@@ -2,6 +2,17 @@ usage: Magntre.Core.Server migrate
 
 Applies the pending schema migrations as the migration role and exits.
 
+setup, once, by a PostgreSQL administrator. The command creates neither the roles nor the
+database. The core is built and tested on PostgreSQL {{postgres-major}}. Replace <database> with the
+name, which is case-sensitive and must be the same in the connection string:
+
+{{setup-statements}}
+
+Run each statement on its own: CREATE DATABASE cannot run inside a transaction. The roles have
+no password yet. How they authenticate is yours to set up, and the connection strings below
+carry none. If a role or the database already exists, skip its statement: migrate refuses a
+migration role that is not as required, and check a server role that is not.
+
 environment:
   {{migrator-connection}}
       connection string of the migration role, without a password. TLS with certificate
