@@ -20,8 +20,8 @@ Money is a `long` amount of minor units plus a currency code. Never `float`,
 
 ## Journal entry
 
-The rules below are enforced in code only. The database enforces nothing about
-entries yet.
+The rules below are enforced in code. The database enforces the ones about lines,
+amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
 
 - An entry is a list of lines. A line has an account, a `Money` and a side, debit
   or credit. A line has no text.
@@ -33,6 +33,8 @@ entries yet.
   converted across currencies.
 - A side other than debit or credit, including the unset value, is rejected. An
   account ID is never the empty UUID.
+- An entry has an external ID (ADR 0005) and a posting date: a calendar date that the
+  caller chooses and the core stores as given, never the unset date (ADR 0009).
 - The entry keeps its own copy of the lines and cannot be changed after it is
   built.
 - A rejection carries a reason from a fixed list, and the currency where one
@@ -51,6 +53,9 @@ entries yet.
   error and never an empty result for a table that holds rows (ADR 0008).
 
 ## Stored journal data
+
+The journal is stored in `entries` and `lines`, and accounts in `accounts`. Each
+table is keyed by tenant, then ledger (ADR 0009).
 
 From the 0.1 release (ADR 0006):
 

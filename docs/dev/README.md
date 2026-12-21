@@ -102,8 +102,9 @@ design-time only and never reaches the server.
 - Edit the scaffolded migration by hand to add what EF cannot model (policies,
   functions, grants), and remove its `Down` method: there is no schema downgrade
   (ADR 0007).
-- Generated migration class names contain underscores, so `CA1707` is off for
-  files under `Migrations/` only, in `.editorconfig`. Everything else in them is
+- Generated migration class names contain underscores, and the generated builder
+  calls pass constant arrays, so `CA1707` and `CA1861` are off for files under
+  `Migrations/` only, in `.editorconfig`. Everything else in them is
   still analysed.
 - `ModelTests` fails when the model has a change that no migration covers, and
   `SchemaCatalogTests` checks the database the migrations build: forced
@@ -115,7 +116,8 @@ design-time only and never reaches the server.
 - EF skips the transaction for a `SaveChanges` that runs a single statement, and
   then no tenant is set and the database raises. Persistence code always opens
   its own transaction, through `CoreDbContext.InTenantTransactionAsync`, as
-  `LedgerStore` does.
+  `LedgerStore` does. The helper clears the change tracker when it ends, so a failed
+  save is not sent again by the next one.
 
 ## Running migrate
 
@@ -144,8 +146,9 @@ with no command prints, and in ADR 0007.
 
 `check` is the server's start-up check, run on its own: it confirms that the server's
 role is as required (it owns nothing and has no special attribute), that the
-migrations in the database are exactly the ones in this build, and that row-level
-security and the tenant policy are in place on every table. It changes nothing.
+migrations in the database are exactly the ones in this build, that row-level
+security and the tenant policy are in place on every table, and that the three
+journal triggers are present, enabled and unchanged. It changes nothing.
 The connection string is `MAGNTRE_SERVER_CONNECTION`, with the same rules as the
 migration string (no password, TLS with certificate verification by default), and the
 command refuses to run while any `MAGNTRE_MIGRATOR_*` variable is set and not blank.

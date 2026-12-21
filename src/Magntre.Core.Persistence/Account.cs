@@ -1,0 +1,12 @@
+namespace Magntre.Core.Persistence;
+
+internal sealed class Account
+{
+    public required Guid TenantId { get; init; }
+
+    public required Guid LedgerId { get; init; }
+
+    public required Guid Id { get; init; }
+
+    public required DateTimeOffset CreatedAt { get; init; }
+}

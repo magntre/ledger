@@ -14,7 +14,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
 
         var tables = await SchemaCatalog.ReadTablesAsync(connection, TestContext.Current.CancellationToken);
 
-        Assert.Contains(tables, table => table.Name == "ledgers");
+        Assert.Equal(["accounts", "entries", "ledgers", "lines"], tables.Select(table => table.Name).Order());
         Assert.All(tables, table => Assert.Equal(new TableFacts(table.Name, true, true, true, 1, 1), table));
     }
 
@@ -22,6 +22,36 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
     public async Task NoFunction_IsSecurityDefiner() =>
         Assert.Empty(await database.ColumnAsync(
             "SELECT proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast') AND prosecdef"));
+
+    [Fact]
+    public async Task EveryTriggerFunction_PinsItsSearchPath()
+    {
+        var functions = await database.ColumnAsync("""
+            SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast') AND p.prorettype = 'trigger'::regtype
+            ORDER BY 1
+            """);
+        var pinned = await database.ColumnAsync("""
+            SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname NOT IN ('pg_catalog', 'information_schema', 'pg_toast') AND p.prorettype = 'trigger'::regtype
+              AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
+            ORDER BY 1
+            """);
+
+        Assert.Equal(["check_entry_balanced", "check_line_belongs_to_new_entry", "stamp_entry_transaction"], functions);
+        Assert.Equal(functions, pinned);
+    }
+
+    [Fact]
+    public async Task TheMigratedSchema_HasExactlyTheThreeJournalTriggers() =>
+        Assert.Equal(
+            ["entries.entry_balanced", "entries.entry_transaction_id", "lines.line_in_entry_transaction"],
+            await database.ColumnAsync("""
+                SELECT c.relname || '.' || t.tgname
+                FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
+                WHERE NOT t.tgisinternal AND c.relnamespace = 'public'::regnamespace
+                ORDER BY 1
+                """));
 
     [Fact]
     public async Task ServerRole_HasExactlyTheAllowedTablePrivileges()
@@ -42,7 +72,9 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
             ORDER BY 1
             """);
 
-        Assert.Equal(["__EFMigrationsHistory:SELECT", "ledgers:INSERT", "ledgers:SELECT"], granted);
+        Assert.Equal(
+            ["__EFMigrationsHistory:SELECT", "entries:INSERT", "entries:SELECT", "ledgers:INSERT", "ledgers:SELECT", "lines:INSERT", "lines:SELECT"],
+            granted);
     }
 
     [Fact]

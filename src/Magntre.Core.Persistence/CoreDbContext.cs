@@ -17,10 +17,17 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
         Func<CancellationToken, Task<T>> work,
         CancellationToken cancellationToken)
     {
-        await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
-        var result = await work(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return result;
+        try
+        {
+            await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+            var result = await work(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return result;
+        }
+        finally
+        {
+            ChangeTracker.Clear();
+        }
     }
 
     public static DbContextOptions<CoreDbContext> CreateOptions(string connectionString) =>
@@ -35,7 +42,8 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             .AddInterceptors(Interceptor)
             .Options;
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.Entity<Ledger>(ledger =>
         {
             ledger.ToTable("ledgers");
@@ -45,4 +53,78 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             ledger.Property(row => row.CreatedAt).HasColumnName("created_at");
             ledger.HasQueryFilter(row => row.TenantId == RequiredTenant.Value);
         });
+
+        modelBuilder.Entity<Account>(account =>
+        {
+            account.ToTable("accounts");
+            account.HasKey(row => new { row.TenantId, row.LedgerId, row.Id });
+            account.Property(row => row.TenantId).HasColumnName("tenant_id");
+            account.Property(row => row.LedgerId).HasColumnName("ledger_id");
+            account.Property(row => row.Id).HasColumnName("id");
+            account.Property(row => row.CreatedAt).HasColumnName("created_at");
+            account.HasOne<Ledger>().WithMany()
+                .HasForeignKey(row => new { row.TenantId, row.LedgerId })
+                .HasPrincipalKey(ledger => new { ledger.TenantId, ledger.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            account.HasQueryFilter(row => row.TenantId == RequiredTenant.Value);
+        });
+
+        modelBuilder.Entity<JournalEntry>(entry =>
+        {
+            entry.ToTable("entries", table =>
+            {
+                table.HasCheckConstraint("ck_entries_external_id", "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'");
+                table.HasCheckConstraint("ck_entries_posting_date", "posting_date <> '0001-01-01'");
+            });
+            entry.HasKey(row => new { row.TenantId, row.LedgerId, row.Id });
+            entry.Property(row => row.TenantId).HasColumnName("tenant_id");
+            entry.Property(row => row.LedgerId).HasColumnName("ledger_id");
+            entry.Property(row => row.Id).HasColumnName("id");
+            entry.Property(row => row.ExternalId).HasColumnName("external_id").UseCollation("C");
+            entry.Property(row => row.PostingDate).HasColumnName("posting_date");
+            entry.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entry.Property<ulong>("TransactionId")
+                .HasColumnName("transaction_id")
+                .HasColumnType("xid8")
+                .HasDefaultValueSql("pg_current_xact_id()")
+                .ValueGeneratedOnAdd();
+            entry.HasIndex(row => new { row.TenantId, row.LedgerId, row.ExternalId })
+                .IsUnique()
+                .HasDatabaseName("ux_entries_external_id");
+            entry.HasOne<Ledger>().WithMany()
+                .HasForeignKey(row => new { row.TenantId, row.LedgerId })
+                .HasPrincipalKey(ledger => new { ledger.TenantId, ledger.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entry.HasQueryFilter(row => row.TenantId == RequiredTenant.Value);
+        });
+
+        modelBuilder.Entity<JournalLine>(line =>
+        {
+            line.ToTable("lines", table =>
+            {
+                table.HasCheckConstraint("ck_lines_position", "position >= 0");
+                table.HasCheckConstraint("ck_lines_amount", "amount > 0");
+                table.HasCheckConstraint("ck_lines_currency", "currency ~ '^[A-Z]{3}$'");
+                table.HasCheckConstraint("ck_lines_side", "side IN (1, 2)");
+            });
+            line.HasKey(row => new { row.TenantId, row.LedgerId, row.EntryId, row.Position });
+            line.Property(row => row.TenantId).HasColumnName("tenant_id");
+            line.Property(row => row.LedgerId).HasColumnName("ledger_id");
+            line.Property(row => row.EntryId).HasColumnName("entry_id");
+            line.Property(row => row.Position).HasColumnName("position");
+            line.Property(row => row.AccountId).HasColumnName("account_id");
+            line.Property(row => row.Amount).HasColumnName("amount");
+            line.Property(row => row.Currency).HasColumnName("currency").HasColumnType("character(3)");
+            line.Property(row => row.Side).HasColumnName("side").HasConversion<short>();
+            line.HasOne<JournalEntry>().WithMany()
+                .HasForeignKey(row => new { row.TenantId, row.LedgerId, row.EntryId })
+                .HasPrincipalKey(entry => new { entry.TenantId, entry.LedgerId, entry.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            line.HasOne<Account>().WithMany()
+                .HasForeignKey(row => new { row.TenantId, row.LedgerId, row.AccountId })
+                .HasPrincipalKey(account => new { account.TenantId, account.LedgerId, account.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            line.HasQueryFilter(row => row.TenantId == RequiredTenant.Value);
+        });
+    }
 }

@@ -107,16 +107,21 @@ public sealed class SchemaMigratorTests(TestCluster cluster) : IAsyncLifetime
             TestContext.Current.CancellationToken);
         var second = await MigrateAsync(database, TestCluster.MigratorRole);
 
-        Assert.Collection(
-            lines.Messages,
-            line => Assert.Equal(
-                $"Migrating database {database} as role {TestCluster.MigratorRole}, lock timeout 5 s, statement timeout 3600 s",
-                line),
-            line => Assert.StartsWith("Applying migration ", line, StringComparison.Ordinal),
-            line => Assert.StartsWith("Applied migration ", line, StringComparison.Ordinal),
-            line => Assert.Equal("Finished: 1 migration(s) applied", line));
+        using var model = new CoreDbContext(CoreDbContext.CreateOptions("Host=unused"), tenant: null);
+        var migrations = model.Database.GetMigrations().Count();
+        Assert.Equal(
+            $"Migrating database {database} as role {TestCluster.MigratorRole}, lock timeout 5 s, statement timeout 3600 s",
+            lines.Messages[0]);
+        var progress = lines.Messages.Skip(1).SkipLast(1).ToList();
+        Assert.Equal(2 * migrations, progress.Count);
+        Assert.All(progress.Chunk(2), pair =>
+        {
+            Assert.StartsWith("Applying migration ", pair[0], StringComparison.Ordinal);
+            Assert.StartsWith("Applied migration ", pair[1], StringComparison.Ordinal);
+        });
+        Assert.Equal($"Finished: {migrations} migration(s) applied", lines.Messages[^1]);
         Assert.Equal(MigrationOutcome.Done, first.Outcome);
-        Assert.Equal(1, first.Applied);
+        Assert.Equal(migrations, first.Applied);
         Assert.NotNull(await RelationAsync(database, "ledgers"));
         Assert.Equal(MigrationOutcome.Done, second.Outcome);
         Assert.Equal(0, second.Applied);
