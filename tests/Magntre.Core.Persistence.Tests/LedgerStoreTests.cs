@@ -138,7 +138,7 @@ public class LedgerStoreTests(ClonedDatabase database) : IClassFixture<ClonedDat
         var ledger = Assert.IsType<LedgerCreated>(await LedgerStores.Create(context).CreateAsync(new ExternalId("main"), Cancel)).Id;
         var accounts = new AccountStore(context, TimeProvider.System, new AppendSettings(), NullLogger<AccountStore>.Instance);
 
-        var account = await accounts.CreateAsync(ledger, new ExternalId("cash"), Cancel);
+        var account = await accounts.CreateAsync(ledger, new ExternalId("cash"), BalanceRule.None, Cancel);
 
         Assert.IsType<AccountCreated>(account);
     }

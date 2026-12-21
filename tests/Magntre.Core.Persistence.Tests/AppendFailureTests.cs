@@ -9,7 +9,7 @@ public class AppendFailureTests
     [Theory]
     [InlineData(typeof(EntryStoreLog), 5)]
     [InlineData(typeof(PeriodLockStoreLog), 4)]
-    [InlineData(typeof(AccountStoreLog), 4)]
+    [InlineData(typeof(AccountStoreLog), 5)]
     [InlineData(typeof(LedgerStoreLog), 3)]
     [InlineData(typeof(BalanceStoreLog), 3)]
     public void LogMethods_TakeNoText(Type log, int count)

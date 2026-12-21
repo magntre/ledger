@@ -43,3 +43,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0020](0020-a-currency-code-may-name-any-asset.md): A currency code may name any asset
 - [0021](0021-an-amount-is-a-128-bit-number-of-minor-units.md): An amount is a 128-bit number of minor units
 - [0022](0022-an-external-id-is-up-to-128-characters.md): An external ID is up to 128 characters
+- [0023](0023-an-account-can-refuse-a-balance-below-zero.md): An account can refuse a balance below zero

@@ -119,17 +119,27 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
 ## Account
 
 - An account belongs to one ledger. It has an ID that the core mints (a v4 UUID), the
-  key it was created with, and the time it was created, and nothing else yet: no name,
-  type, currency or parent (ADR 0012).
-- A create carries a key, an external ID in the format of an entry's, unique per ledger.
-  The same key in the same ledger returns the stored account's ID as a repeat and
-  creates nothing. The same key in another ledger, or another tenant, is a new account.
+  key it was created with, its balance rule and the time it was created, and nothing else
+  yet: no name, type, currency or parent (ADR 0012).
+- A create carries a key, an external ID in the format of an entry's, unique per ledger,
+  and a balance rule. The same key and rule in the same ledger returns the stored account's
+  ID as a repeat and creates nothing. The same key with another rule is a conflict that
+  names the stored account, and creates nothing either. Resending does not resolve it: the
+  stored account keeps the rule it was created with, so a caller that needs another rule
+  creates another account under a new key. A caller that sends a key it did not create
+  learns from a repeat or a conflict whether the account has the rule it sent. The same key in another ledger, or another tenant, is a new account.
   A ledger that the tenant does not have gives `NoSuchLedger`, and a create that waits too
   long for a lock gives up, writes nothing and says it is busy. A caller that is told it is
   busy, or that does not know the outcome, resends the same key. The answer never carries
   the time the account was created.
 - A key is permanent, and plugins that share a ledger share its key space. It can carry
   personal data if a plugin puts it there, so a plugin should use opaque keys.
+- The balance rule is chosen at create and the server role cannot change it (ADR 0023).
+  `None` allows any balance, as books of account need. `CreditsCoverDebits` is for an
+  account whose credits must stay at or above its debits in each currency, such as a wallet
+  or points the ledger owes, and `DebitsCoverCredits` for one whose debits must stay at or
+  above its credits, such as a holding of an asset. There is no default: a create without a
+  rule is refused. The rule is stored, and nothing checks entries against it yet.
 - The server role can create and read accounts but not change or remove one. Nothing
   else protects an account from the table owner (ADR 0012).
 

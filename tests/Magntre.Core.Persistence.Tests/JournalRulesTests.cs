@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using System.Text;
 using Npgsql;
@@ -502,6 +503,27 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     }
 
     [Fact]
+    public async Task BalanceRuleCheck_AcceptsExactlyTheValuesOfTheType()
+    {
+        var defined = Enum.GetValues<BalanceRule>().Select(rule => (short)rule).ToArray();
+        var values = defined
+            .Concat([short.MinValue, (short)-1, (short)0, (short)(defined.Max() + 1), short.MaxValue])
+            .Distinct()
+            .Order()
+            .ToArray();
+        var check = (await database.ColumnAsync(
+            "SELECT pg_get_expr(conbin, conrelid) FROM pg_constraint WHERE conname = 'ck_accounts_balance_rule' AND conrelid = 'accounts'::regclass AND convalidated")).Single();
+        var literals = string.Join(", ", values.Select(value => value.ToString(CultureInfo.InvariantCulture)));
+
+        var accepted = await database.ColumnAsync(
+            $"SELECT balance_rule::text FROM unnest(ARRAY[{literals}]::smallint[]) AS probe(balance_rule) WHERE {check} ORDER BY balance_rule");
+
+        Assert.Equal(
+            values.Where(value => Enum.IsDefined((BalanceRule)value)).Select(value => value.ToString(CultureInfo.InvariantCulture)),
+            accepted);
+    }
+
+    [Fact]
     public async Task LineWithAnAccountOfAnotherLedger_IsRejected()
     {
         var seed = await SeedAsync();
@@ -691,7 +713,7 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, transaction_id) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', '{externalId}', '2026-12-19', now(), {transactionIdSql})";
 
     private static string AccountWithKeyBytes(Seed seed, Guid id, string key) =>
-        $"INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), now())";
+        $"INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), 1, now())";
 
     private static string LedgerWithKeyBytes(Guid tenant, Guid id, string key) =>
         $"INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES ('{tenant}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), now())";
@@ -758,11 +780,11 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
                 ('{seed.Tenant}', '{seed.Ledger}', 'ledger', now()),
                 ('{seed.Tenant}', '{seed.OtherLedger}', 'other-ledger', now()),
                 ('{seed.ForeignTenant}', '{seed.ForeignLedger}', 'foreign-ledger', now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES
-                ('{seed.Tenant}', '{seed.Ledger}', '{seed.Account}', 'account', now()),
-                ('{seed.Tenant}', '{seed.Ledger}', '{seed.OtherAccount}', 'other-account', now()),
-                ('{seed.Tenant}', '{seed.OtherLedger}', '{seed.AccountInOtherLedger}', 'account-in-other-ledger', now()),
-                ('{seed.ForeignTenant}', '{seed.ForeignLedger}', '{seed.ForeignAccount}', 'foreign-account', now());
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at) VALUES
+                ('{seed.Tenant}', '{seed.Ledger}', '{seed.Account}', 'account', 1, now()),
+                ('{seed.Tenant}', '{seed.Ledger}', '{seed.OtherAccount}', 'other-account', 1, now()),
+                ('{seed.Tenant}', '{seed.OtherLedger}', '{seed.AccountInOtherLedger}', 'account-in-other-ledger', 1, now()),
+                ('{seed.ForeignTenant}', '{seed.ForeignLedger}', '{seed.ForeignAccount}', 'foreign-account', 1, now());
             """, connection);
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         return seed;
