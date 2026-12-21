@@ -17,7 +17,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221224546_WidenExternalIds";
+    public override string LastMigrationId => "20261221232755_AddAccountBalanceRule";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -42,6 +42,10 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<short>("BalanceRule")
+                    .HasColumnType("smallint")
+                    .HasColumnName("balance_rule");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -60,6 +64,8 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("accounts", t =>
                     {
+                        t.HasCheckConstraint("ck_accounts_balance_rule", "balance_rule IN (1, 2, 3)");
+
                         t.HasCheckConstraint("ck_accounts_external_id", "char_length(external_id) <= 128 AND external_id ~ '^[A-Za-z0-9_.:/-]+$'");
                     });
             });

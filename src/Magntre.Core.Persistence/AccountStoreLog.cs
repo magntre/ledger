@@ -15,4 +15,7 @@ internal static partial class AccountStoreLog
 
     [LoggerMessage(EventId = 34, Level = LogLevel.Warning, Message = "Create account in tenant {Tenant} named ledger {Ledger}, which does not exist")]
     public static partial void NoSuchLedger(ILogger logger, Guid tenant, Guid ledger);
+
+    [LoggerMessage(EventId = 35, Level = LogLevel.Warning, Message = "Create account in tenant {Tenant}, ledger {Ledger} conflicts with account {Account}, which has another balance rule")]
+    public static partial void Conflict(ILogger logger, Guid tenant, Guid ledger, Guid account);
 }

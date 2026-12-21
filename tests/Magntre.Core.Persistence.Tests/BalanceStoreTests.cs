@@ -229,7 +229,7 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
         await database.ExecuteAsync(
             """
             INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES (@tenant, @ledger, gen_random_uuid()::text, now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES (@tenant, @ledger, @cash, 'cash', now()), (@tenant, @ledger, @sales, 'sales', now());
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at) VALUES (@tenant, @ledger, @cash, 'cash', 1, now()), (@tenant, @ledger, @sales, 'sales', 1, now());
             """,
             TestCluster.MigratorRole,
             books.Tenant,

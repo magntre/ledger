@@ -13,6 +13,9 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
     private static readonly string ExternalIdCheck =
         string.Create(CultureInfo.InvariantCulture, $"char_length(external_id) <= {ExternalId.MaxLength} AND external_id ~ '^[A-Za-z0-9_.:/-]+$'");
 
+    private static readonly string BalanceRuleCheck =
+        $"balance_rule IN ({string.Join(", ", Enum.GetValues<BalanceRule>().Select(rule => ((short)rule).ToString(CultureInfo.InvariantCulture)))})";
+
     internal static readonly string LineAmountCheck =
         string.Create(CultureInfo.InvariantCulture, $"amount > 0 AND amount <= {Int128.MaxValue}");
 
@@ -102,12 +105,14 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             account.ToTable("accounts", table =>
             {
                 table.HasCheckConstraint("ck_accounts_external_id", ExternalIdCheck);
+                table.HasCheckConstraint("ck_accounts_balance_rule", BalanceRuleCheck);
             });
             account.HasKey(row => new { row.TenantId, row.LedgerId, row.Id });
             account.Property(row => row.TenantId).HasColumnName("tenant_id");
             account.Property(row => row.LedgerId).HasColumnName("ledger_id");
             account.Property(row => row.Id).HasColumnName("id");
             account.Property(row => row.ExternalId).HasColumnName("external_id").UseCollation("C");
+            account.Property(row => row.BalanceRule).HasColumnName("balance_rule").HasConversion<short>();
             account.Property(row => row.CreatedAt).HasColumnName("created_at");
             account.HasIndex(row => new { row.TenantId, row.LedgerId, row.ExternalId })
                 .IsUnique()
