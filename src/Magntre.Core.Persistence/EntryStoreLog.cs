@@ -1,0 +1,18 @@
+using Microsoft.Extensions.Logging;
+
+namespace Magntre.Core.Persistence;
+
+internal static partial class EntryStoreLog
+{
+    [LoggerMessage(EventId = 21, Level = LogLevel.Information, Message = "Append in tenant {Tenant}, ledger {Ledger} repeated entry {Entry}")]
+    public static partial void Replayed(ILogger logger, Guid tenant, Guid ledger, Guid entry);
+
+    [LoggerMessage(EventId = 22, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} conflicts with entry {Entry}")]
+    public static partial void Conflicted(ILogger logger, Guid tenant, Guid ledger, Guid entry);
+
+    [LoggerMessage(EventId = 23, Level = LogLevel.Information, Message = "Append in tenant {Tenant}, ledger {Ledger} met a concurrent append of the same external ID and reads again")]
+    public static partial void RetriedAfterRace(ILogger logger, Guid tenant, Guid ledger);
+
+    [LoggerMessage(EventId = 24, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} gave up waiting for a lock after {LockTimeoutMilliseconds} ms")]
+    public static partial void Busy(ILogger logger, Guid tenant, Guid ledger, long lockTimeoutMilliseconds);
+}
