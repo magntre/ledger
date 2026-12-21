@@ -82,8 +82,9 @@ start Postgres.
   the migration role, and builds the schema in it once with EF's `Migrate`,
   connected as that role. Each test class then clones the template
   (`ClonedDatabase`), which takes milliseconds, and drops its clone at the end.
-  The two roles are what ADR 0007 names, but these test roles are created here
-  and are not the operator's setup. A test never changes them; a test that needs
+  The roles and the template database are created with the statements that
+  `migrate --help` prints for the operator (`OperatorSetup`), so on a fresh cluster
+  every database test run executes the printed set-up. A test never changes them; a test that needs
   a role the shared ones are not creates its own throwaway role.
 - The whole CI run is meant to finish within two minutes, so a database test
   must be cheap to set up.
@@ -134,9 +135,8 @@ and is read in review.
 
 The server project is the one executable, and `migrate` is its only command so
 far. Against the throwaway development database it needs a role and a database
-that follow ADR 0007: create the role with `CREATE ROLE magntre_migrator LOGIN`
-and the database with `CREATE DATABASE <name> OWNER magntre_migrator`, for
-example through `docker compose -f compose.yaml exec postgres psql -U postgres`
+that follow ADR 0007: run the statements that `migrate --help` prints, with your
+database name in place of `<database>`, for example through `docker compose -f compose.yaml exec postgres psql -U postgres`
 (the tests may have created the role already). The `dotnet-db` service passes
 `MAGNTRE_MIGRATOR_CONNECTION` and `MAGNTRE_MIGRATOR_STATEMENT_TIMEOUT` (seconds, optional)
 through from the host environment, and a `.env`

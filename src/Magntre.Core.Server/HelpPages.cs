@@ -11,6 +11,8 @@ internal static partial class HelpPages
 
     public static string Migrate => Render("migrate", new Dictionary<string, string>
     {
+        ["postgres-major"] = CoreDbContext.SupportedPostgresMajor.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ["setup-statements"] = SetupStatements(),
         ["migrator-connection"] = MigrationRequest.ConnectionVariable,
         ["migrator-statement-timeout"] = MigrationRequest.StatementTimeoutVariable,
         ["statement-timeout-default"] = ((int)MigrationRequest.DefaultStatementTimeout.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -23,6 +25,9 @@ internal static partial class HelpPages
         ["migrator-prefix"] = MigrationRequest.VariablePrefix,
         ["exit-codes"] = ExitCodes.Table(ExitCodes.Check),
     });
+
+    private static string SetupStatements() =>
+        string.Join('\n', OperatorSetup.Statements("<database>").Select(statement => $"    {statement};"));
 
     public static string Fill(string template, IReadOnlyDictionary<string, string> values) =>
         Placeholder().Replace(template, match =>

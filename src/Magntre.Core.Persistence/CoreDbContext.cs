@@ -7,6 +7,8 @@ namespace Magntre.Core.Persistence;
 public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, TenantId? tenant)
     : DbContext(options)
 {
+    public const int SupportedPostgresMajor = 19;
+
     private const string ExternalIdCheck = "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'";
 
     private static readonly TenantTransactionInterceptor Interceptor = new();
@@ -61,13 +63,13 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
 
     public static DbContextOptions<CoreDbContext> CreateOptions(string connectionString) =>
         new DbContextOptionsBuilder<CoreDbContext>()
-            .UseNpgsql(connectionString, npgsql => npgsql.SetPostgresVersion(19, 0))
+            .UseNpgsql(connectionString, npgsql => npgsql.SetPostgresVersion(SupportedPostgresMajor, 0))
             .AddInterceptors(Interceptor)
             .Options;
 
     public static DbContextOptions<CoreDbContext> CreateOptions(DbConnection connection, TimeSpan commandTimeout) =>
         new DbContextOptionsBuilder<CoreDbContext>()
-            .UseNpgsql(connection, npgsql => npgsql.SetPostgresVersion(19, 0).CommandTimeout((int)commandTimeout.TotalSeconds))
+            .UseNpgsql(connection, npgsql => npgsql.SetPostgresVersion(SupportedPostgresMajor, 0).CommandTimeout((int)commandTimeout.TotalSeconds))
             .AddInterceptors(Interceptor)
             .Options;
 

@@ -7,8 +7,8 @@ namespace Magntre.Core.Persistence.Tests;
 
 public sealed class TestCluster : IAsyncDisposable
 {
-    public const string MigratorRole = "magntre_migrator";
-    public const string ServerRole = "magntre_server";
+    public const string MigratorRole = RoleJudgement.MigratorRole;
+    public const string ServerRole = RoleJudgement.ServerRole;
     private const string ConnectionVariable = "MAGNTRE_TEST_DATABASE";
 
     private readonly string template = $"magntre_template_{Guid.NewGuid():N}";
@@ -58,7 +58,7 @@ public sealed class TestCluster : IAsyncDisposable
     {
         await EnsureReadyAsync();
         var name = $"magntre_test_{Guid.NewGuid():N}";
-        await ExecuteAsync($"CREATE DATABASE \"{name}\" TEMPLATE template0 OWNER {MigratorRole}", cancellationToken);
+        await ExecuteAsync(OperatorSetup.CreateDatabase(name), cancellationToken);
         return name;
     }
 
@@ -73,18 +73,18 @@ public sealed class TestCluster : IAsyncDisposable
             string.IsNullOrWhiteSpace(connectionString),
             $"{ConnectionVariable} is not set. Run the database tests with ./dev dotnet-db.");
         admin = new NpgsqlConnectionStringBuilder(connectionString);
-        foreach (var role in new[] { MigratorRole, ServerRole })
+        foreach (var role in OperatorSetup.Roles)
         {
             await ExecuteAsync($"""
                 DO $$ BEGIN
                     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{role}') THEN
-                        CREATE ROLE {role} LOGIN;
+                        {OperatorSetup.CreateRole(role)};
                     END IF;
                 END $$
                 """, cancel);
         }
 
-        await ExecuteAsync($"CREATE DATABASE \"{template}\" OWNER {MigratorRole}", cancel);
+        await ExecuteAsync(OperatorSetup.CreateDatabase(template), cancel);
         await using var context = new CoreDbContext(
             CoreDbContext.CreateOptions(
                 new NpgsqlConnectionStringBuilder(ConnectionString(template, MigratorRole)) { Pooling = false }.ConnectionString),
