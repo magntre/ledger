@@ -7,6 +7,8 @@ namespace Magntre.Core.Persistence;
 public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, TenantId? tenant)
     : DbContext(options)
 {
+    private const string ExternalIdCheck = "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'";
+
     private static readonly TenantTransactionInterceptor Interceptor = new();
 
     public TenantId? Tenant { get; } = tenant;
@@ -73,10 +75,17 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
     {
         modelBuilder.Entity<Ledger>(ledger =>
         {
-            ledger.ToTable("ledgers");
+            ledger.ToTable("ledgers", table =>
+            {
+                table.HasCheckConstraint("ck_ledgers_external_id", ExternalIdCheck);
+            });
             ledger.HasKey(row => new { row.TenantId, row.Id });
             ledger.Property(row => row.TenantId).HasColumnName("tenant_id");
             ledger.Property(row => row.Id).HasColumnName("id");
+            ledger.Property(row => row.ExternalId).HasColumnName("external_id").UseCollation("C");
+            ledger.HasIndex(row => new { row.TenantId, row.ExternalId })
+                .IsUnique()
+                .HasDatabaseName("ux_ledgers_external_id");
             ledger.Property(row => row.CreatedAt).HasColumnName("created_at");
             ledger.HasQueryFilter(row => row.TenantId == RequiredTenant.Value);
         });
@@ -85,7 +94,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
         {
             account.ToTable("accounts", table =>
             {
-                table.HasCheckConstraint("ck_accounts_external_id", "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'");
+                table.HasCheckConstraint("ck_accounts_external_id", ExternalIdCheck);
             });
             account.HasKey(row => new { row.TenantId, row.LedgerId, row.Id });
             account.Property(row => row.TenantId).HasColumnName("tenant_id");
@@ -107,7 +116,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
         {
             entry.ToTable("entries", table =>
             {
-                table.HasCheckConstraint("ck_entries_external_id", "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'");
+                table.HasCheckConstraint("ck_entries_external_id", ExternalIdCheck);
                 table.HasCheckConstraint("ck_entries_posting_date", "posting_date <> '0001-01-01'");
             });
             entry.HasKey(row => new { row.TenantId, row.LedgerId, row.Id });

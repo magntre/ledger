@@ -15,14 +15,14 @@ public class TenantTransactionTests(ClonedDatabase database) : IClassFixture<Clo
         await Assert.ThrowsAsync<InvalidOperationException>(() => context.InTenantTransactionAsync<int>(
             async token =>
             {
-                context.Set<Ledger>().Add(new Ledger { TenantId = tenant.Value, Id = ledgerId, CreatedAt = DateTimeOffset.UnixEpoch });
+                context.Set<Ledger>().Add(new Ledger { TenantId = tenant.Value, Id = ledgerId, ExternalId = "ledger", CreatedAt = DateTimeOffset.UnixEpoch });
                 await context.SaveChangesAsync(token);
                 throw new InvalidOperationException();
             },
             cancel));
 
         await using var reader = database.Context(TestCluster.ServerRole, tenant);
-        Assert.Null(await new LedgerStore(reader, TimeProvider.System).FindAsync(new LedgerId(ledgerId), cancel));
+        Assert.Null(await LedgerStores.Create(reader).FindAsync(new LedgerId(ledgerId), cancel));
     }
 
     [Fact]

@@ -375,6 +375,62 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         }
     }
 
+    [Theory]
+    [MemberData(nameof(ExternalIds))]
+    public async Task LedgerKey_IsAcceptedByTheDatabaseExactlyWhenTheTypeAcceptsIt(string value, bool valid)
+    {
+        var seed = await SeedAsync();
+        var typeAccepts = Record.Exception(() => new ExternalId(value)) is null;
+
+        var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, LedgerWithKeyBytes(seed.Tenant, Guid.NewGuid(), value));
+
+        Assert.Equal(valid, typeAccepts);
+        if (valid)
+        {
+            Assert.Null(outcome.Error);
+        }
+        else
+        {
+            AssertRejected(outcome, atStep: 0, CheckViolation, "ck_ledgers_external_id");
+        }
+    }
+
+    [Fact]
+    public async Task LedgerKeysDifferingOnlyInCase_AreTwoLedgersOfOneTenant()
+    {
+        var seed = await SeedAsync();
+
+        var outcome = await RunAsync(
+            TestCluster.MigratorRole,
+            seed.Tenant,
+            commit: false,
+            LedgerWithKeyBytes(seed.Tenant, Guid.NewGuid(), "Main"),
+            LedgerWithKeyBytes(seed.Tenant, Guid.NewGuid(), "main"));
+
+        Assert.Null(outcome.Error);
+    }
+
+    [Fact]
+    public async Task SameLedgerKeyInOneTenant_IsRejectedAndInTwoTenantsIsAccepted()
+    {
+        var seed = await SeedAsync();
+
+        var sameTenant = await RunAsync(
+            TestCluster.MigratorRole,
+            seed.Tenant,
+            commit: false,
+            LedgerWithKeyBytes(seed.Tenant, Guid.NewGuid(), "same"),
+            LedgerWithKeyBytes(seed.Tenant, Guid.NewGuid(), "same"));
+        var twoTenants = await RunAsync(
+            TestCluster.MigratorRole,
+            seed.ForeignTenant,
+            commit: false,
+            LedgerWithKeyBytes(seed.ForeignTenant, Guid.NewGuid(), "same"));
+
+        AssertRejected(sameTenant, atStep: 1, UniqueViolation, "ux_ledgers_external_id");
+        Assert.Null(twoTenants.Error);
+    }
+
     [Fact]
     public async Task AccountKeysDifferingOnlyInCase_AreTwoAccountsInOneLedger()
     {
@@ -615,6 +671,9 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     private static string AccountWithKeyBytes(Seed seed, Guid id, string key) =>
         $"INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), now())";
 
+    private static string LedgerWithKeyBytes(Guid tenant, Guid id, string key) =>
+        $"INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES ('{tenant}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), now())";
+
     private static string Line(Seed seed, Guid entry, int position, Guid account, long amount, string currency, int side, string table = "lines") =>
         $"INSERT INTO {table} (tenant_id, ledger_id, entry_id, position, account_id, amount, currency, side) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{entry}', {position}, '{account}', {amount}, '{currency}', {side})";
 
@@ -673,10 +732,10 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         var seed = new Seed(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         await using var connection = await database.OpenAsync();
         await using var command = new NpgsqlCommand($"""
-            INSERT INTO ledgers (tenant_id, id, created_at) VALUES
-                ('{seed.Tenant}', '{seed.Ledger}', now()),
-                ('{seed.Tenant}', '{seed.OtherLedger}', now()),
-                ('{seed.ForeignTenant}', '{seed.ForeignLedger}', now());
+            INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES
+                ('{seed.Tenant}', '{seed.Ledger}', 'ledger', now()),
+                ('{seed.Tenant}', '{seed.OtherLedger}', 'other-ledger', now()),
+                ('{seed.ForeignTenant}', '{seed.ForeignLedger}', 'foreign-ledger', now());
             INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES
                 ('{seed.Tenant}', '{seed.Ledger}', '{seed.Account}', 'account', now()),
                 ('{seed.Tenant}', '{seed.Ledger}', '{seed.OtherAccount}', 'other-account', now()),

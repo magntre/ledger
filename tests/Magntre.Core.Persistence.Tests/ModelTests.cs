@@ -33,13 +33,25 @@ public class ModelTests
         Assert.False(context.Database.HasPendingModelChanges());
     }
 
+    [Theory]
+    [InlineData(AppendFailure.EntryKeyIndex)]
+    [InlineData(AppendFailure.AccountKeyIndex)]
+    [InlineData(AppendFailure.LedgerKeyIndex)]
+    public void TheIndexesThatRetriesWatchFor_AreInTheModelAndUnique(string name)
+    {
+        using var context = NewContext();
+
+        var index = Assert.Single(context.Model.GetEntityTypes().SelectMany(type => type.GetIndexes()), row => row.GetDatabaseName() == name);
+        Assert.True(index.IsUnique);
+    }
+
     [Fact]
     public async Task Create_OnAContextWithoutATenant_Throws()
     {
         await using var context = NewContext();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            new LedgerStore(context, TimeProvider.System).CreateAsync(TestContext.Current.CancellationToken));
+            LedgerStores.Create(context).CreateAsync(new ExternalId("main"), TestContext.Current.CancellationToken));
     }
 
     [Fact]

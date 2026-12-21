@@ -4,9 +4,11 @@ namespace Magntre.Core.Persistence;
 
 internal static class AppendFailure
 {
-    public const string ExternalIdIndex = "ux_entries_external_id";
+    public const string EntryKeyIndex = "ux_entries_external_id";
 
     public const string AccountKeyIndex = "ux_accounts_external_id";
+
+    public const string LedgerKeyIndex = "ux_ledgers_external_id";
 
     public const string AccountLedgerKey = "FK_accounts_ledgers_tenant_id_ledger_id";
 
@@ -16,11 +18,8 @@ internal static class AppendFailure
 
     private const string LockNotAvailable = "55P03";
 
-    public static bool IsExternalIdCollision(Exception exception) =>
-        Postgres(exception) is { SqlState: UniqueViolation, ConstraintName: ExternalIdIndex };
-
-    public static bool IsAccountKeyCollision(Exception exception) =>
-        Postgres(exception) is { SqlState: UniqueViolation, ConstraintName: AccountKeyIndex };
+    public static bool IsCollisionOn(Exception exception, string index) =>
+        Postgres(exception) is { SqlState: UniqueViolation } failure && failure.ConstraintName == index;
 
     public static bool IsMissingLedger(Exception exception) =>
         Postgres(exception) is { SqlState: ForeignKeyViolation, ConstraintName: AccountLedgerKey };

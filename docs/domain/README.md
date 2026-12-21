@@ -48,11 +48,22 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
 
 ## Tenant and ledger
 
-- A tenant ID and a ledger ID are never the empty UUID. A ledger has an ID, its
-  tenant and the time it was created, and nothing else yet: no name, since the
-  core holds no personal data. The core does not store tenants; it only sees the
-  tenant ID that the caller's verified credential carries; how a credential is
-  verified and looked up is not decided (ADR 0005).
+- A tenant ID and a ledger ID are never the empty UUID. A ledger has an ID that the core
+  mints (a v4 UUID), its tenant, the key it was created with and the time it was created,
+  and nothing else yet: no name, since the core holds no personal data. The core does not
+  store tenants; it only sees the tenant ID that the caller's verified credential
+  carries; how a credential is verified and looked up is not decided (ADR 0005).
+- A create carries a key, an external ID in the format of an entry's, unique per tenant.
+  The same key in the same tenant returns the stored ledger's ID as a repeat and creates
+  nothing. The same key in another tenant is a new ledger. A create that waits too long
+  for a lock gives up, writes nothing and says it is busy. A caller that is told it is
+  busy, or that does not know the outcome, resends the same key, and keeps the key until
+  it has the answer, because a new key is a new ledger. The answer never carries the time
+  the ledger was created (ADR 0013).
+- A key is permanent, and all plugins of a tenant share its key space: a plugin that
+  sends another plugin's key is told that plugin's ledger ID. Until credentials decide
+  this, each plugin prefixes its own keys, for example `billing:main`. A key can carry
+  personal data if a plugin puts it there, so a plugin should use opaque keys.
 - The ledger table is keyed by tenant and ledger together, and its rows are
   visible to a transaction only when the tenant setting names their tenant. The
   database raises when the setting is missing, so a forgotten setting is an

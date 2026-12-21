@@ -20,7 +20,7 @@ public class TenantIsolationTests(ClonedDatabase database) : IClassFixture<Clone
         var ownLedger = await CreateLedgerAsync(null, tenantA);
         var otherLedger = await CreateLedgerAsync(null, tenantB);
         await using var context = database.Context(null, tenantA);
-        var store = new LedgerStore(context, TimeProvider.System);
+        var store = LedgerStores.Create(context);
 
         Assert.NotNull(await store.FindAsync(ownLedger, cancel));
         Assert.Null(await store.FindAsync(otherLedger, cancel));
@@ -33,7 +33,7 @@ public class TenantIsolationTests(ClonedDatabase database) : IClassFixture<Clone
         var ownLedger = await CreateLedgerAsync(TestCluster.ServerRole, tenantA);
         var otherLedger = await CreateLedgerAsync(TestCluster.ServerRole, tenantB);
         await using var context = database.Context(TestCluster.ServerRole, tenantA);
-        var store = new LedgerStore(context, TimeProvider.System);
+        var store = LedgerStores.Create(context);
 
         Assert.NotNull(await store.FindAsync(ownLedger, cancel));
         Assert.Null(await store.FindAsync(otherLedger, cancel));
@@ -149,7 +149,7 @@ public class TenantIsolationTests(ClonedDatabase database) : IClassFixture<Clone
     public async Task Insert_ForAnotherTenant_IsRejected(string role)
     {
         var error = await Assert.ThrowsAsync<PostgresException>(() => database.ExecuteAsync(
-            "INSERT INTO ledgers (tenant_id, id, created_at) VALUES (@other, @id, now())",
+            "INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES (@other, @id, gen_random_uuid()::text, now())",
             role,
             tenantA,
             ("other", tenantB.Value),
@@ -194,7 +194,7 @@ public class TenantIsolationTests(ClonedDatabase database) : IClassFixture<Clone
     public async Task Ledger_IdIsUniquePerTenant_NotAcrossTenants()
     {
         var shared = Guid.NewGuid();
-        const string Sql = "INSERT INTO ledgers (tenant_id, id, created_at) VALUES (@tenant, @id, now())";
+        const string Sql = "INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES (@tenant, @id, gen_random_uuid()::text, now())";
 
         await database.ExecuteAsync(Sql, TestCluster.MigratorRole, tenantA, ("tenant", tenantA.Value), ("id", shared));
         await database.ExecuteAsync(Sql, TestCluster.MigratorRole, tenantB, ("tenant", tenantB.Value), ("id", shared));
@@ -285,11 +285,12 @@ public class TenantIsolationTests(ClonedDatabase database) : IClassFixture<Clone
     }
 
     private static Ledger NewLedger(TenantId tenant) =>
-        new() { TenantId = tenant.Value, Id = Guid.NewGuid(), CreatedAt = DateTimeOffset.UtcNow };
+        new() { TenantId = tenant.Value, Id = Guid.NewGuid(), ExternalId = Guid.NewGuid().ToString(), CreatedAt = DateTimeOffset.UtcNow };
 
     private async Task<LedgerId> CreateLedgerAsync(string? role, TenantId tenant)
     {
         await using var context = database.Context(role, tenant);
-        return await new LedgerStore(context, TimeProvider.System).CreateAsync(TestContext.Current.CancellationToken);
+        var created = await LedgerStores.Create(context).CreateAsync(new ExternalId(Guid.NewGuid().ToString()), TestContext.Current.CancellationToken);
+        return Assert.IsType<LedgerCreated>(created).Id;
     }
 }
