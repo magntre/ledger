@@ -5,9 +5,13 @@ public sealed class SchemaLockTriggerJudgementTests
     private const string BalancedHash = "05a32f452a3fe0db4ca7a81083d5ca24b7b0ec488fa41e180b7f01c1c50fca78";
     private const string StampHash = "e08f1bee3da33ea34754c80ddd944c87bb5324cd95c570b1881217dd1c3735a9";
     private const string LineHash = "3e12fdf190c95bea452b847948ab5601256b5ebf87f0b0b2a0d48d5430d70bb1";
+    private const string PeriodHash = "2746f14699c7a9c7332a1fc72c78e6b85a1c8130a4acac3aca6ab7933b21089d";
+    private const string ForwardHash = "390bec538f9fa1f114c048eb5ff8c9925a50a0cff6740134fed1fc767b126b57";
     private const string RejectHash = "1f72fc5a8f2df510cd604b6d46ec9e95cbede11e701fba662e2c95331e1b4259";
 
     private static readonly string[] Applied = ["20261218212502_CreateLedgers", "20261221010506_CreateJournal"];
+
+    private static readonly string[] AppliedWithLocks = [.. Applied, "20261221041635_RejectJournalChanges", "20261221200443_CreateLedgerLocks"];
 
     private static readonly string[] AppliedWithAppendOnly = [.. Applied, "20261221041635_RejectJournalChanges"];
 
@@ -374,4 +378,96 @@ public sealed class SchemaLockTriggerJudgementTests
         Assert.Equal(before, facts.Before);
         Assert.Equal(events, facts.Events);
     }
+
+    private static TriggerFacts[] LockTriggers(char periodState = 'O', string periodHash = PeriodHash, char forwardState = 'O', string forwardHash = ForwardHash) =>
+    [
+        new("entries", "entry_period_is_open", "check_period_is_open", periodState, true, true, "INSERT", false, false, false, periodHash, false, Settings),
+        new("ledger_locks", "ledger_lock_moves_forward", "check_lock_moves_forward", forwardState, true, true, "INSERT", false, false, false, forwardHash, false, Settings),
+        Reject("ledger_locks", "ledger_locks_no_change", row: true, "DELETE,UPDATE"),
+        Reject("ledger_locks", "ledger_locks_no_truncate", row: false, "TRUNCATE"),
+    ];
+
+    private static IReadOnlyList<string> LockRefusals(IReadOnlyList<TableFacts> tables, TriggerFacts[] locks) =>
+        SchemaLockJudgement.Triggers(tables, [Balanced(), Line(), Stamp(), .. AppendOnly(), .. locks], AppliedWithLocks);
+
+    [Fact]
+    public void The_lock_triggers_this_build_installs_are_accepted() =>
+        Assert.Empty(LockRefusals([.. JournalTables, Table("ledger_locks")], LockTriggers()));
+
+    [Fact]
+    public void A_lock_table_that_is_gone_is_refused_with_the_migration_that_creates_it()
+    {
+        var refusal = Assert.Single(LockRefusals(JournalTables, [LockTriggers()[0]]));
+
+        Assert.Equal("table ledger_locks is missing although migration 20261221200443_CreateLedgerLocks is applied; migrate cannot recreate it, so restore the database from a backup", refusal);
+    }
+
+    [Fact]
+    public void A_period_trigger_that_is_disabled_is_refused()
+    {
+        var refusal = Assert.Single(LockRefusals([.. JournalTables, Table("ledger_locks")], LockTriggers(periodState: 'D')));
+
+        Assert.Contains("trigger entry_period_is_open on table entries is not enabled", refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_period_trigger_that_is_missing_is_refused()
+    {
+        var refusal = Assert.Single(LockRefusals([.. JournalTables, Table("ledger_locks")], [.. LockTriggers().Skip(1)]));
+
+        Assert.Contains("trigger entry_period_is_open on table entries is missing", refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_period_trigger_with_another_body_is_refused()
+    {
+        var refusal = Assert.Single(LockRefusals([.. JournalTables, Table("ledger_locks")], LockTriggers(periodHash: new string('0', 64))));
+
+        Assert.Contains("the check_period_is_open() this build installed (differs in: body)", refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_forward_only_trigger_that_is_disabled_is_refused()
+    {
+        var refusal = Assert.Single(LockRefusals([.. JournalTables, Table("ledger_locks")], LockTriggers(forwardState: 'D')));
+
+        Assert.Contains("trigger ledger_lock_moves_forward on table ledger_locks is not enabled", refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_forward_only_trigger_that_is_missing_or_has_another_body_is_refused()
+    {
+        var missing = Assert.Single(LockRefusals([.. JournalTables, Table("ledger_locks")], [.. LockTriggers().Where(trigger => trigger.Name != "ledger_lock_moves_forward")]));
+        var replaced = Assert.Single(LockRefusals([.. JournalTables, Table("ledger_locks")], LockTriggers(forwardHash: new string('0', 64))));
+
+        Assert.Contains("trigger ledger_lock_moves_forward on table ledger_locks is missing", missing, StringComparison.Ordinal);
+        Assert.Contains("the check_lock_moves_forward() this build installed (differs in: body)", replaced, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("entry_balanced", "entries")]
+    [InlineData("entry_transaction_id", "entries")]
+    [InlineData("line_in_entry_transaction", "lines")]
+    [InlineData("entries_no_change", "entries")]
+    [InlineData("entries_no_truncate", "entries")]
+    [InlineData("lines_no_change", "lines")]
+    [InlineData("lines_no_truncate", "lines")]
+    [InlineData("entry_period_is_open", "entries")]
+    [InlineData("ledger_lock_moves_forward", "ledger_locks")]
+    [InlineData("ledger_locks_no_change", "ledger_locks")]
+    [InlineData("ledger_locks_no_truncate", "ledger_locks")]
+    public void Every_trigger_this_build_installs_is_expected_by_the_check(string name, string table)
+    {
+        TriggerFacts[] installed = [Balanced(), Line(), Stamp(), .. AppendOnly(), .. LockTriggers()];
+        var tables = JournalTables.Append(Table("ledger_locks")).ToList();
+
+        Assert.Empty(SchemaLockJudgement.Triggers(tables, installed, AppliedWithLocks));
+        var refusal = Assert.Single(SchemaLockJudgement.Triggers(tables, [.. installed.Where(trigger => trigger.Name != name)], AppliedWithLocks));
+
+        Assert.Contains($"trigger {name} on table {table} is missing", refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_database_that_has_not_applied_the_lock_migration_needs_no_lock_table_or_triggers() =>
+        Assert.Empty(SchemaLockJudgement.Triggers(JournalTables, [Balanced(), Line(), Stamp(), .. AppendOnly()], AppliedWithAppendOnly));
 }

@@ -100,6 +100,9 @@ public sealed class SchemaLockTests(TestCluster cluster) : IAsyncLifetime
     [InlineData("DROP TRIGGER lines_no_change ON lines", "trigger lines_no_change on table lines is missing")]
     [InlineData("DROP TRIGGER entries_no_truncate ON entries", "trigger entries_no_truncate on table entries is missing")]
     [InlineData("DROP TRIGGER lines_no_truncate ON lines", "trigger lines_no_truncate on table lines is missing")]
+    [InlineData("ALTER TABLE entries DISABLE TRIGGER entry_period_is_open", "trigger entry_period_is_open on table entries is not enabled")]
+    [InlineData("DROP TRIGGER ledger_lock_moves_forward ON ledger_locks", "trigger ledger_lock_moves_forward on table ledger_locks is missing")]
+    [InlineData("DROP TRIGGER ledger_locks_no_change ON ledger_locks", "trigger ledger_locks_no_change on table ledger_locks is missing")]
     [InlineData("ALTER TABLE lines DISABLE TRIGGER lines_no_change", "trigger lines_no_change on table lines is not enabled")]
     [InlineData("ALTER TABLE entries DISABLE TRIGGER entries_no_truncate", "trigger entries_no_truncate on table entries is not enabled")]
     [InlineData(
@@ -111,6 +114,12 @@ public sealed class SchemaLockTests(TestCluster cluster) : IAsyncLifetime
     [InlineData(
         "CREATE OR REPLACE FUNCTION reject_journal_change() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS 'BEGIN RETURN NULL; END'",
         "trigger entries_no_change on table entries does not run the reject_journal_change() this build installed (differs in: body")]
+    [InlineData(
+        "CREATE OR REPLACE FUNCTION check_period_is_open() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS 'BEGIN RETURN NEW; END'",
+        "trigger entry_period_is_open on table entries does not run the check_period_is_open() this build installed (differs in: body")]
+    [InlineData(
+        "CREATE OR REPLACE FUNCTION check_lock_moves_forward() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS 'BEGIN RETURN NEW; END'",
+        "trigger ledger_lock_moves_forward on table ledger_locks does not run the check_lock_moves_forward() this build installed (differs in: body")]
     public async Task A_journal_trigger_that_is_off_gone_or_replaced_is_refused(string sql, string expected)
     {
         var result = await BreakAndCheckAsync(sql);

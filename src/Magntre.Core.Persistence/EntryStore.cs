@@ -34,7 +34,7 @@ public sealed class EntryStore(
         try
         {
             var result = await KeyRace.RetryOnceAsync(
-                () => ReadOrAppendAsync(tenant, ledger.Value, externalId, content, cancellationToken),
+                () => ReadOrAppendRereadingOnRefusalAsync(tenant, ledger.Value, externalId, content, cancellationToken),
                 AppendFailure.EntryKeyIndex,
                 () => EntryStoreLog.RetriedAfterRace(logger, tenant, ledger.Value));
             Report(tenant, ledger.Value, result);
@@ -44,6 +44,28 @@ public sealed class EntryStore(
         {
             EntryStoreLog.Busy(logger, tenant, ledger.Value, AppendSettings.WholeMilliseconds(limits.LockTimeout));
             return new Busy();
+        }
+        catch (Exception failure) when (AppendFailure.LockedThrough(failure) is { } lockedThrough)
+        {
+            EntryStoreLog.PeriodLocked(logger, tenant, ledger.Value);
+            return new PeriodLocked(lockedThrough);
+        }
+    }
+
+    private async Task<AppendResult> ReadOrAppendRereadingOnRefusalAsync(
+        Guid tenant,
+        Guid ledger,
+        ExternalId externalId,
+        EntryContent content,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ReadOrAppendAsync(tenant, ledger, externalId, content, cancellationToken);
+        }
+        catch (Exception failure) when (AppendFailure.LockedThrough(failure) is not null)
+        {
+            return await ReadOrAppendAsync(tenant, ledger, externalId, content, cancellationToken);
         }
     }
 
