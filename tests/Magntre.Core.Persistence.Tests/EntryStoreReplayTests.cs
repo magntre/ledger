@@ -15,10 +15,11 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
     {
         var books = await BooksAsync();
         var logger = new CapturingLogger();
+        var key = new ExternalId("pay:0x" + new string('a', ExternalId.MaxLength - 6));
         await using var context = Context(books);
-        var original = Assert.IsType<Appended>(await Store(context, First).AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, books.Lines(), Cancel));
+        var original = Assert.IsType<Appended>(await Store(context, First).AppendAsync(books.Ledger, key, Posted, books.Lines(), Cancel));
 
-        var repeat = await Store(context, Later, logger).AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, books.Lines(), Cancel);
+        var repeat = await Store(context, Later, logger).AppendAsync(books.Ledger, key, Posted, books.Lines(), Cancel);
 
         Assert.Equal(new Replayed(original.Entry), repeat);
         Assert.Equal([21], logger.EventIds);
@@ -26,7 +27,7 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         Assert.Contains(books.Tenant.Value.ToString(), message);
         Assert.Contains(books.Ledger.Value.ToString(), message);
         Assert.Contains(original.Entry.Id.Value.ToString(), message);
-        Assert.DoesNotContain("INV-1", message);
+        Assert.DoesNotContain(key.Value, message);
         Assert.Equal(["1 2"], await Counts(books));
     }
 

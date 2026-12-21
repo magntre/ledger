@@ -13,22 +13,6 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
 
     public static TheoryData<string> ServerAndMigrator() => new() { TestCluster.ServerRole, TestCluster.MigratorRole };
 
-    public static TheoryData<string, bool> ExternalIds() => new()
-    {
-        { "a", true },
-        { "INV-2026_12.19:7/b", true },
-        { new string('x', 64), true },
-        { "", false },
-        { new string('x', 65), false },
-        { "a b", false },
-        { "a\n", false },
-        { "\na", false },
-        { "a\nb", false },
-        { "a\tb", false },
-        { "caf\u00e9", false },
-        { "a@b", false },
-    };
-
     [Theory]
     [MemberData(nameof(ServerAndMigrator))]
     public async Task BalancedEntry_Commits(string role)
@@ -353,66 +337,6 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         Assert.Null(outcome.Error);
     }
 
-    [Theory]
-    [MemberData(nameof(ExternalIds))]
-    public async Task ExternalId_IsAcceptedByTheDatabaseExactlyWhenTheTypeAcceptsIt(string value, bool valid)
-    {
-        var seed = await SeedAsync();
-        var typeAccepts = Record.Exception(() => new ExternalId(value)) is null;
-
-        var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, EntryWithExternalIdBytes(seed, Guid.NewGuid(), value));
-
-        Assert.Equal(valid, typeAccepts);
-        if (valid)
-        {
-            Assert.Null(outcome.Error);
-        }
-        else
-        {
-            AssertRejected(outcome, atStep: 0, CheckViolation, "ck_entries_external_id");
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(ExternalIds))]
-    public async Task AccountKey_IsAcceptedByTheDatabaseExactlyWhenTheTypeAcceptsIt(string value, bool valid)
-    {
-        var seed = await SeedAsync();
-        var typeAccepts = Record.Exception(() => new ExternalId(value)) is null;
-
-        var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, AccountWithKeyBytes(seed, Guid.NewGuid(), value));
-
-        Assert.Equal(valid, typeAccepts);
-        if (valid)
-        {
-            Assert.Null(outcome.Error);
-        }
-        else
-        {
-            AssertRejected(outcome, atStep: 0, CheckViolation, "ck_accounts_external_id");
-        }
-    }
-
-    [Theory]
-    [MemberData(nameof(ExternalIds))]
-    public async Task LedgerKey_IsAcceptedByTheDatabaseExactlyWhenTheTypeAcceptsIt(string value, bool valid)
-    {
-        var seed = await SeedAsync();
-        var typeAccepts = Record.Exception(() => new ExternalId(value)) is null;
-
-        var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, LedgerWithKeyBytes(seed.Tenant, Guid.NewGuid(), value));
-
-        Assert.Equal(valid, typeAccepts);
-        if (valid)
-        {
-            Assert.Null(outcome.Error);
-        }
-        else
-        {
-            AssertRejected(outcome, atStep: 0, CheckViolation, "ck_ledgers_external_id");
-        }
-    }
-
     [Fact]
     public async Task LedgerKeysDifferingOnlyInCase_AreTwoLedgersOfOneTenant()
     {
@@ -502,6 +426,55 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, Entry(seed, entry, "a"), Line(seed, entry, 0, seed.Account, (BigInteger)Int128.MaxValue + 1, "USD", 1));
 
         AssertRejected(outcome, atStep: 1, CheckViolation, "ck_lines_amount");
+    }
+
+    [Fact]
+    public async Task KeysOfTheFullLength_AreStoredInEveryTable_AndOneCharacterMore_IsRefused()
+    {
+        var seed = await SeedAsync();
+        var longest = new string('k', ExternalId.MaxLength);
+
+        var stored = await RunAsync(
+            TestCluster.MigratorRole,
+            seed.Tenant,
+            commit: false,
+            LedgerWithKeyBytes(seed.Tenant, Guid.NewGuid(), longest),
+            AccountWithKeyBytes(seed, Guid.NewGuid(), longest),
+            Entry(seed, Guid.NewGuid(), longest));
+        var refused = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, Entry(seed, Guid.NewGuid(), longest + "k"));
+
+        Assert.Null(stored.Error);
+        AssertRejected(refused, atStep: 0, CheckViolation, "ck_entries_external_id");
+    }
+
+    [Fact]
+    public async Task ExternalIdChecks_AcceptExactlyTheKeysThatTheTypeAccepts()
+    {
+        string[] listed =
+        [
+            "a", "INV-2026_12.19:7/b", "Aa0", "0x" + new string('f', 64), "pay:0x" + new string('f', 64) + ":3",
+            "", new string('x', 64), new string('x', 65), new string('x', ExternalId.MaxLength), new string('x', ExternalId.MaxLength + 1),
+            "a b", "a\n", "a\tb", "caf\u00e9", "a@b", "a\\b", "a+b=",
+        ];
+        var everyCharacterInEveryPlace = Enumerable.Range(1, 127).Select(code => (char)code)
+            .Concat(['\u00E9', '\u0660', '\uFF41'])
+            .SelectMany(character => new[] { $"{character}ab", $"a{character}b", $"ab{character}" });
+        var keys = listed.Concat(everyCharacterInEveryPlace).Distinct().ToArray();
+        var literals = string.Join(", ", keys.Select(key => $"'{key.Replace("'", "''", StringComparison.Ordinal)}'"));
+        var expected = keys.Where(TypeAccepts).Order(StringComparer.Ordinal).ToList();
+
+        foreach (var table in new[] { "entries", "accounts", "ledgers" })
+        {
+            var check = (await database.ColumnAsync(
+                $"SELECT pg_get_expr(conbin, conrelid) FROM pg_constraint WHERE conname = 'ck_{table}_external_id' AND conrelid = '{table}'::regclass AND convalidated")).Single();
+
+            var accepted = await database.ColumnAsync(
+                $"SELECT external_id FROM unnest(ARRAY[{literals}]::text[]) AS probe(external_id) WHERE {check} ORDER BY external_id COLLATE \"C\"");
+
+            Assert.Equal(expected, accepted);
+        }
+
+        static bool TypeAccepts(string key) => Record.Exception(() => new ExternalId(key)) is null;
     }
 
     [Fact]
@@ -716,9 +689,6 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
 
     private static string EntryStampedAs(Seed seed, Guid id, string externalId, string transactionIdSql) =>
         $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, transaction_id) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', '{externalId}', '2026-12-19', now(), {transactionIdSql})";
-
-    private static string EntryWithExternalIdBytes(Seed seed, Guid id, string externalId) =>
-        $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(externalId))}'::bytea, 'UTF8'), '2026-12-19', now())";
 
     private static string AccountWithKeyBytes(Seed seed, Guid id, string key) =>
         $"INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), now())";
