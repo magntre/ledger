@@ -21,7 +21,7 @@ public class EntryStoreTests(ClonedDatabase database) : IClassFixture<ClonedData
         await database.ExecuteAsync(
             """
             INSERT INTO ledgers (tenant_id, id, created_at) VALUES (@tenant, @ledger, now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, created_at) VALUES (@tenant, @ledger, @debited, now()), (@tenant, @ledger, @credited, now());
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES (@tenant, @ledger, @debited, 'debited', now()), (@tenant, @ledger, @credited, 'credited', now());
             """,
             TestCluster.MigratorRole,
             new TenantId(tenant),
@@ -70,7 +70,7 @@ public class EntryStoreTests(ClonedDatabase database) : IClassFixture<ClonedData
         await database.ExecuteAsync(
             """
             INSERT INTO ledgers (tenant_id, id, created_at) VALUES (@tenant, @ledger, now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, created_at) VALUES (@tenant, @ledger, @debited, now()), (@tenant, @ledger, @credited, now());
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES (@tenant, @ledger, @debited, 'debited', now()), (@tenant, @ledger, @credited, 'credited', now());
             """,
             TestCluster.MigratorRole,
             new TenantId(tenant),

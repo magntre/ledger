@@ -355,6 +355,41 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         }
     }
 
+    [Theory]
+    [MemberData(nameof(ExternalIds))]
+    public async Task AccountKey_IsAcceptedByTheDatabaseExactlyWhenTheTypeAcceptsIt(string value, bool valid)
+    {
+        var seed = await SeedAsync();
+        var typeAccepts = Record.Exception(() => new ExternalId(value)) is null;
+
+        var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, AccountWithKeyBytes(seed, Guid.NewGuid(), value));
+
+        Assert.Equal(valid, typeAccepts);
+        if (valid)
+        {
+            Assert.Null(outcome.Error);
+        }
+        else
+        {
+            AssertRejected(outcome, atStep: 0, CheckViolation, "ck_accounts_external_id");
+        }
+    }
+
+    [Fact]
+    public async Task AccountKeysDifferingOnlyInCase_AreTwoAccountsInOneLedger()
+    {
+        var seed = await SeedAsync();
+
+        var outcome = await RunAsync(
+            TestCluster.MigratorRole,
+            seed.Tenant,
+            commit: false,
+            AccountWithKeyBytes(seed, Guid.NewGuid(), "Cash"),
+            AccountWithKeyBytes(seed, Guid.NewGuid(), "cash"));
+
+        Assert.Null(outcome.Error);
+    }
+
     [Fact]
     public async Task UnsetPostingDate_IsRejected()
     {
@@ -577,6 +612,9 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     private static string EntryWithExternalIdBytes(Seed seed, Guid id, string externalId) =>
         $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(externalId))}'::bytea, 'UTF8'), '2026-12-19', now())";
 
+    private static string AccountWithKeyBytes(Seed seed, Guid id, string key) =>
+        $"INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), now())";
+
     private static string Line(Seed seed, Guid entry, int position, Guid account, long amount, string currency, int side, string table = "lines") =>
         $"INSERT INTO {table} (tenant_id, ledger_id, entry_id, position, account_id, amount, currency, side) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{entry}', {position}, '{account}', {amount}, '{currency}', {side})";
 
@@ -639,11 +677,11 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
                 ('{seed.Tenant}', '{seed.Ledger}', now()),
                 ('{seed.Tenant}', '{seed.OtherLedger}', now()),
                 ('{seed.ForeignTenant}', '{seed.ForeignLedger}', now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, created_at) VALUES
-                ('{seed.Tenant}', '{seed.Ledger}', '{seed.Account}', now()),
-                ('{seed.Tenant}', '{seed.Ledger}', '{seed.OtherAccount}', now()),
-                ('{seed.Tenant}', '{seed.OtherLedger}', '{seed.AccountInOtherLedger}', now()),
-                ('{seed.ForeignTenant}', '{seed.ForeignLedger}', '{seed.ForeignAccount}', now());
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES
+                ('{seed.Tenant}', '{seed.Ledger}', '{seed.Account}', 'account', now()),
+                ('{seed.Tenant}', '{seed.Ledger}', '{seed.OtherAccount}', 'other-account', now()),
+                ('{seed.Tenant}', '{seed.OtherLedger}', '{seed.AccountInOtherLedger}', 'account-in-other-ledger', now()),
+                ('{seed.ForeignTenant}', '{seed.ForeignLedger}', '{seed.ForeignAccount}', 'foreign-account', now());
             """, connection);
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         return seed;

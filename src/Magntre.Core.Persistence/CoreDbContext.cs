@@ -83,12 +83,19 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
 
         modelBuilder.Entity<Account>(account =>
         {
-            account.ToTable("accounts");
+            account.ToTable("accounts", table =>
+            {
+                table.HasCheckConstraint("ck_accounts_external_id", "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'");
+            });
             account.HasKey(row => new { row.TenantId, row.LedgerId, row.Id });
             account.Property(row => row.TenantId).HasColumnName("tenant_id");
             account.Property(row => row.LedgerId).HasColumnName("ledger_id");
             account.Property(row => row.Id).HasColumnName("id");
+            account.Property(row => row.ExternalId).HasColumnName("external_id").UseCollation("C");
             account.Property(row => row.CreatedAt).HasColumnName("created_at");
+            account.HasIndex(row => new { row.TenantId, row.LedgerId, row.ExternalId })
+                .IsUnique()
+                .HasDatabaseName("ux_accounts_external_id");
             account.HasOne<Ledger>().WithMany()
                 .HasForeignKey(row => new { row.TenantId, row.LedgerId })
                 .HasPrincipalKey(ledger => new { ledger.TenantId, ledger.Id })

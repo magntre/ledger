@@ -62,6 +62,24 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
                 """));
 
     [Fact]
+    public async Task TheMigratedSchema_HasTheUniqueIndexesThatIdempotencyRelyOn() =>
+        Assert.Equal(
+            [
+                "ux_accounts_external_id:tenant_id,ledger_id,external_id",
+                "ux_entries_external_id:tenant_id,ledger_id,external_id",
+            ],
+            await database.ColumnAsync("""
+                SELECT i.relname || ':' || string_agg(a.attname, ',' ORDER BY k.position)
+                FROM pg_index x
+                JOIN pg_class i ON i.oid = x.indexrelid
+                CROSS JOIN LATERAL unnest(x.indkey) WITH ORDINALITY AS k(attnum, position)
+                JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = k.attnum
+                WHERE x.indisunique AND i.relname LIKE 'ux\_%'
+                GROUP BY i.relname
+                ORDER BY 1
+                """));
+
+    [Fact]
     public async Task ServerRole_HasExactlyTheAllowedTablePrivileges()
     {
         var granted = await database.ColumnAsync("""
@@ -81,7 +99,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
             """);
 
         Assert.Equal(
-            ["__EFMigrationsHistory:SELECT", "entries:INSERT", "entries:SELECT", "ledgers:INSERT", "ledgers:SELECT", "lines:INSERT", "lines:SELECT"],
+            ["__EFMigrationsHistory:SELECT", "accounts:INSERT", "accounts:SELECT", "entries:INSERT", "entries:SELECT", "ledgers:INSERT", "ledgers:SELECT", "lines:INSERT", "lines:SELECT"],
             granted);
     }
 

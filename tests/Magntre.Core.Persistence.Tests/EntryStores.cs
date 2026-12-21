@@ -14,7 +14,7 @@ internal static class EntryStores
         new(context, time, entry ?? new EntrySettings(), append ?? new AppendSettings(), logger ?? NullLogger<EntryStore>.Instance);
 }
 
-internal sealed class CapturingLogger : ILogger<EntryStore>
+internal sealed class CapturingLogger : ILogger<EntryStore>, ILogger<AccountStore>
 {
     public List<int> EventIds { get; } = [];
 

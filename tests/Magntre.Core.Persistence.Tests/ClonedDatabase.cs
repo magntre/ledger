@@ -68,4 +68,22 @@ public sealed class ClonedDatabase(TestCluster cluster) : IAsyncLifetime
         await transaction.CommitAsync(cancel);
         return affected;
     }
+
+    public async Task WaitUntilWaitingForALockAsync(string application, Task other)
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        for (var attempt = 0; attempt < 1000 && !other.IsCompleted; attempt++)
+        {
+            var waiting = await QueryAsync(
+                $"SELECT 1 FROM pg_stat_activity WHERE application_name = '{application}' AND wait_event_type = 'Lock'");
+            if (waiting.Count > 0)
+            {
+                return;
+            }
+
+            await Task.Delay(10, cancel);
+        }
+
+        Assert.Fail("The operation never waited for the lock held by the other transaction.");
+    }
 }

@@ -58,6 +58,23 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   database raises when the setting is missing, so a forgotten setting is an
   error and never an empty result for a table that holds rows (ADR 0008).
 
+## Account
+
+- An account belongs to one ledger. It has an ID that the core mints (a v4 UUID), the
+  key it was created with, and the time it was created, and nothing else yet: no name,
+  type, currency or parent (ADR 0012).
+- A create carries a key, an external ID in the format of an entry's, unique per ledger.
+  The same key in the same ledger returns the stored account's ID as a repeat and
+  creates nothing. The same key in another ledger, or another tenant, is a new account.
+  A ledger that the tenant does not have gives `NoSuchLedger`, and a create that waits too
+  long for a lock gives up, writes nothing and says it is busy. A caller that is told it is
+  busy, or that does not know the outcome, resends the same key. The answer never carries
+  the time the account was created.
+- A key is permanent, and plugins that share a ledger share its key space. It can carry
+  personal data if a plugin puts it there, so a plugin should use opaque keys.
+- The server role can create and read accounts but not change or remove one. Nothing
+  else protects an account from the table owner (ADR 0012).
+
 ## Stored journal data
 
 The journal is stored in `entries` and `lines`, and accounts in `accounts`. Each
