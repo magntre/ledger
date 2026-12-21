@@ -56,5 +56,7 @@ Read the `README.md` in a folder before working in its area:
   decision.
 - `docs/plugins/`: plugin contract, manifest, capabilities. Before touching
   `/proto` or the registry.
+- `docs/operations/`: the operator pages published on the documentation site, and
+  the address the help prints for them. Before changing a page, its name or the help.
 - `docs/dev/`: toolchain, dependencies and licenses, CI, testing. Before
   running tools, adding a package or writing tests.

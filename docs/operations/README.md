@@ -1,0 +1,21 @@
+# Operating the Magntre core
+
+These pages are for whoever runs the core: they are published on the documentation site and kept in
+this folder with the code. The core is one executable, `Magntre.Core.Server`, and its help is the
+reference for the commands, so it works offline:
+
+```
+Magntre.Core.Server --help
+Magntre.Core.Server migrate --help
+Magntre.Core.Server check --help
+```
+
+The help says which roles and which database must exist and gives the statements that create them, the
+environment variables, the order of an upgrade and the meaning of every exit code. The pages here hold
+only what is too long for the help or changes faster than the executable.
+
+- [Setting up PostgreSQL authentication](postgres-setup.md): TLS, `pg_hba.conf`, a password file or a
+  client certificate, and container secrets.
+
+PostgreSQL 19 is the only supported version. Until the first release, these pages describe the
+development version.

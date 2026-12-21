@@ -13,6 +13,7 @@ internal static partial class HelpPages
     {
         ["postgres-major"] = CoreDbContext.SupportedPostgresMajor.ToString(System.Globalization.CultureInfo.InvariantCulture),
         ["setup-statements"] = SetupStatements(),
+        ["docs-url"] = OperatorDocs.SetupUrl,
         ["migrator-connection"] = MigrationRequest.ConnectionVariable,
         ["migrator-statement-timeout"] = MigrationRequest.StatementTimeoutVariable,
         ["statement-timeout-default"] = ((int)MigrationRequest.DefaultStatementTimeout.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -23,6 +24,7 @@ internal static partial class HelpPages
     {
         ["server-connection"] = SchemaLockRequest.ConnectionVariable,
         ["migrator-prefix"] = MigrationRequest.VariablePrefix,
+        ["docs-url"] = OperatorDocs.SetupUrl,
         ["exit-codes"] = ExitCodes.Table(ExitCodes.Check),
     });
 
