@@ -16,7 +16,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221061855_AddLedgerExternalId";
+    public override string LastMigrationId => "20261221200443_CreateLedgerLocks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -194,6 +194,32 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Magntre.Core.Persistence.LedgerLock", b =>
+            {
+                b.Property<Guid>("TenantId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("tenant_id");
+
+                b.Property<Guid>("LedgerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ledger_id");
+
+                b.Property<DateOnly>("ThroughDate")
+                    .HasColumnType("date")
+                    .HasColumnName("through_date");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.HasKey("TenantId", "LedgerId", "ThroughDate");
+
+                b.ToTable("ledger_locks", t =>
+                    {
+                        t.HasCheckConstraint("ck_ledger_locks_through_date", "through_date <> '0001-01-01'");
+                    });
+            });
+
         modelBuilder.Entity("Magntre.Core.Persistence.Account", b =>
             {
                 b.HasOne("Magntre.Core.Persistence.Ledger", null)
@@ -223,6 +249,15 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                 b.HasOne("Magntre.Core.Persistence.JournalEntry", null)
                     .WithMany()
                     .HasForeignKey("TenantId", "LedgerId", "EntryId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("Magntre.Core.Persistence.LedgerLock", b =>
+            {
+                b.HasOne("Magntre.Core.Persistence.Ledger", null)
+                    .WithMany()
+                    .HasForeignKey("TenantId", "LedgerId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
             });

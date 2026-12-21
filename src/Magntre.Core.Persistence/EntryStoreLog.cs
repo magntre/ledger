@@ -15,4 +15,7 @@ internal static partial class EntryStoreLog
 
     [LoggerMessage(EventId = 24, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} gave up waiting for a lock after {LockTimeoutMilliseconds} ms")]
     public static partial void Busy(ILogger logger, Guid tenant, Guid ledger, long lockTimeoutMilliseconds);
+
+    [LoggerMessage(EventId = 25, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} was refused because its posting date is in a locked period")]
+    public static partial void PeriodLocked(ILogger logger, Guid tenant, Guid ledger);
 }

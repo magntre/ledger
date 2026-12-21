@@ -14,7 +14,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
 
         var tables = await SchemaCatalog.ReadTablesAsync(connection, TestContext.Current.CancellationToken);
 
-        Assert.Equal(["accounts", "entries", "ledgers", "lines"], tables.Select(table => table.Name).Order());
+        Assert.Equal(["accounts", "entries", "ledger_locks", "ledgers", "lines"], tables.Select(table => table.Name).Order());
         Assert.All(tables, table => Assert.Equal(new TableFacts(table.Name, true, true, true, 1, 1), table));
     }
 
@@ -38,18 +38,22 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
             ORDER BY 1
             """);
 
-        Assert.Equal(["check_entry_balanced", "check_line_belongs_to_new_entry", "reject_journal_change", "stamp_entry_transaction"], functions);
+        Assert.Equal(["check_entry_balanced", "check_line_belongs_to_new_entry", "check_lock_moves_forward", "check_period_is_open", "reject_journal_change", "stamp_entry_transaction"], functions);
         Assert.Equal(functions, pinned);
     }
 
     [Fact]
-    public async Task TheMigratedSchema_HasExactlyTheSevenJournalTriggers() =>
+    public async Task TheMigratedSchema_HasExactlyTheJournalAndLockTriggers() =>
         Assert.Equal(
             [
                 "entries.entries_no_change",
                 "entries.entries_no_truncate",
                 "entries.entry_balanced",
+                "entries.entry_period_is_open",
                 "entries.entry_transaction_id",
+                "ledger_locks.ledger_lock_moves_forward",
+                "ledger_locks.ledger_locks_no_change",
+                "ledger_locks.ledger_locks_no_truncate",
                 "lines.line_in_entry_transaction",
                 "lines.lines_no_change",
                 "lines.lines_no_truncate",
@@ -100,7 +104,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
             """);
 
         Assert.Equal(
-            ["__EFMigrationsHistory:SELECT", "accounts:INSERT", "accounts:SELECT", "entries:INSERT", "entries:SELECT", "ledgers:INSERT", "ledgers:SELECT", "lines:INSERT", "lines:SELECT"],
+            ["__EFMigrationsHistory:SELECT", "accounts:INSERT", "accounts:SELECT", "entries:INSERT", "entries:SELECT", "ledger_locks:INSERT", "ledger_locks:SELECT", "ledgers:INSERT", "ledgers:SELECT", "lines:INSERT", "lines:SELECT"],
             granted);
     }
 

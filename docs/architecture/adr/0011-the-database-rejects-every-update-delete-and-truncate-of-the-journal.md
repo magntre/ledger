@@ -1,6 +1,6 @@
 # 0011: The database rejects every update, delete and truncate of the journal
 
-Status: accepted (2026-12-21)
+Status: accepted (2026-12-21), partly superseded by 0017 (the start-up check also expects the four triggers of the period lock, eleven in all)
 
 ## Context
 

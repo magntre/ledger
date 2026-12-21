@@ -1,6 +1,6 @@
 # 0009: Journal tables, the posting date, and the rules the database enforces on an entry
 
-Status: accepted (2026-12-21), partly superseded by 0010 (how a repeated append is answered, the cases of `AppendResult` and the time limits of an append), and by 0011 (the append-only triggers and their start-up check are built, so the check no longer waits for them), and by 0012 (accounts are created, with a key), and by 0013 (ledgers are created, with a key)
+Status: accepted (2026-12-21), partly superseded by 0010 (how a repeated append is answered, the cases of `AppendResult` and the time limits of an append), and by 0011 (the append-only triggers and their start-up check are built, so the check no longer waits for them), and by 0012 (accounts are created, with a key), and by 0013 (ledgers are created, with a key), and by 0017 (period locking, which this ADR left for later, is decided)
 
 ## Context
 

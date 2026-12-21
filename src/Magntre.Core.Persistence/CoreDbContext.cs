@@ -143,6 +143,24 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             entry.HasQueryFilter(row => row.TenantId == RequiredTenant.Value);
         });
 
+        modelBuilder.Entity<LedgerLock>(ledgerLock =>
+        {
+            ledgerLock.ToTable("ledger_locks", table =>
+            {
+                table.HasCheckConstraint("ck_ledger_locks_through_date", "through_date <> '0001-01-01'");
+            });
+            ledgerLock.HasKey(row => new { row.TenantId, row.LedgerId, row.ThroughDate });
+            ledgerLock.Property(row => row.TenantId).HasColumnName("tenant_id");
+            ledgerLock.Property(row => row.LedgerId).HasColumnName("ledger_id");
+            ledgerLock.Property(row => row.ThroughDate).HasColumnName("through_date");
+            ledgerLock.Property(row => row.CreatedAt).HasColumnName("created_at");
+            ledgerLock.HasOne<Ledger>().WithMany()
+                .HasForeignKey(row => new { row.TenantId, row.LedgerId })
+                .HasPrincipalKey(ledger => new { ledger.TenantId, ledger.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            ledgerLock.HasQueryFilter(row => row.TenantId == RequiredTenant.Value);
+        });
+
         modelBuilder.Entity<JournalLine>(line =>
         {
             line.ToTable("lines", table =>

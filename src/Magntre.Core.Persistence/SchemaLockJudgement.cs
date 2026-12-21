@@ -6,7 +6,17 @@ internal static class SchemaLockJudgement
 
     private const string AppendOnlyMigration = "20261221041635_RejectJournalChanges";
 
-    private static readonly string[] JournalTableNames = ["accounts", "entries", "lines"];
+    private const string LocksMigration = "20261221200443_CreateLedgerLocks";
+
+    private sealed record ExpectedTable(string Name, string Migration);
+
+    private static readonly ExpectedTable[] ExpectedTables =
+    [
+        new("accounts", JournalMigration),
+        new("entries", JournalMigration),
+        new("lines", JournalMigration),
+        new("ledger_locks", LocksMigration),
+    ];
 
     private const string TriggerFunctionSettings = "search_path=pg_catalog, public, pg_temp";
 
@@ -79,15 +89,12 @@ internal static class SchemaLockJudgement
         IReadOnlyCollection<string> applied)
     {
         var refusals = new List<string>();
-        if (!applied.Contains(JournalMigration))
-        {
-            return refusals;
-        }
-
-        var missingTables = JournalTableNames.Except(tables.Select(table => table.Name)).ToList();
+        var missingTables = ExpectedTables
+            .Where(expected => applied.Contains(expected.Migration) && tables.All(table => table.Name != expected.Name))
+            .ToList();
         refusals.AddRange(missingTables.Select(MissingTable));
 
-        foreach (var expected in ExpectedTriggers.Where(expected => applied.Contains(expected.Migration) && !missingTables.Contains(expected.Table)))
+        foreach (var expected in ExpectedTriggers.Where(expected => applied.Contains(expected.Migration) && missingTables.All(table => table.Name != expected.Table)))
         {
             var found = triggers.FirstOrDefault(trigger => trigger.Table == expected.Table && trigger.Name == expected.Name);
             var name = $"trigger {expected.Name} on table {expected.Table}";
@@ -136,8 +143,8 @@ internal static class SchemaLockJudgement
         return refusals;
     }
 
-    private static string MissingTable(string table) =>
-        $"table {table} is missing although migration {JournalMigration} is applied; migrate cannot recreate it, so restore the database from a backup";
+    private static string MissingTable(ExpectedTable table) =>
+        $"table {table.Name} is missing although migration {table.Migration} is applied; migrate cannot recreate it, so restore the database from a backup";
 
     private static string ExpectedShape(ExpectedTrigger expected) =>
         Shape(expected.Before, expected.Events, forEachRow: expected.ForEachRow, deferrable: expected.Deferred, initiallyDeferred: expected.Deferred, hasCondition: false);
@@ -182,15 +189,37 @@ internal static class SchemaLockJudgement
             Deferred: false,
             Events: "INSERT",
             SourceHash: "3e12fdf190c95bea452b847948ab5601256b5ebf87f0b0b2a0d48d5430d70bb1"),
-        AppendOnly("entries", "entries_no_change", forEachRow: true, events: "DELETE,UPDATE"),
-        AppendOnly("entries", "entries_no_truncate", forEachRow: false, events: "TRUNCATE"),
-        AppendOnly("lines", "lines_no_change", forEachRow: true, events: "DELETE,UPDATE"),
-        AppendOnly("lines", "lines_no_truncate", forEachRow: false, events: "TRUNCATE"),
+        new(
+            Migration: LocksMigration,
+            Table: "entries",
+            Name: "entry_period_is_open",
+            Function: "check_period_is_open",
+            Before: true,
+            ForEachRow: true,
+            Deferred: false,
+            Events: "INSERT",
+            SourceHash: "2746f14699c7a9c7332a1fc72c78e6b85a1c8130a4acac3aca6ab7933b21089d"),
+        new(
+            Migration: LocksMigration,
+            Table: "ledger_locks",
+            Name: "ledger_lock_moves_forward",
+            Function: "check_lock_moves_forward",
+            Before: true,
+            ForEachRow: true,
+            Deferred: false,
+            Events: "INSERT",
+            SourceHash: "390bec538f9fa1f114c048eb5ff8c9925a50a0cff6740134fed1fc767b126b57"),
+        AppendOnly(AppendOnlyMigration, "entries", "entries_no_change", forEachRow: true, events: "DELETE,UPDATE"),
+        AppendOnly(AppendOnlyMigration, "entries", "entries_no_truncate", forEachRow: false, events: "TRUNCATE"),
+        AppendOnly(AppendOnlyMigration, "lines", "lines_no_change", forEachRow: true, events: "DELETE,UPDATE"),
+        AppendOnly(AppendOnlyMigration, "lines", "lines_no_truncate", forEachRow: false, events: "TRUNCATE"),
+        AppendOnly(LocksMigration, "ledger_locks", "ledger_locks_no_change", forEachRow: true, events: "DELETE,UPDATE"),
+        AppendOnly(LocksMigration, "ledger_locks", "ledger_locks_no_truncate", forEachRow: false, events: "TRUNCATE"),
     ];
 
-    private static ExpectedTrigger AppendOnly(string table, string name, bool forEachRow, string events) =>
+    private static ExpectedTrigger AppendOnly(string migration, string table, string name, bool forEachRow, string events) =>
         new(
-            Migration: AppendOnlyMigration,
+            Migration: migration,
             Table: table,
             Name: name,
             Function: "reject_journal_change",

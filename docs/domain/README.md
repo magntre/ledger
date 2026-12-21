@@ -39,7 +39,8 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   The same external ID with the same content, posting date included and the lines in the
   order first sent, returns the stored entry as a repeat. With other content it is a conflict that names the stored
   entry. Neither writes anything. An append that waits too long for a lock gives up,
-  writes nothing and says it is busy. A caller that is told it is busy, or that does not
+  writes nothing and says it is busy. An entry whose posting date is on or before the ledger's locked-through date is
+  refused, with that date (see Period lock), unless it repeats an entry that is already stored. A caller that is told it is busy, or that does not
   know the outcome, resends the same content under the same external ID.
 - The entry keeps its own copy of the lines and cannot be changed after it is
   built.
@@ -68,6 +69,30 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   visible to a transaction only when the tenant setting names their tenant. The
   database raises when the setting is missing, so a forgotten setting is an
   error and never an empty result for a table that holds rows (ADR 0008).
+
+## Period lock
+
+- A ledger has a locked-through date, an inclusive calendar date, and no lock until one is
+  made. An entry with a posting date on or before it is refused as `PeriodLocked`, which carries the
+  date, so the caller can choose a later one. Nothing is stored (ADR 0017).
+  A refusal is permanent for that date: resending the same entry gets the same answer until the
+  caller sends a date after the locked one, and nothing was stored, so the same key can be used.
+- The lock only moves forward and is never reopened: a correction to a locked period is a new entry
+  dated in an open one. How an entry that reverses another is identified is not decided (ADR 0006).
+- A lock is made with a date, and a date on or before the current lock writes nothing and is answered
+  as already locked, with the current date, and a ledger the tenant does not have is answered as no
+  such ledger. A lock has no key, and is safe to resend after a busy answer or an unknown outcome,
+  because a second one is answered as already locked. A date after yesterday (UTC) is refused,
+  with the latest date allowed, because a lock cannot be taken back. The latest date moves forward by
+  one each UTC day, so a refused date can be locked later. The date is
+  checked before the ledger is looked up. A lock waits for the appends in flight and gives up as busy, like an append.
+  While it waits, the appends that start after it wait behind it, and can give up as busy too.
+  The caller can read the current date; a ledger with no lock and a ledger the tenant does not have
+  both read as no date.
+- The database refuses the entry, so the rule holds for any writer. Locks are rows of an append-only
+  table that the server role may only read and insert, and a row that is not later than the current
+  lock is refused. How a caller proves it may lock is not decided, because credentials are not, so a lock
+  must not be offered to a caller that also posts entries.
 
 ## Account
 

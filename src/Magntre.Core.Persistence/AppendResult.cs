@@ -9,3 +9,5 @@ public sealed record Replayed(StoredEntry Entry) : AppendResult;
 public sealed record Conflict(StoredEntry Entry) : AppendResult;
 
 public sealed record Busy : AppendResult;
+
+public sealed record PeriodLocked(DateOnly LockedThrough) : AppendResult;

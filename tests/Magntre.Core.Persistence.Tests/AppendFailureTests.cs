@@ -7,7 +7,8 @@ namespace Magntre.Core.Persistence.Tests;
 public class AppendFailureTests
 {
     [Theory]
-    [InlineData(typeof(EntryStoreLog), 4)]
+    [InlineData(typeof(EntryStoreLog), 5)]
+    [InlineData(typeof(PeriodLockStoreLog), 4)]
     [InlineData(typeof(AccountStoreLog), 4)]
     [InlineData(typeof(LedgerStoreLog), 3)]
     public void LogMethods_TakeNoText(Type log, int count)
@@ -52,6 +53,34 @@ public class AppendFailureTests
     }
 
     [Theory]
+    [InlineData("23503", "FK_ledger_locks_ledgers_tenant_id_ledger_id", true)]
+    [InlineData("23503", "FK_accounts_ledgers_tenant_id_ledger_id", false)]
+    [InlineData("23505", "FK_ledger_locks_ledgers_tenant_id_ledger_id", false)]
+    public void MissingLockLedger_NeedsTheCodeAndTheLedgerKeyOfLocks(string state, string constraint, bool expected)
+    {
+        var failure = new InvalidOperationException("wrapped", Postgres(state, constraint));
+
+        Assert.Equal(expected, AppendFailure.IsMissingLockLedger(failure));
+    }
+
+    [Theory]
+    [InlineData("23514", "period_is_open", "The posting date is in a locked period, locked through 2026-12-15.", "2026-12-15")]
+    [InlineData("23514", "period_is_open", "The posting date is in a locked period, locked through 2026-12-15 .", null)]
+    [InlineData("23514", "period_is_open", "The posting date is in a locked period, locked through 15/12/2026.", null)]
+    [InlineData("23514", "period_is_open", "The posting date is in a locked period, locked through .", null)]
+    [InlineData("23514", "period_is_open", "The posting date is in a locked period.", null)]
+    [InlineData("23514", "entry_balanced", "locked through 2026-12-15.", null)]
+    [InlineData("23505", "period_is_open", "locked through 2026-12-15.", null)]
+    public void LockedThrough_NeedsTheCodeTheConstraintAndAnIsoDateInTheMessage(string state, string constraint, string message, string? expected)
+    {
+        var failure = new InvalidOperationException("wrapped", Postgres(state, constraint, message));
+
+        var expectedDate = expected is null ? (DateOnly?)null : DateOnly.Parse(expected, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(expectedDate, AppendFailure.LockedThrough(failure));
+        Assert.Equal(expectedDate, AppendFailure.LockedThrough(Postgres(state, constraint, message)));
+    }
+
+    [Theory]
     [InlineData("55P03", true)]
     [InlineData("57014", false)]
     [InlineData("40P01", false)]
@@ -63,6 +92,6 @@ public class AppendFailureTests
         Assert.False(AppendFailure.IsLockTimeout(new InvalidOperationException()));
     }
 
-    private static PostgresException Postgres(string state, string? constraint) =>
-        new("text", "ERROR", "ERROR", state, constraintName: constraint);
+    private static PostgresException Postgres(string state, string? constraint, string message = "text") =>
+        new(message, "ERROR", "ERROR", state, constraintName: constraint);
 }
