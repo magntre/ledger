@@ -16,7 +16,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221211744_IncludeLineAmountsInAccountIndex";
+    public override string LastMigrationId => "20261221215428_WidenCurrencyCode";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -139,7 +139,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Currency")
                     .IsRequired()
-                    .HasColumnType("character(3)")
+                    .HasColumnType("text")
                     .HasColumnName("currency");
 
                 b.Property<DateOnly>("PostingDate")
@@ -162,7 +162,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_lines_amount", "amount > 0");
 
-                        t.HasCheckConstraint("ck_lines_currency", "currency ~ '^[A-Z]{3}$'");
+                        t.HasCheckConstraint("ck_lines_currency", "char_length(currency) <= 16 AND currency ~ '^[A-Z][A-Z0-9]*([._-][A-Z0-9]+)*$'");
 
                         t.HasCheckConstraint("ck_lines_position", "position >= 0");
 

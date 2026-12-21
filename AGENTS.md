@@ -9,9 +9,13 @@ idempotency keys, credential verification for plugins and machine clients
 plugin: a separate process that talks to the core over gRPC. If a feature
 isn't in that list, it is not core.
 
+The features above must serve any ledger use, not only accounting: wallets,
+payments, points, stablecoins and other tokens. Build no assumption into them
+that fits only bookkeeping. This adds no feature to the list.
+
 ## Hard rules
 
-- Money is `long` minor units plus an ISO currency code. Never float,
+- Money is `long` minor units plus a currency code (ADR 0020). Never float,
   double or decimal.
 - No personal data in the core or the journal, only opaque IDs.
 - Every row carries `tenant_id`; isolation is enforced by EF global query

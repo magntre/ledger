@@ -479,8 +479,7 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     [InlineData(0, 0L, "USD", 1, "ck_lines_amount")]
     [InlineData(0, -5L, "USD", 1, "ck_lines_amount")]
     [InlineData(0, 100L, "usd", 1, "ck_lines_currency")]
-    [InlineData(0, 100L, "US", 1, "ck_lines_currency")]
-    [InlineData(0, 100L, "U1D", 1, "ck_lines_currency")]
+    [InlineData(0, 100L, "1USD", 1, "ck_lines_currency")]
     [InlineData(0, 100L, "USD", 0, "ck_lines_side")]
     [InlineData(0, 100L, "USD", 3, "ck_lines_side")]
     public async Task LineBreakingOneRule_IsRejectedByThatRule(int position, long amount, string currency, int side, string constraint)
@@ -491,6 +490,30 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, Entry(seed, entry, "a"), Line(seed, entry, position, seed.Account, amount, currency, side));
 
         AssertRejected(outcome, atStep: 1, CheckViolation, constraint);
+    }
+
+    [Fact]
+    public async Task CurrencyCheck_AcceptsExactlyTheCodesThatTheTypeAccepts()
+    {
+        string[] listed =
+        [
+            "USD", "A", "TOKN", "TOKEN", "TOKN.NET1", "TOKN-NET2", "X_1", "A1", "A.B-C_1", "TOKN1.NET2-X", "ABCDEFGHIJKLMNOP",
+            "", "ABCDEFGHIJKLMNOPQ", "usd", "Tokn", "1USD", ".USD", "USD.", "USD..X", "USD.-X", "USD_",
+            "US D", " USD", "USD ", "USD\n", "U$D", "USD@X", "USD/X", "\u00DCSD", "\uFF35SD",
+        ];
+        var everyCharacterInEveryPlace = Enumerable.Range(1, 127)
+            .Select(code => (char)code)
+            .Concat(['\u00DC', '\u0660', '\uFF35'])
+            .SelectMany(character => new[] { $"{character}AB", $"A{character}B", $"AB{character}" });
+        var codes = listed.Concat(everyCharacterInEveryPlace).Distinct().ToArray();
+        var check = (await database.ColumnAsync(
+            "SELECT pg_get_expr(conbin, conrelid) FROM pg_constraint WHERE conname = 'ck_lines_currency'")).Single();
+        var literals = string.Join(", ", codes.Select(code => $"'{code.Replace("'", "''", StringComparison.Ordinal)}'"));
+
+        var accepted = await database.ColumnAsync(
+            $"SELECT currency FROM unnest(ARRAY[{literals}]::text[]) AS probe(currency) WHERE {check} ORDER BY currency COLLATE \"C\"");
+
+        Assert.Equal(codes.Where(code => CurrencyCode.TryParse(code, out _)).Order(StringComparer.Ordinal), accepted);
     }
 
     [Fact]

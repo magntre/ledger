@@ -40,3 +40,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0017](0017-a-period-is-locked-by-a-forward-only-date-that-the-database-enforces-against-every-append.md): A period is locked by a forward-only date that the database enforces against every append
 - [0018](0018-a-line-carries-the-posting-date-of-its-entry-stamped-by-the-database.md): A line carries the posting date of its entry, stamped by the database
 - [0019](0019-a-balance-is-read-from-the-lines-of-one-account-in-one-statement.md): A balance is read from the lines of one account in one statement
+- [0020](0020-a-currency-code-may-name-any-asset.md): A currency code may name any asset

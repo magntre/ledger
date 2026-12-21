@@ -99,8 +99,9 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
 ## Balance
 
 - The balance of one account on a date is the debit total and the credit total of its lines with a
-  posting date on or before that date, for each currency that has lines, ordered by currency. It is
-  cumulative, has no start date and carries no entry, external ID or account name (ADR 0019).
+  posting date on or before that date, for each currency that has lines, ordered by the bytes of the
+  currency code, so `TOKN-NET2` comes before `TOKN.NET1` and that before `TOKN1`. It is cumulative,
+  has no start date and carries no entry, external ID or account name (ADR 0019).
 - Both totals come from one statement. A total that does not fit in 64 bits is answered as too
   large, with its currency, and never wrapped; the answer then holds no totals at all, not even those of
   the other currencies; an earlier date may fit. Net is debits less credits.
@@ -152,11 +153,18 @@ From the 0.1 release (ADR 0006):
 
 ## Currency code
 
-- A currency code is exactly three uppercase ASCII letters (`USD`, `NZD`). The
-  `CurrencyCode` type checks only this shape. Parsing is strict: lowercase is
-  rejected and nothing is trimmed.
+- A currency code names any asset a ledger counts in, a currency or a token. It is
+  1 to 16 characters: uppercase ASCII letters and digits, starting with a letter,
+  with a single `.`, `-` or `_` allowed between two of them (`USD`, `TOKN`,
+  `TOKN.NET1`). The `CurrencyCode` type checks only this shape, and the database
+  checks the same. Parsing is strict: lowercase is rejected and nothing is
+  trimmed (ADR 0020).
+- The core treats a code as opaque and never reads a network or an issuer out of
+  it. A token issued on two networks should get two codes, since the journal
+  cannot tell apart two assets that share one.
 - Which codes a ledger accepts is a rule of the ledger, to be decided and
   enforced there. The type does not check a list of currencies, so a ledger can
   be tightened later without changing what callers send.
 - The core stores minor units and does not know how many decimal places a
-  currency has. Turning an amount into minor units is the caller's job.
+  currency has. Turning an amount into minor units is the caller's job, and
+  every caller that posts a code must use the same number of decimals for it.
