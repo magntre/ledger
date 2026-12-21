@@ -1,6 +1,6 @@
 # 0012: An account is created with a key, and a repeat returns the stored account
 
-Status: accepted (2026-12-21)
+Status: accepted (2026-12-21), partly superseded by 0013 (ledger creation is idempotent)
 
 ## Context
 

@@ -14,7 +14,17 @@ internal static class EntryStores
         new(context, time, entry ?? new EntrySettings(), append ?? new AppendSettings(), logger ?? NullLogger<EntryStore>.Instance);
 }
 
-internal sealed class CapturingLogger : ILogger<EntryStore>, ILogger<AccountStore>
+internal static class LedgerStores
+{
+    public static LedgerStore Create(
+        CoreDbContext context,
+        TimeProvider? time = null,
+        AppendSettings? limits = null,
+        ILogger<LedgerStore>? logger = null) =>
+        new(context, time ?? TimeProvider.System, limits ?? new AppendSettings(), logger ?? NullLogger<LedgerStore>.Instance);
+}
+
+internal sealed class CapturingLogger : ILogger<EntryStore>, ILogger<AccountStore>, ILogger<LedgerStore>
 {
     public List<int> EventIds { get; } = [];
 

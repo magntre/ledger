@@ -67,6 +67,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
             [
                 "ux_accounts_external_id:tenant_id,ledger_id,external_id",
                 "ux_entries_external_id:tenant_id,ledger_id,external_id",
+                "ux_ledgers_external_id:tenant_id,external_id",
             ],
             await database.ColumnAsync("""
                 SELECT i.relname || ':' || string_agg(a.attname, ',' ORDER BY k.position)

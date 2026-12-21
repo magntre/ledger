@@ -18,7 +18,10 @@ public sealed class AccountStore(
 
         try
         {
-            var result = await ReadOrCreateWithOneRetryAsync(tenant, ledger.Value, key, cancellationToken);
+            var result = await KeyRace.RetryOnceAsync(
+                () => ReadOrCreateAsync(tenant, ledger.Value, key, cancellationToken),
+                AppendFailure.AccountKeyIndex,
+                () => AccountStoreLog.RetriedAfterRace(logger, tenant, ledger.Value));
             if (result is AccountReplayed replayed)
             {
                 AccountStoreLog.Replayed(logger, tenant, ledger.Value, replayed.Id.Value);
@@ -35,23 +38,6 @@ public sealed class AccountStore(
         {
             AccountStoreLog.NoSuchLedger(logger, tenant, ledger.Value);
             return new NoSuchLedger();
-        }
-    }
-
-    private async Task<CreateAccountResult> ReadOrCreateWithOneRetryAsync(
-        Guid tenant,
-        Guid ledger,
-        ExternalId key,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await ReadOrCreateAsync(tenant, ledger, key, cancellationToken);
-        }
-        catch (Exception failure) when (AppendFailure.IsAccountKeyCollision(failure))
-        {
-            AccountStoreLog.RetriedAfterRace(logger, tenant, ledger);
-            return await ReadOrCreateAsync(tenant, ledger, key, cancellationToken);
         }
     }
 

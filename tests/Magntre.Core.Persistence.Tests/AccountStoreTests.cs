@@ -165,7 +165,7 @@ public class AccountStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
     {
         var books = new Books(tenant ?? new TenantId(Guid.NewGuid()), ledger ?? new LedgerId(Guid.NewGuid()));
         await database.ExecuteAsync(
-            "INSERT INTO ledgers (tenant_id, id, created_at) VALUES (@tenant, @ledger, now())",
+            "INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES (@tenant, @ledger, gen_random_uuid()::text, now())",
             TestCluster.MigratorRole,
             books.Tenant,
             ("tenant", books.Tenant.Value),
