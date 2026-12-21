@@ -183,7 +183,8 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
                 .HasColumnName("posting_date")
                 .ValueGeneratedOnAdd();
             line.HasIndex("TenantId", "LedgerId", "AccountId", "PostingDate")
-                .HasDatabaseName("ix_lines_account_posting_date");
+                .HasDatabaseName("ix_lines_account_posting_date")
+                .IncludeProperties("Amount", "Currency", "Side");
             line.HasOne<JournalEntry>().WithMany()
                 .HasForeignKey(row => new { row.TenantId, row.LedgerId, row.EntryId })
                 .HasPrincipalKey(entry => new { entry.TenantId, entry.LedgerId, entry.Id })

@@ -16,7 +16,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221205034_StampLinePostingDate";
+    public override string LastMigrationId => "20261221211744_IncludeLineAmountsInAccountIndex";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -153,8 +153,10 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("TenantId", "LedgerId", "EntryId", "Position");
 
-                b.HasIndex("TenantId", "LedgerId", "AccountId", "PostingDate")
+                var index = b.HasIndex("TenantId", "LedgerId", "AccountId", "PostingDate")
                     .HasDatabaseName("ix_lines_account_posting_date");
+
+                NpgsqlIndexBuilderExtensions.IncludeProperties(index, new[] { "Amount", "Currency", "Side" });
 
                 b.ToTable("lines", t =>
                     {

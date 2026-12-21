@@ -85,20 +85,22 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
                 """));
 
     [Fact]
-    public async Task TheMigratedSchema_IndexesLinesByKeyAndByAccountAndDateOnly() =>
+    public async Task TheMigratedSchema_IndexesLinesByKeyAndByAccountAndDateCarryingTheAmounts() =>
         Assert.Equal(
             [
-                "PK_lines:tenant_id,ledger_id,entry_id,position",
-                "ix_lines_account_posting_date:tenant_id,ledger_id,account_id,posting_date",
+                "PK_lines:tenant_id,ledger_id,entry_id,position+",
+                "ix_lines_account_posting_date:tenant_id,ledger_id,account_id,posting_date+amount,currency,side",
             ],
             await database.ColumnAsync("""
-                SELECT i.relname || ':' || string_agg(a.attname, ',' ORDER BY k.position)
+                SELECT i.relname || ':'
+                       || string_agg(a.attname, ',' ORDER BY k.position) FILTER (WHERE k.position <= x.indnkeyatts) || '+'
+                       || COALESCE(string_agg(a.attname, ',' ORDER BY k.position) FILTER (WHERE k.position > x.indnkeyatts), '')
                 FROM pg_index x
                 JOIN pg_class i ON i.oid = x.indexrelid
                 CROSS JOIN LATERAL unnest(x.indkey) WITH ORDINALITY AS k(attnum, position)
                 JOIN pg_attribute a ON a.attrelid = x.indrelid AND a.attnum = k.attnum
                 WHERE x.indrelid = 'lines'::regclass
-                GROUP BY i.relname
+                GROUP BY i.relname, x.indnkeyatts
                 ORDER BY i.relname COLLATE "C"
                 """));
 

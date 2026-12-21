@@ -11,6 +11,7 @@ public class AppendFailureTests
     [InlineData(typeof(PeriodLockStoreLog), 4)]
     [InlineData(typeof(AccountStoreLog), 4)]
     [InlineData(typeof(LedgerStoreLog), 3)]
+    [InlineData(typeof(BalanceStoreLog), 3)]
     public void LogMethods_TakeNoText(Type log, int count)
     {
         var methods = log.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
@@ -90,6 +91,19 @@ public class AppendFailureTests
 
         Assert.Equal(expected, AppendFailure.IsLockTimeout(failure));
         Assert.False(AppendFailure.IsLockTimeout(new InvalidOperationException()));
+    }
+
+    [Theory]
+    [InlineData("57014", true)]
+    [InlineData("55P03", false)]
+    [InlineData("40P01", false)]
+    public void StatementTimeout_IsOnlyTheQueryCanceledCode(string state, bool expected)
+    {
+        var failure = new InvalidOperationException("wrapped", Postgres(state, null));
+
+        Assert.Equal(expected, AppendFailure.IsStatementTimeout(failure));
+        Assert.Equal(expected, AppendFailure.IsStatementTimeout(Postgres(state, null)));
+        Assert.False(AppendFailure.IsStatementTimeout(new InvalidOperationException()));
     }
 
     private static PostgresException Postgres(string state, string? constraint, string message = "text") =>

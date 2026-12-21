@@ -85,12 +85,7 @@ public sealed class PeriodLockStore(
             limits);
 
     private Task<DateOnly?> CurrentAsync(Guid ledger, CancellationToken cancellationToken) =>
-        context.Set<LedgerLock>()
-            .AsNoTracking()
-            .Where(row => row.LedgerId == ledger)
-            .OrderByDescending(row => row.ThroughDate)
-            .Select(row => (DateOnly?)row.ThroughDate)
-            .FirstOrDefaultAsync(cancellationToken);
+        LedgerLocks.CurrentAsync(context, ledger, cancellationToken);
 
     private void Report(Guid tenant, Guid ledger, LockResult result)
     {

@@ -24,7 +24,7 @@ internal static class LedgerStores
         new(context, time ?? TimeProvider.System, limits ?? new AppendSettings(), logger ?? NullLogger<LedgerStore>.Instance);
 }
 
-internal sealed class CapturingLogger : ILogger<EntryStore>, ILogger<AccountStore>, ILogger<LedgerStore>, ILogger<PeriodLockStore>
+internal sealed class CapturingLogger : ILogger<EntryStore>, ILogger<AccountStore>, ILogger<LedgerStore>, ILogger<PeriodLockStore>, ILogger<BalanceStore>
 {
     public List<int> EventIds { get; } = [];
 

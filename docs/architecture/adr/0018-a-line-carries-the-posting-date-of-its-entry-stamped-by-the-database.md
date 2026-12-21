@@ -1,6 +1,6 @@
 # 0018: A line carries the posting date of its entry, stamped by the database
 
-Status: accepted (2026-12-22)
+Status: accepted (2026-12-22), partly superseded by 0019 (the index also carries the amount, currency and side of each line)
 
 ## Context
 

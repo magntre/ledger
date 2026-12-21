@@ -1,0 +1,240 @@
+using Npgsql;
+
+namespace Magntre.Core.Persistence.Tests;
+
+public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDatabase>
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+    private static readonly CurrencyCode Usd = CurrencyCode.Parse("USD");
+    private static readonly CurrencyCode Nzd = CurrencyCode.Parse("NZD");
+
+    [Fact]
+    public async Task Balance_SumsDebitsAndCreditsPerCurrency_OrderedByCurrency()
+    {
+        var books = await BooksAsync();
+        await AppendAsync(books, "A", Day(10), (books.Cash, Usd, 100, Side.Debit), (books.Sales, Usd, 100, Side.Credit));
+        await AppendAsync(books, "B", Day(11), (books.Cash, Usd, 30, Side.Credit), (books.Sales, Usd, 30, Side.Debit));
+        await AppendAsync(books, "C", Day(12), (books.Cash, Nzd, 7, Side.Debit), (books.Sales, Nzd, 7, Side.Credit));
+        await AppendAsync(books, "D", Day(12), (books.Cash, Usd, 5, Side.Debit), (books.Sales, Usd, 5, Side.Credit));
+        var logger = new CapturingLogger();
+
+        var result = await BalanceAsync(books, books.Cash, Day(20), logger);
+
+        var balance = Assert.IsType<BalanceRead>(result).Balance;
+        Assert.Equal([new CurrencyBalance(Nzd, 7, 0), new CurrencyBalance(Usd, 105, 30)], balance.Currencies);
+        Assert.Equal(75, balance.Currencies[1].Net);
+        Assert.Equal(Day(20), balance.AsOf);
+        Assert.Null(balance.LockedThrough);
+        Assert.Empty(logger.EventIds);
+    }
+
+    [Fact]
+    public async Task Balance_IncludesEveryLineOnOrBeforeTheDate_AndNoneAfter()
+    {
+        var books = await BooksAsync();
+        await AppendAsync(books, "A", Day(10), (books.Cash, Usd, 100, Side.Debit), (books.Sales, Usd, 100, Side.Credit));
+        await AppendAsync(books, "B", Day(11), (books.Cash, Usd, 30, Side.Credit), (books.Sales, Usd, 30, Side.Debit));
+        await AppendAsync(books, "D", Day(12), (books.Cash, Usd, 5, Side.Debit), (books.Sales, Usd, 5, Side.Credit));
+
+        Assert.Empty(await CurrenciesAsync(books, Day(9)));
+        Assert.Equal([new CurrencyBalance(Usd, 100, 0)], await CurrenciesAsync(books, Day(10)));
+        Assert.Equal([new CurrencyBalance(Usd, 100, 30)], await CurrenciesAsync(books, Day(11)));
+        Assert.Equal([new CurrencyBalance(Usd, 105, 30)], await CurrenciesAsync(books, Day(12)));
+    }
+
+    [Fact]
+    public async Task Balance_OfAnAccountWithNoLines_IsEmptyAndNotAMissingAccount()
+    {
+        var books = await BooksAsync();
+
+        var balance = Assert.IsType<BalanceRead>(await BalanceAsync(books, books.Cash, Day(20))).Balance;
+
+        Assert.Empty(balance.Currencies);
+    }
+
+    [Fact]
+    public async Task Balance_CountsOnlyTheAskedAccountOfTheAskedLedgerOfTheAskedTenant_WhateverTheOthersAreCalled()
+    {
+        var books = await BooksAsync();
+        var sameAccountInAnotherLedger = await BooksAsync(books.Tenant, books.Cash);
+        var sameIdsInAnotherTenant = await BooksAsync(null, books.Cash, books.Ledger);
+        await AppendAsync(books, "A", Day(10), (books.Cash, Usd, 100, Side.Debit), (books.Sales, Usd, 100, Side.Credit));
+        await AppendAsync(sameAccountInAnotherLedger, "A", Day(10), (sameAccountInAnotherLedger.Cash, Usd, 9, Side.Debit), (sameAccountInAnotherLedger.Sales, Usd, 9, Side.Credit));
+        await AppendAsync(sameIdsInAnotherTenant, "A", Day(10), (sameIdsInAnotherTenant.Cash, Usd, 4, Side.Debit), (sameIdsInAnotherTenant.Sales, Usd, 4, Side.Credit));
+
+        Assert.Equal([new CurrencyBalance(Usd, 100, 0)], await CurrenciesAsync(books, Day(20)));
+        Assert.Equal([new CurrencyBalance(Usd, 0, 100)], await CurrenciesAsync(books, Day(20), books.Sales));
+        Assert.Equal([new CurrencyBalance(Usd, 9, 0)], await CurrenciesAsync(sameAccountInAnotherLedger, Day(20)));
+        Assert.Equal([new CurrencyBalance(Usd, 4, 0)], await CurrenciesAsync(sameIdsInAnotherTenant, Day(20)));
+    }
+
+    [Fact]
+    public async Task Balance_CarriesTheLockedThroughDate_SoACallerKnowsWhetherTheDateIsFinal()
+    {
+        var books = await BooksAsync();
+        foreach (var through in new[] { "2026-12-10", "2026-12-15" })
+        {
+            await database.ExecuteAsync(
+                $"INSERT INTO ledger_locks (tenant_id, ledger_id, through_date, created_at) VALUES (@tenant, @ledger, '{through}', now())",
+                TestCluster.ServerRole,
+                books.Tenant,
+                ("tenant", books.Tenant.Value),
+                ("ledger", books.Ledger.Value));
+        }
+
+        var final = Assert.IsType<BalanceRead>(await BalanceAsync(books, books.Cash, Day(15))).Balance;
+        var open = Assert.IsType<BalanceRead>(await BalanceAsync(books, books.Cash, Day(16))).Balance;
+
+        Assert.Equal(Day(15), final.LockedThrough);
+        Assert.True(final.IsFinal);
+        Assert.Equal(Day(15), open.LockedThrough);
+        Assert.False(open.IsFinal);
+    }
+
+    [Fact]
+    public async Task Balance_OfAnAccountTheLedgerDoesNotHave_IsNoSuchAccount()
+    {
+        var books = await BooksAsync();
+        var other = await BooksAsync(books.Tenant);
+        var logger = new CapturingLogger();
+
+        Assert.Equal(new BalanceNoSuchAccount(), await BalanceAsync(books, Guid.NewGuid(), Day(20), logger));
+        Assert.Equal(new BalanceNoSuchAccount(), await BalanceAsync(books, other.Cash, Day(20), logger));
+        Assert.Equal([61, 61], logger.EventIds);
+    }
+
+    [Fact]
+    public async Task Balance_OfAnAccountThatBelongsToAnotherTenant_IsNoSuchAccountAndShowsNoAmounts()
+    {
+        var books = await BooksAsync();
+        await AppendAsync(books, "A", Day(10), (books.Cash, Usd, 100, Side.Debit), (books.Sales, Usd, 100, Side.Credit));
+        var stranger = books with { Tenant = new TenantId(Guid.NewGuid()) };
+
+        Assert.Equal(new BalanceNoSuchAccount(), await BalanceAsync(stranger, books.Cash, Day(20)));
+    }
+
+    [Fact]
+    public async Task Balance_WhoseTotalIsExactlyTheLargestLong_IsReturned()
+    {
+        var books = await BooksAsync();
+        await AppendAsync(books, "A", Day(10), (books.Cash, Usd, long.MaxValue, Side.Debit), (books.Sales, Usd, long.MaxValue, Side.Credit));
+
+        var balance = Assert.IsType<BalanceRead>(await BalanceAsync(books, books.Cash, Day(20))).Balance;
+
+        Assert.Equal([new CurrencyBalance(Usd, long.MaxValue, 0)], balance.Currencies);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Balance_WhoseTotalDoesNotFitInALong_IsNamedAndNotWrapped(bool onTheDebitSide)
+    {
+        var books = await BooksAsync();
+        var half = (long.MaxValue / 2) + 1;
+        var (cash, sales) = onTheDebitSide ? (Side.Debit, Side.Credit) : (Side.Credit, Side.Debit);
+        await AppendAsync(books, "A", Day(10), (books.Cash, Usd, half, cash), (books.Sales, Usd, half, sales));
+        await AppendAsync(books, "B", Day(11), (books.Cash, Usd, half, cash), (books.Sales, Usd, half, sales));
+        var logger = new CapturingLogger();
+
+        var result = await BalanceAsync(books, books.Cash, Day(20), logger);
+
+        Assert.Equal(new BalanceTotalTooLarge(Usd), result);
+        Assert.Equal([62], logger.EventIds);
+        Assert.Equal([new CurrencyBalance(Usd, onTheDebitSide ? half : 0, onTheDebitSide ? 0 : half)], Assert.IsType<BalanceRead>(await BalanceAsync(books, books.Cash, Day(10))).Balance.Currencies);
+    }
+
+    [Fact]
+    public async Task Balance_ThatWaitsPastTheLockTimeoutForATableLock_IsBusy()
+    {
+        var books = await BooksAsync();
+        await using var raw = await database.OpenAsync(TestCluster.MigratorRole);
+        await using var transaction = await raw.BeginTransactionAsync(Cancel);
+        await using (var hold = new NpgsqlCommand("LOCK TABLE lines IN ACCESS EXCLUSIVE MODE", raw, transaction))
+        {
+            await hold.ExecuteNonQueryAsync(Cancel);
+        }
+
+        var quick = new AppendSettings(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+        var logger = new CapturingLogger();
+
+        var result = await new BalanceStore(Context(books), quick, logger).BalanceAsync(books.Ledger, new AccountId(books.Cash), Day(20), Cancel);
+
+        Assert.Equal(new BalanceBusy(), result);
+        Assert.Equal([63], logger.EventIds);
+    }
+
+    [Fact]
+    public async Task Balance_CancelledByTheCallerWhileItWaits_IsCancelledAndNotBusy()
+    {
+        var books = await BooksAsync();
+        var application = $"balance-{Guid.NewGuid()}";
+        await using var raw = await database.OpenAsync(TestCluster.MigratorRole);
+        await using var transaction = await raw.BeginTransactionAsync(Cancel);
+        await using (var hold = new NpgsqlCommand("LOCK TABLE lines IN ACCESS EXCLUSIVE MODE", raw, transaction))
+        {
+            await hold.ExecuteNonQueryAsync(Cancel);
+        }
+
+        var patient = new AppendSettings(TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
+        var connection = new NpgsqlConnectionStringBuilder(database.ConnectionString(TestCluster.ServerRole)) { ApplicationName = application };
+        await using var context = new CoreDbContext(CoreDbContext.CreateOptions(connection.ConnectionString), books.Tenant);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Cancel);
+        var logger = new CapturingLogger();
+
+        var reading = new BalanceStore(context, patient, logger).BalanceAsync(books.Ledger, new AccountId(books.Cash), Day(20), cancel.Token);
+        await database.WaitUntilWaitingForALockAsync(application, reading);
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
+        Assert.Empty(logger.EventIds);
+    }
+
+    private static DateOnly Day(int day) => new(2026, 12, day);
+
+    private static CancellationToken Cancel => TestContext.Current.CancellationToken;
+
+    private CoreDbContext Context(Books books) =>
+        new(CoreDbContext.CreateOptions(database.ConnectionString(TestCluster.ServerRole)), books.Tenant);
+
+    private async Task<IReadOnlyList<CurrencyBalance>> CurrenciesAsync(Books books, DateOnly asOf, Guid? account = null) =>
+        Assert.IsType<BalanceRead>(await BalanceAsync(books, account ?? books.Cash, asOf)).Balance.Currencies;
+
+    private async Task<BalanceResult> BalanceAsync(Books books, Guid account, DateOnly asOf, CapturingLogger? logger = null)
+    {
+        await using var context = Context(books);
+        return await new BalanceStore(context, new AppendSettings(), logger ?? new CapturingLogger())
+            .BalanceAsync(books.Ledger, new AccountId(account), asOf, Cancel);
+    }
+
+    private async Task AppendAsync(Books books, string key, DateOnly posted, params (Guid Account, CurrencyCode Currency, long Amount, Side Side)[] lines)
+    {
+        await using var context = Context(books);
+        var result = await EntryStores.Create(context, new FixedTimeProvider(Now))
+            .AppendAsync(
+                books.Ledger,
+                new ExternalId(key),
+                posted,
+                [.. lines.Select(line => new EntryLine(new AccountId(line.Account), new Money(line.Amount, line.Currency), line.Side))],
+                Cancel);
+        Assert.IsType<Appended>(result);
+    }
+
+    private async Task<Books> BooksAsync(TenantId? tenant = null, Guid? cash = null, LedgerId? ledger = null)
+    {
+        var books = new Books(tenant ?? new TenantId(Guid.NewGuid()), ledger ?? new LedgerId(Guid.NewGuid()), cash ?? Guid.NewGuid(), Guid.NewGuid());
+        await database.ExecuteAsync(
+            """
+            INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES (@tenant, @ledger, gen_random_uuid()::text, now());
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES (@tenant, @ledger, @cash, 'cash', now()), (@tenant, @ledger, @sales, 'sales', now());
+            """,
+            TestCluster.MigratorRole,
+            books.Tenant,
+            ("tenant", books.Tenant.Value),
+            ("ledger", books.Ledger.Value),
+            ("cash", books.Cash),
+            ("sales", books.Sales));
+        return books;
+    }
+
+    private sealed record Books(TenantId Tenant, LedgerId Ledger, Guid Cash, Guid Sales);
+}
