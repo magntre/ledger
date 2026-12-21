@@ -6,15 +6,15 @@ public sealed class MigrationRequestTests
 {
     private const string Connection = "Host=db;Database=core;Username=magntre_migrator";
 
-    private static MigrationRequest Parse(string? connection, string? timeout = null)
+    private static MigrationRequest Parse(string? connection, string? timeout = null, bool allowInsecure = false)
     {
-        Assert.True(MigrationRequest.TryParse(connection, timeout, out var request, out var error), error);
+        Assert.True(MigrationRequest.TryParse(connection, timeout, allowInsecure, out var request, out var error), error);
         return request;
     }
 
-    private static string Reject(string? connection, string? timeout = null)
+    private static string Reject(string? connection, string? timeout = null, bool allowInsecure = false)
     {
-        Assert.False(MigrationRequest.TryParse(connection, timeout, out var request, out var error));
+        Assert.False(MigrationRequest.TryParse(connection, timeout, allowInsecure, out var request, out var error));
         Assert.Null(request);
         return error!;
     }
@@ -55,12 +55,45 @@ public sealed class MigrationRequestTests
         Assert.Equal(SslMode.VerifyFull, new NpgsqlConnectionStringBuilder(Parse(Connection).ConnectionString).SslMode);
 
     [Theory]
-    [InlineData("SSL Mode=Disable", SslMode.Disable)]
-    [InlineData("SslMode=Disable", SslMode.Disable)]
-    [InlineData("ssl mode=VerifyFull", SslMode.VerifyFull)]
-    [InlineData("SSL Mode=Prefer", SslMode.Prefer)]
-    public void An_explicit_tls_mode_is_kept(string setting, SslMode expected) =>
-        Assert.Equal(expected, new NpgsqlConnectionStringBuilder(Parse($"{Connection};{setting}").ConnectionString).SslMode);
+    [MemberData(nameof(TlsSettings.Weak), MemberType = typeof(TlsSettings))]
+    public void A_setting_that_does_not_check_the_server_is_refused(string setting, string named)
+    {
+        var error = Reject($"{Connection};{setting}");
+
+        Assert.Contains(named, error, StringComparison.Ordinal);
+        Assert.Contains(MigrationRequest.ConnectionVariable, error, StringComparison.Ordinal);
+        Assert.Contains("SSL Mode=VerifyFull", error, StringComparison.Ordinal);
+        Assert.Contains("Root Certificate", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(TlsSettings.Weak), MemberType = typeof(TlsSettings))]
+    public void A_setting_that_does_not_check_the_server_is_kept_when_insecure_connections_are_allowed(string setting, string named)
+    {
+        var request = Parse($"{Connection};{setting}", allowInsecure: true);
+
+        Assert.False(request.VerifiesServer);
+        Assert.Equal(named, $"SSL Mode={new NpgsqlConnectionStringBuilder(request.ConnectionString).SslMode}");
+    }
+
+    [Theory]
+    [MemberData(nameof(TlsSettings.Strong), MemberType = typeof(TlsSettings))]
+    public void A_setting_that_checks_the_server_is_accepted(string setting)
+    {
+        var request = Parse($"{Connection};{setting}");
+
+        Assert.True(request.VerifiesServer);
+        Assert.Equal(SslMode.VerifyFull, new NpgsqlConnectionStringBuilder(request.ConnectionString).SslMode);
+    }
+
+    [Fact]
+    public void Trust_Server_Certificate_is_still_marked_by_npgsql_as_doing_nothing()
+    {
+        var property = typeof(NpgsqlConnectionStringBuilder).GetProperty("TrustServerCertificate")!;
+
+        var obsolete = Assert.Single(property.GetCustomAttributes(typeof(ObsoleteAttribute), inherit: false).Cast<ObsoleteAttribute>());
+        Assert.Contains("does nothing", obsolete.Message, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void The_statement_timeout_defaults_to_one_hour() =>

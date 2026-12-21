@@ -11,14 +11,14 @@ public sealed class SchemaLockRequestTests
     [InlineData("  ")]
     public void A_missing_connection_is_rejected_and_names_the_variable(string? connection)
     {
-        Assert.False(SchemaLockRequest.TryParse(connection, out _, out var error));
+        Assert.False(SchemaLockRequest.TryParse(connection, allowInsecure: false, out _, out var error));
         Assert.Contains(SchemaLockRequest.ConnectionVariable, error, StringComparison.Ordinal);
     }
 
     [Fact]
     public void A_password_is_rejected_and_never_echoed()
     {
-        Assert.False(SchemaLockRequest.TryParse($"{Connection};Password=sentinel-secret", out _, out var error));
+        Assert.False(SchemaLockRequest.TryParse($"{Connection};Password=sentinel-secret", allowInsecure: false, out _, out var error));
         Assert.DoesNotContain("sentinel-secret", error, StringComparison.Ordinal);
         Assert.Contains(SchemaLockRequest.ConnectionVariable, error, StringComparison.Ordinal);
     }
@@ -26,15 +26,35 @@ public sealed class SchemaLockRequestTests
     [Fact]
     public void Tls_with_certificate_verification_is_the_default()
     {
-        Assert.True(SchemaLockRequest.TryParse(Connection, out var request, out _));
+        Assert.True(SchemaLockRequest.TryParse(Connection, allowInsecure: false, out var request, out _));
         Assert.Equal(SslMode.VerifyFull, new NpgsqlConnectionStringBuilder(request.ConnectionString).SslMode);
     }
 
-    [Fact]
-    public void An_explicit_tls_mode_is_kept()
+    [Theory]
+    [MemberData(nameof(TlsSettings.Weak), MemberType = typeof(TlsSettings))]
+    public void A_setting_that_does_not_check_the_server_is_refused(string setting, string named)
     {
-        Assert.True(SchemaLockRequest.TryParse($"{Connection};SSL Mode=Disable", out var request, out _));
-        Assert.Equal(SslMode.Disable, new NpgsqlConnectionStringBuilder(request.ConnectionString).SslMode);
+        Assert.False(SchemaLockRequest.TryParse($"{Connection};{setting}", allowInsecure: false, out _, out var error));
+        Assert.Contains(named, error, StringComparison.Ordinal);
+        Assert.Contains(SchemaLockRequest.ConnectionVariable, error, StringComparison.Ordinal);
+        Assert.Contains("SSL Mode=VerifyFull", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(TlsSettings.Weak), MemberType = typeof(TlsSettings))]
+    public void A_setting_that_does_not_check_the_server_is_kept_when_insecure_connections_are_allowed(string setting, string named)
+    {
+        Assert.True(SchemaLockRequest.TryParse($"{Connection};{setting}", allowInsecure: true, out var request, out _));
+        Assert.False(request.VerifiesServer);
+        Assert.Equal(named, $"SSL Mode={new NpgsqlConnectionStringBuilder(request.ConnectionString).SslMode}");
+    }
+
+    [Theory]
+    [MemberData(nameof(TlsSettings.Strong), MemberType = typeof(TlsSettings))]
+    public void A_setting_that_checks_the_server_is_accepted(string setting)
+    {
+        Assert.True(SchemaLockRequest.TryParse($"{Connection};{setting}", allowInsecure: false, out var request, out _));
+        Assert.True(request.VerifiesServer);
     }
 
     [Fact]

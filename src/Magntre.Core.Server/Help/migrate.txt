@@ -26,10 +26,15 @@ secrets) is described at {{docs-url}}
 environment:
   {{migrator-connection}}
       connection string of the migration role, without a password. TLS with certificate
-      verification (SSL Mode=VerifyFull) is the default unless the string sets SSL Mode.
+      verification (SSL Mode=VerifyFull) is required: leave SSL Mode out, or set it to
+      VerifyFull. Any other SSL Mode is refused (exit 2).
       The password comes from a password file (PGPASSFILE, or the default pgpass location).
   {{migrator-statement-timeout}}
       optional, in seconds, default {{statement-timeout-default}}
+  {{insecure-variable}}
+      optional. Set to 1, it accepts a connection that does not check the server's certificate
+      and host name, and prints a warning on every run that uses one. For a throwaway database
+      only. Any other non-blank value is refused (exit 2).
 
 Ctrl-C, SIGTERM or SIGHUP stops cleanly. A second one ends the process at once with the system's
 signal status, and the server may keep running the current statement until it finishes or the

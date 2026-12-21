@@ -19,8 +19,8 @@ the only supported version.
   it does when the connection string leaves `SSL Mode` out (`SSL Mode=VerifyFull`).
 - No password is ever in a connection string. The core refuses a string that has one.
 
-Do not set `SSL Mode` or `Trust Server Certificate` in a connection string. Leaving them out keeps the
-full check. The core accepts other values today, including plaintext, and does not warn about them.
+Leave `SSL Mode` out of the connection string, or set it to `VerifyFull`. The core refuses every other
+value, including plaintext, and stops with exit code 2.
 
 ## 1. TLS on the server
 

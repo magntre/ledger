@@ -162,6 +162,7 @@ database name in place of `<database>`, for example through `docker compose -f c
 through from the host environment, and a `.env`
 file next to `compose.yaml` is ignored by git for that purpose:
 
+    MAGNTRE_INSECURE_DATABASE_CONNECTION=1 \
     MAGNTRE_MIGRATOR_CONNECTION='Host=postgres;Database=<name>;Username=magntre_migrator;SSL Mode=Disable' \
       ./dev dotnet-db run --project src/Magntre.Core.Server -- migrate
 
@@ -169,8 +170,10 @@ The string has no password: it comes from a password file (`PGPASSFILE`, or the
 default pgpass location). The development database trusts connections from the
 compose network, so it needs none; against any other database, run the command
 where that file is readable. TLS with certificate verification (`SSL Mode=VerifyFull`)
-is the default unless the string sets `SSL Mode`; the `SSL Mode=Disable` above is
-for this throwaway database only. The environment and the exit codes are in the help
+is required and any other `SSL Mode` is refused (ADR 0016); `MAGNTRE_INSECURE_DATABASE_CONNECTION=1`
+and the `SSL Mode=Disable` above are for this throwaway database only, and the command prints a
+warning when it runs that way. The `dotnet-db` service passes the variable through from the host
+environment like the others. The environment and the exit codes are in the help
 (`migrate --help`) and in ADR 0007.
 
 ## Running check
@@ -181,9 +184,10 @@ migrations in the database are exactly the ones in this build, that row-level
 security and the tenant policy are in place on every table, and that the seven
 journal triggers are present, enabled and unchanged. It changes nothing.
 The connection string is `MAGNTRE_SERVER_CONNECTION`, with the same rules as the
-migration string (no password, TLS with certificate verification by default), and the
+migration string (no password, TLS with certificate verification required), and the
 command refuses to run while any `MAGNTRE_MIGRATOR_*` variable is set and not blank.
 
+    MAGNTRE_INSECURE_DATABASE_CONNECTION=1 \
     MAGNTRE_SERVER_CONNECTION='Host=postgres;Database=<name>;Username=magntre_server;SSL Mode=Disable' \
       ./dev dotnet-db run --project src/Magntre.Core.Server -- check
 

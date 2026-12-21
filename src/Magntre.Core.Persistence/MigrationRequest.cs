@@ -13,14 +13,17 @@ public sealed record MigrationRequest(string ConnectionString, TimeSpan Statemen
 
     public static readonly TimeSpan DefaultStatementTimeout = TimeSpan.FromHours(1);
 
+    public bool VerifiesServer => ConnectionSettings.VerifiesServer(ConnectionString);
+
     public static bool TryParse(
         string? connectionString,
         string? statementTimeoutSeconds,
+        bool allowInsecure,
         [NotNullWhen(true)] out MigrationRequest? request,
         [NotNullWhen(false)] out string? error)
     {
         request = null;
-        if (!ConnectionSettings.TryRead(ConnectionVariable, connectionString, out var builder, out error))
+        if (!ConnectionSettings.TryRead(ConnectionVariable, connectionString, allowInsecure, out var builder, out error))
         {
             return false;
         }
