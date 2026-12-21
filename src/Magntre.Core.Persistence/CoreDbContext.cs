@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 
 namespace Magntre.Core.Persistence;
@@ -15,20 +16,46 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
 
     internal async Task<T> InTenantTransactionAsync<T>(
         Func<CancellationToken, Task<T>> work,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        AppendSettings? limits = null)
     {
+        var commandTimeout = Database.GetCommandTimeout();
         try
         {
             await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+            if (limits is not null)
+            {
+                await LimitAsync(limits, cancellationToken);
+            }
+
             var result = await work(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return result;
         }
         finally
         {
+            Database.SetCommandTimeout(commandTimeout);
             ChangeTracker.Clear();
         }
     }
+
+    private async Task LimitAsync(AppendSettings limits, CancellationToken cancellationToken)
+    {
+        Database.SetCommandTimeout(limits.ClientCommandTimeout);
+        var lockTimeout = Milliseconds(limits.LockTimeout);
+        var statementTimeout = Milliseconds(limits.StatementTimeout);
+        var idleTimeout = Milliseconds(limits.IdleInTransactionTimeout);
+        await Database.ExecuteSqlAsync(
+            $"""
+            SELECT set_config('lock_timeout', {lockTimeout}, true),
+                   set_config('statement_timeout', {statementTimeout}, true),
+                   set_config('idle_in_transaction_session_timeout', {idleTimeout}, true)
+            """,
+            cancellationToken);
+    }
+
+    private static string Milliseconds(TimeSpan span) =>
+        AppendSettings.WholeMilliseconds(span).ToString(CultureInfo.InvariantCulture);
 
     public static DbContextOptions<CoreDbContext> CreateOptions(string connectionString) =>
         new DbContextOptionsBuilder<CoreDbContext>()

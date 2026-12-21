@@ -9,7 +9,7 @@ public class EntryStoreRequestTests
     {
         var usd = CurrencyCode.Parse("USD");
         await using var context = new CoreDbContext(CoreDbContext.CreateOptions("Host=unused"), new TenantId(Guid.NewGuid()));
-        var store = new EntryStore(context, TimeProvider.System, new EntrySettings());
+        var store = EntryStores.Create(context, TimeProvider.System);
 
         var error = await Assert.ThrowsAsync<EntryRejectedException>(() => store.AppendAsync(
             new LedgerId(Guid.NewGuid()),
@@ -28,7 +28,7 @@ public class EntryStoreRequestTests
     public async Task Append_UnsetPostingDate_ThrowsBeforeAnyDatabaseWork()
     {
         await using var context = new CoreDbContext(CoreDbContext.CreateOptions("Host=unused"), new TenantId(Guid.NewGuid()));
-        var store = new EntryStore(context, TimeProvider.System, new EntrySettings());
+        var store = EntryStores.Create(context, TimeProvider.System);
 
         await Assert.ThrowsAsync<ArgumentException>(() => store.AppendAsync(
             new LedgerId(Guid.NewGuid()),

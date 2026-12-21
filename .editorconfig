@@ -23,6 +23,7 @@ csharp_using_directive_placement = outside_namespace:error
 csharp_prefer_braces = true:error
 dotnet_sort_system_directives_first = true
 dotnet_diagnostic.IDE0161.severity = error
+dotnet_diagnostic.CA1848.severity = error
 dotnet_code_quality.CA1305.excluded_symbol_names = M:Magntre.Core.CurrencyCode.Parse(System.String)|M:Magntre.Core.CurrencyCode.TryParse(System.String,Magntre.Core.CurrencyCode@)
 
 [tests/**.cs]

@@ -35,6 +35,12 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   account ID is never the empty UUID.
 - An entry has an external ID (ADR 0005) and a posting date: a calendar date that the
   caller chooses and the core stores as given, never the unset date (ADR 0009).
+- An append is idempotent on its external ID within a ledger (ADR 0005, ADR 0010).
+  The same external ID with the same content, posting date included and the lines in the
+  order first sent, returns the stored entry as a repeat. With other content it is a conflict that names the stored
+  entry. Neither writes anything. An append that waits too long for a lock gives up,
+  writes nothing and says it is busy. A caller that is told it is busy, or that does not
+  know the outcome, resends the same content under the same external ID.
 - The entry keeps its own copy of the lines and cannot be changed after it is
   built.
 - A rejection carries a reason from a fixed list, and the currency where one

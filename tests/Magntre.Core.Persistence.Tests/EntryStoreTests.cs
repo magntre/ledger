@@ -31,7 +31,7 @@ public class EntryStoreTests(ClonedDatabase database) : IClassFixture<ClonedData
             ("credited", credited));
         var usd = CurrencyCode.Parse("USD");
         await using var context = database.Context(TestCluster.ServerRole, new TenantId(tenant));
-        var store = new EntryStore(context, new FixedTimeProvider(Now + SubMillisecond), new EntrySettings());
+        var store = EntryStores.Create(context, new FixedTimeProvider(Now + SubMillisecond));
 
         var result = await store.AppendAsync(
             new LedgerId(ledger),
@@ -60,43 +60,6 @@ public class EntryStoreTests(ClonedDatabase database) : IClassFixture<ClonedData
     }
 
     [Fact]
-    public async Task Append_SameExternalIdTwice_FailsOnTheUniqueIndexUntilRepeatsAreAnswered()
-    {
-        var cancel = TestContext.Current.CancellationToken;
-        var tenant = Guid.NewGuid();
-        var ledger = Guid.NewGuid();
-        var debited = Guid.NewGuid();
-        var credited = Guid.NewGuid();
-        await database.ExecuteAsync(
-            """
-            INSERT INTO ledgers (tenant_id, id, created_at) VALUES (@tenant, @ledger, now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, created_at) VALUES (@tenant, @ledger, @debited, now()), (@tenant, @ledger, @credited, now());
-            """,
-            TestCluster.MigratorRole,
-            new TenantId(tenant),
-            ("tenant", tenant),
-            ("ledger", ledger),
-            ("debited", debited),
-            ("credited", credited));
-        var usd = CurrencyCode.Parse("USD");
-        EntryLine[] lines =
-        [
-            new EntryLine(new AccountId(debited), new Money(5, usd), Side.Debit),
-            new EntryLine(new AccountId(credited), new Money(5, usd), Side.Credit),
-        ];
-        await using var context = database.Context(TestCluster.ServerRole, new TenantId(tenant));
-        var store = new EntryStore(context, new FixedTimeProvider(Now), new EntrySettings());
-        await store.AppendAsync(new LedgerId(ledger), new ExternalId("same"), Posted, lines, cancel);
-
-        var failure = await Assert.ThrowsAsync<DbUpdateException>(() =>
-            store.AppendAsync(new LedgerId(ledger), new ExternalId("same"), Posted, lines, cancel));
-
-        var cause = Assert.IsType<PostgresException>(failure.InnerException);
-        Assert.Equal("23505", cause.SqlState);
-        Assert.Equal("ux_entries_external_id", cause.ConstraintName);
-    }
-
-    [Fact]
     public async Task Append_AfterAFailedAppendOnTheSameContext_DoesNotPostTheFailedEntryAgain()
     {
         var cancel = TestContext.Current.CancellationToken;
@@ -117,7 +80,7 @@ public class EntryStoreTests(ClonedDatabase database) : IClassFixture<ClonedData
             ("credited", credited));
         var usd = CurrencyCode.Parse("USD");
         await using var context = database.Context(TestCluster.ServerRole, new TenantId(tenant));
-        var store = new EntryStore(context, new FixedTimeProvider(Now), new EntrySettings());
+        var store = EntryStores.Create(context, new FixedTimeProvider(Now));
         EntryLine[] Lines(Guid account) =>
         [
             new EntryLine(new AccountId(account), new Money(5, usd), Side.Debit),

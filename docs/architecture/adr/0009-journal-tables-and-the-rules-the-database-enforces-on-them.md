@@ -1,6 +1,6 @@
 # 0009: Journal tables, the posting date, and the rules the database enforces on an entry
 
-Status: accepted (2026-12-21)
+Status: accepted (2026-12-21), partly superseded by 0010 (how a repeated append is answered, the cases of `AppendResult` and the time limits of an append)
 
 ## Context
 
