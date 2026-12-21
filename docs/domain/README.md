@@ -96,6 +96,21 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   lock is refused. How a caller proves it may lock is not decided, because credentials are not, so a lock
   must not be offered to a caller that also posts entries.
 
+## Balance
+
+- The balance of one account on a date is the debit total and the credit total of its lines with a
+  posting date on or before that date, for each currency that has lines, ordered by currency. It is
+  cumulative, has no start date and carries no entry, external ID or account name (ADR 0019).
+- Both totals come from one statement. A total that does not fit in 64 bits is answered as too
+  large, with its currency, and never wrapped; the answer then holds no totals at all, not even those of
+  the other currencies; an earlier date may fit. Net is debits less credits.
+- The date is a calendar date in the same sense as a posting date: the core never compares it with the
+  clock, so a caller asks with the calendar it posts in (ADR 0009).
+- The answer carries the ledger's locked-through date, and is final when the date asked for is on or
+  before it. An account the ledger does not have is answered as no such account, and an account with
+  no lines gives an empty list. A read that waits or runs too long gives up as busy, writes nothing and is
+  safe to resend after a pause, as often as the caller likes.
+
 ## Account
 
 - An account belongs to one ledger. It has an ID that the core mints (a v4 UUID), the

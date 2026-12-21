@@ -27,6 +27,8 @@ internal static class AppendFailure
 
     private const string LockNotAvailable = "55P03";
 
+    private const string QueryCanceled = "57014";
+
     public static bool IsCollisionOn(Exception exception, string index) =>
         Postgres(exception) is { SqlState: UniqueViolation } failure && failure.ConstraintName == index;
 
@@ -55,6 +57,9 @@ internal static class AppendFailure
 
     public static bool IsLockTimeout(Exception exception) =>
         Postgres(exception) is { SqlState: LockNotAvailable };
+
+    public static bool IsStatementTimeout(Exception exception) =>
+        Postgres(exception) is { SqlState: QueryCanceled };
 
     private static PostgresException? Postgres(Exception exception) =>
         exception as PostgresException ?? exception.InnerException as PostgresException;
