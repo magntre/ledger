@@ -66,6 +66,71 @@ public sealed class SchemaLockTests(TestCluster cluster) : IAsyncLifetime
         Assert.Equal(SchemaLockOutcome.Passed, result.Outcome);
     }
 
+    [Theory]
+    [InlineData("ALTER TABLE entries DISABLE TRIGGER entry_balanced", "trigger entry_balanced on table entries is not enabled")]
+    [InlineData("ALTER TABLE lines DISABLE TRIGGER line_in_entry_transaction", "trigger line_in_entry_transaction on table lines is not enabled")]
+    [InlineData("DROP TRIGGER entry_transaction_id ON entries", "trigger entry_transaction_id on table entries is missing")]
+    [InlineData("DROP TRIGGER entry_balanced ON entries", "trigger entry_balanced on table entries is missing")]
+    [InlineData("ALTER TABLE entries DISABLE TRIGGER entry_transaction_id", "trigger entry_transaction_id on table entries is not enabled")]
+    [InlineData(
+        "DROP TRIGGER entry_transaction_id ON entries; CREATE TRIGGER entry_transaction_id AFTER INSERT ON entries FOR EACH ROW EXECUTE FUNCTION stamp_entry_transaction()",
+        "trigger entry_transaction_id on table entries is not the trigger this build installed: it must be BEFORE INSERT")]
+    [InlineData("DROP TRIGGER line_in_entry_transaction ON lines", "trigger line_in_entry_transaction on table lines is missing")]
+    [InlineData("ALTER TABLE entries ENABLE REPLICA TRIGGER entry_balanced", "trigger entry_balanced on table entries is not enabled (state 'R')")]
+    [InlineData("ALTER FUNCTION check_entry_balanced() RESET search_path", "trigger entry_balanced on table entries does not run the check_entry_balanced() this build installed (differs in: search_path")]
+    [InlineData("ALTER FUNCTION stamp_entry_transaction() RESET search_path", "trigger entry_transaction_id on table entries does not run the stamp_entry_transaction() this build installed (differs in: search_path")]
+    [InlineData("ALTER FUNCTION stamp_entry_transaction() SECURITY DEFINER", "trigger entry_transaction_id on table entries does not run the stamp_entry_transaction() this build installed (differs in: security mode")]
+    [InlineData("ALTER FUNCTION check_line_belongs_to_new_entry() SECURITY DEFINER", "trigger line_in_entry_transaction on table lines does not run the check_line_belongs_to_new_entry() this build installed (differs in: security mode")]
+    [InlineData(
+        "CREATE SCHEMA other; CREATE FUNCTION other.check_entry_balanced() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'; DROP TRIGGER entry_balanced ON entries; CREATE CONSTRAINT TRIGGER entry_balanced AFTER INSERT ON entries DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION other.check_entry_balanced()",
+        "trigger entry_balanced on table entries does not run the check_entry_balanced() this build installed (differs in: function, it runs other.check_entry_balanced()")]
+    [InlineData(
+        "DROP TRIGGER entry_balanced ON entries; CREATE CONSTRAINT TRIGGER entry_balanced AFTER INSERT ON entries DEFERRABLE INITIALLY IMMEDIATE FOR EACH ROW EXECUTE FUNCTION check_entry_balanced()",
+        "trigger entry_balanced on table entries is not the trigger this build installed: it must be AFTER INSERT, for each row, deferrable, deferred to commit, with no WHEN condition, and it is AFTER INSERT, for each row, deferrable, not deferred to commit")]
+    [InlineData(
+        "DROP TRIGGER line_in_entry_transaction ON lines; CREATE TRIGGER line_in_entry_transaction BEFORE INSERT ON lines FOR EACH ROW WHEN (false) EXECUTE FUNCTION check_line_belongs_to_new_entry()",
+        "trigger line_in_entry_transaction on table lines is not the trigger this build installed: it must be BEFORE INSERT, for each row, not deferrable, not deferred to commit, with no WHEN condition, and it is BEFORE INSERT, for each row, not deferrable, not deferred to commit, with a WHEN condition")]
+    [InlineData(
+        "CREATE OR REPLACE FUNCTION check_entry_balanced() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'",
+        "trigger entry_balanced on table entries does not run the check_entry_balanced() this build installed (differs in: body")]
+    public async Task A_journal_trigger_that_is_off_gone_or_replaced_is_refused(string sql, string expected)
+    {
+        var result = await BreakAndCheckAsync(sql);
+
+        Assert.Equal(SchemaLockOutcome.Refused, result.Outcome);
+        Assert.Contains($"refused (catalog): {expected}", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_dropped_accounts_table_is_refused()
+    {
+        var result = await BreakAndCheckAsync("DROP TABLE accounts CASCADE");
+
+        Assert.Equal(SchemaLockOutcome.Refused, result.Outcome);
+        Assert.Contains("refused (catalog): table accounts is missing although migration 20261221010506_CreateJournal is applied", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_dropped_journal_table_is_refused()
+    {
+        var result = await BreakAndCheckAsync("DROP TABLE lines");
+
+        Assert.Equal(SchemaLockOutcome.Refused, result.Outcome);
+        Assert.Contains("refused (catalog): table lines is missing although migration 20261221010506_CreateJournal is applied; migrate cannot recreate it, so restore the database from a backup", result.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("entries")]
+    [InlineData("lines")]
+    [InlineData("accounts")]
+    public async Task A_journal_table_without_its_tenant_policy_is_refused(string table)
+    {
+        var result = await BreakAndCheckAsync($"DROP POLICY tenant_isolation ON {table}");
+
+        Assert.Equal(SchemaLockOutcome.Refused, result.Outcome);
+        Assert.Contains($"table {table} must have exactly the one tenant policy", result.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Row_level_security_switched_off_is_refused()
     {

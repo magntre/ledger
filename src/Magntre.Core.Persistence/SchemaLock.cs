@@ -41,7 +41,9 @@ public static class SchemaLock
             SchemaLockLog.Step(logger, step);
             var tables = await SchemaCatalog.ReadTablesAsync(connection, cancellationToken);
             var functions = await SchemaCatalog.ReadTenantFunctionsAsync(connection, cancellationToken);
+            var triggers = await SchemaCatalog.ReadTriggersAsync(connection, cancellationToken);
             refusals.AddRange(SchemaLockJudgement.Catalog(tables, functions).Select(text => Refusal("catalog", text)));
+            refusals.AddRange(SchemaLockJudgement.Triggers(tables, triggers, applied).Select(text => Refusal("catalog", text)));
 
             if (refusals.Count > 0)
             {
