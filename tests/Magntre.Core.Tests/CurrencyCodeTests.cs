@@ -5,7 +5,16 @@ public class CurrencyCodeTests
     [Theory]
     [InlineData("USD")]
     [InlineData("NZD")]
-    [InlineData("JPY")]
+    [InlineData("A")]
+    [InlineData("TOKN")]
+    [InlineData("TOKEN")]
+    [InlineData("TOKN.NET1")]
+    [InlineData("TOKN-NET2")]
+    [InlineData("X_1")]
+    [InlineData("A1")]
+    [InlineData("A.B-C_1")]
+    [InlineData("TOKN1.NET2-X")]
+    [InlineData("ABCDEFGHIJKLMNOP")]
     public void Parse_ValidCode_KeepsTheText(string text)
     {
         var code = CurrencyCode.Parse(text);
@@ -14,24 +23,34 @@ public class CurrencyCodeTests
         Assert.Equal(text, code.ToString());
     }
 
-    [Fact]
-    public void Parse_Lowercase_IsRejectedAndNotFixed() =>
-        Assert.Throws<FormatException>(() => CurrencyCode.Parse("usd"));
+    [Theory]
+    [InlineData("usd")]
+    [InlineData("Tokn")]
+    public void Parse_Lowercase_IsRejectedAndNotFixed(string text) =>
+        Assert.Throws<FormatException>(() => CurrencyCode.Parse(text));
 
     [Theory]
     [InlineData("")]
-    [InlineData("US")]
-    [InlineData("USDX")]
+    [InlineData("ABCDEFGHIJKLMNOPQ")]
     [InlineData(" USD")]
+    [InlineData("USD ")]
+    [InlineData("USD\n")]
     public void Parse_WrongLengthOrPadding_IsRejected(string text) =>
         Assert.Throws<FormatException>(() => CurrencyCode.Parse(text));
 
     [Theory]
-    [InlineData("U5D")]
-    [InlineData("US1")]
-    [InlineData("$$$")]
-    [InlineData("ÜSD")]
-    public void Parse_NotThreeAsciiUppercaseLetters_IsRejected(string text) =>
+    [InlineData("1USD")]
+    [InlineData(".USD")]
+    [InlineData("USD.")]
+    [InlineData("USD..X")]
+    [InlineData("USD.-X")]
+    [InlineData("US D")]
+    [InlineData("U$D")]
+    [InlineData("USD@X")]
+    [InlineData("USD/X")]
+    [InlineData("\u00DCSD")]
+    [InlineData("\uFF35SD")]
+    public void Parse_OutsideTheAllowedCharactersOrOrder_IsRejected(string text) =>
         Assert.Throws<FormatException>(() => CurrencyCode.Parse(text));
 
     [Fact]
@@ -67,7 +86,7 @@ public class CurrencyCodeTests
     public void SpanParsing_BehavesLikeStringParsing()
     {
         Assert.Equal(CurrencyCode.Parse("USD"), CurrencyCode.Parse("USD".AsSpan(), null));
-        Assert.False(CurrencyCode.TryParse("US".AsSpan(), null, out _));
+        Assert.False(CurrencyCode.TryParse("usd".AsSpan(), null, out _));
     }
 
     [Fact]

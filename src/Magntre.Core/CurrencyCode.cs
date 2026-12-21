@@ -4,9 +4,10 @@ namespace Magntre.Core;
 
 public sealed record CurrencyCode : ISpanParsable<CurrencyCode>
 {
-    private const int Length = 3;
+    public const int MaxLength = 16;
 
-    private const string InvalidMessage = "A currency code is exactly three uppercase letters A to Z.";
+    private static readonly string InvalidMessage =
+        $"A currency code is 1 to {MaxLength} characters: uppercase letters A to Z and digits, starting with a letter, with a single . - or _ allowed between them.";
 
     private CurrencyCode(string value) => Value = value;
 
@@ -39,10 +40,7 @@ public sealed record CurrencyCode : ISpanParsable<CurrencyCode>
         IFormatProvider? provider,
         [MaybeNullWhen(false)] out CurrencyCode result)
     {
-        if (s.Length == Length
-            && char.IsAsciiLetterUpper(s[0])
-            && char.IsAsciiLetterUpper(s[1])
-            && char.IsAsciiLetterUpper(s[2]))
+        if (HasTheShape(s))
         {
             result = new CurrencyCode(new string(s));
             return true;
@@ -50,5 +48,37 @@ public sealed record CurrencyCode : ISpanParsable<CurrencyCode>
 
         result = null;
         return false;
+    }
+
+    private static bool HasTheShape(ReadOnlySpan<char> s)
+    {
+        if (s.Length is 0 or > MaxLength || !char.IsAsciiLetterUpper(s[0]))
+        {
+            return false;
+        }
+
+        var afterSeparator = false;
+        foreach (var c in s[1..])
+        {
+            if (c is '.' or '-' or '_')
+            {
+                if (afterSeparator)
+                {
+                    return false;
+                }
+
+                afterSeparator = true;
+            }
+            else if (char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c))
+            {
+                afterSeparator = false;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        return !afterSeparator;
     }
 }

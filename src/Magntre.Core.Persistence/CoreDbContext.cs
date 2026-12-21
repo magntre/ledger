@@ -167,7 +167,9 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             {
                 table.HasCheckConstraint("ck_lines_position", "position >= 0");
                 table.HasCheckConstraint("ck_lines_amount", "amount > 0");
-                table.HasCheckConstraint("ck_lines_currency", "currency ~ '^[A-Z]{3}$'");
+                table.HasCheckConstraint(
+                    "ck_lines_currency",
+                    $"char_length(currency) <= {CurrencyCode.MaxLength} AND currency ~ '^[A-Z][A-Z0-9]*([._-][A-Z0-9]+)*$'");
                 table.HasCheckConstraint("ck_lines_side", "side IN (1, 2)");
             });
             line.HasKey(row => new { row.TenantId, row.LedgerId, row.EntryId, row.Position });
@@ -177,7 +179,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
             line.Property(row => row.Position).HasColumnName("position");
             line.Property(row => row.AccountId).HasColumnName("account_id");
             line.Property(row => row.Amount).HasColumnName("amount");
-            line.Property(row => row.Currency).HasColumnName("currency").HasColumnType("character(3)");
+            line.Property(row => row.Currency).HasColumnName("currency").HasColumnType("text");
             line.Property(row => row.Side).HasColumnName("side").HasConversion<short>();
             line.Property<DateOnly>("PostingDate")
                 .HasColumnName("posting_date")

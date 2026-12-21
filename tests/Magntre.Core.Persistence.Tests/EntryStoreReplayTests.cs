@@ -51,7 +51,7 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
     {
         var books = await BooksAsync();
         await using var context = Context(books);
-        var eur = CurrencyCode.Parse("EUR");
+        var token = CurrencyCode.Parse("TOKEN-NET_2");
         EntryLine[] Mixed(CurrencyCode firstPair, CurrencyCode secondPair) =>
         [
             new EntryLine(new AccountId(books.Debited), new Money(5, firstPair), Side.Debit),
@@ -60,10 +60,10 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
             new EntryLine(new AccountId(books.Credited), new Money(7, secondPair), Side.Credit),
         ];
         var original = Assert.IsType<Appended>(await Store(context, First)
-            .AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, Mixed(Usd, eur), Cancel));
+            .AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, Mixed(Usd, token), Cancel));
 
-        var same = await Store(context, Later).AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, Mixed(Usd, eur), Cancel);
-        var swapped = await Store(context, Later).AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, Mixed(eur, Usd), Cancel);
+        var same = await Store(context, Later).AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, Mixed(Usd, token), Cancel);
+        var swapped = await Store(context, Later).AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, Mixed(token, Usd), Cancel);
 
         Assert.Equal(new Replayed(original.Entry), same);
         Assert.Equal(new Conflict(original.Entry), swapped);

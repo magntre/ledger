@@ -6,7 +6,7 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
     private static readonly CurrencyCode Usd = CurrencyCode.Parse("USD");
-    private static readonly CurrencyCode Nzd = CurrencyCode.Parse("NZD");
+    private static readonly CurrencyCode Tokn = CurrencyCode.Parse("TOKN.NET1");
 
     [Fact]
     public async Task Balance_SumsDebitsAndCreditsPerCurrency_OrderedByCurrency()
@@ -14,14 +14,14 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
         var books = await BooksAsync();
         await AppendAsync(books, "A", Day(10), (books.Cash, Usd, 100, Side.Debit), (books.Sales, Usd, 100, Side.Credit));
         await AppendAsync(books, "B", Day(11), (books.Cash, Usd, 30, Side.Credit), (books.Sales, Usd, 30, Side.Debit));
-        await AppendAsync(books, "C", Day(12), (books.Cash, Nzd, 7, Side.Debit), (books.Sales, Nzd, 7, Side.Credit));
+        await AppendAsync(books, "C", Day(12), (books.Cash, Tokn, 7, Side.Debit), (books.Sales, Tokn, 7, Side.Credit));
         await AppendAsync(books, "D", Day(12), (books.Cash, Usd, 5, Side.Debit), (books.Sales, Usd, 5, Side.Credit));
         var logger = new CapturingLogger();
 
         var result = await BalanceAsync(books, books.Cash, Day(20), logger);
 
         var balance = Assert.IsType<BalanceRead>(result).Balance;
-        Assert.Equal([new CurrencyBalance(Nzd, 7, 0), new CurrencyBalance(Usd, 105, 30)], balance.Currencies);
+        Assert.Equal([new CurrencyBalance(Tokn, 7, 0), new CurrencyBalance(Usd, 105, 30)], balance.Currencies);
         Assert.Equal(75, balance.Currencies[1].Net);
         Assert.Equal(Day(20), balance.AsOf);
         Assert.Null(balance.LockedThrough);
