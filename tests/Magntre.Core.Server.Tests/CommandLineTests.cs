@@ -33,7 +33,7 @@ public sealed class CommandLineTests
         Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>>? check = null)
     {
         var error = new StringWriter();
-        var code = await CommandLine.RunAsync(args, environment, error, migrate, check ?? NoCheck, TestContext.Current.CancellationToken);
+        var code = await CommandLine.RunAsync(args, environment, new StringWriter(), error, migrate, check ?? NoCheck, TestContext.Current.CancellationToken);
         return (code, error.ToString());
     }
 
@@ -91,16 +91,8 @@ public sealed class CommandLineTests
 
         Assert.Equal(2, code);
         Assert.Contains("usage: Magntre.Core.Server migrate", output, StringComparison.Ordinal);
-        Assert.Contains(MigrationRequest.ConnectionVariable, output, StringComparison.Ordinal);
-        Assert.Contains(MigrationRequest.StatementTimeoutVariable, output, StringComparison.Ordinal);
-        Assert.Contains("exit codes:", output, StringComparison.Ordinal);
-        Assert.Contains("usage: Magntre.Core.Server migrate", output, StringComparison.Ordinal);
         Assert.Contains("Magntre.Core.Server check", output, StringComparison.Ordinal);
-        Assert.Contains(SchemaLockRequest.ConnectionVariable, output, StringComparison.Ordinal);
-        foreach (var row in new[] { "0  done", "1  migrate failed", "2  bad usage", "3  refused", "4  another migrate", "5  check could not be completed" })
-        {
-            Assert.Contains(row, output, StringComparison.Ordinal);
-        }
+        Assert.Contains("--help", output, StringComparison.Ordinal);
         Assert.False(ran);
     }
 
@@ -188,6 +180,7 @@ public sealed class CommandLineTests
         await CommandLine.RunAsync(
             ["migrate"],
             Environment(),
+            new StringWriter(),
             new StringWriter(),
             (_, token) =>
             {

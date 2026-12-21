@@ -1,0 +1,19 @@
+usage: Magntre.Core.Server check
+
+The server's start-up check, run on its own. It confirms that the server's role is as required,
+that the migrations in the database are exactly the ones in this build, and that row-level
+security and the tenant policy are in place on every table. It changes nothing.
+
+environment:
+  {{server-connection}}
+      connection string of the server role, without a password, with the same rules as the
+      migration connection. check refuses to run while any {{migrator-prefix}}* variable is set
+      and not blank.
+
+Ctrl-C, SIGTERM or SIGHUP stops cleanly. A second one ends the process at once with the system's
+signal status.
+
+Warnings, usage, errors, refusals and the failure text go to standard error.
+
+exit codes:
+{{exit-codes}}

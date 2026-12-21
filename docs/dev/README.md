@@ -119,6 +119,17 @@ design-time only and never reaches the server.
   `LedgerStore` does. The helper clears the change tracker when it ends, so a failed
   save is not sent again by the next one.
 
+## The help
+
+The executable documents itself: what an operator reads when running a command is
+`Magntre.Core.Server --help`, `migrate --help` and `check --help` (ADR 0014). The pages
+are plain text files in `src/Magntre.Core.Server/Help/`, embedded in the executable at
+build time. A `{{name}}` in a page is filled in when it is printed, with a variable
+name, the default timeout or the table of exit codes, taken from the code. A change to a
+command, an environment variable, an exit code or a step of the upgrade updates the pages
+in the same pull request. Names and exit codes are checked by tests; the prose is not,
+and is read in review.
+
 ## Running migrate
 
 The server project is the one executable, and `migrate` is its only command so
@@ -139,8 +150,8 @@ default pgpass location). The development database trusts connections from the
 compose network, so it needs none; against any other database, run the command
 where that file is readable. TLS with certificate verification (`SSL Mode=VerifyFull`)
 is the default unless the string sets `SSL Mode`; the `SSL Mode=Disable` above is
-for this throwaway database only. The exit codes are in the usage text, which a run
-with no command prints, and in ADR 0007.
+for this throwaway database only. The environment and the exit codes are in the help
+(`migrate --help`) and in ADR 0007.
 
 ## Running check
 
@@ -158,9 +169,8 @@ command refuses to run while any `MAGNTRE_MIGRATOR_*` variable is set and not bl
 
 The `dotnet-db` service passes `MAGNTRE_SERVER_CONNECTION` through from the host
 environment, as it does the migration variables, so a `check` run with
-`MAGNTRE_MIGRATOR_CONNECTION` exported is refused. Exit codes are in the usage text and in ADR 0007: 0 the database
-fits this build, 2 bad usage or configuration, 3 refused (each reason is one line,
-`refused (environment|role|history|catalog): ...`), 5 the check could not be completed.
+`MAGNTRE_MIGRATOR_CONNECTION` exported is refused. The exit codes are in the help
+(`check --help`) and in ADR 0007.
 
 ## Build policy
 
