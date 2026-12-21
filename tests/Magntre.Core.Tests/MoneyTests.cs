@@ -5,11 +5,20 @@ public class MoneyTests
     private static readonly CurrencyCode Usd = CurrencyCode.Parse("USD");
     private static readonly CurrencyCode Nzd = CurrencyCode.Parse("NZD");
 
+    public static readonly TheoryData<Int128> NonNegativeAmounts = new() { 0, 1, long.MaxValue, (Int128)long.MaxValue + 1, Int128.MaxValue };
+
+    public static readonly TheoryData<Int128> NegativeAmounts = new() { -1, long.MinValue, Int128.MinValue };
+
+    public static readonly TheoryData<Int128, Int128> SumsPastTheLargestAmount = new()
+    {
+        { Int128.MaxValue, 1 },
+        { 1, Int128.MaxValue },
+        { Int128.MaxValue, Int128.MaxValue },
+    };
+
     [Theory]
-    [InlineData(0L)]
-    [InlineData(1L)]
-    [InlineData(long.MaxValue)]
-    public void Constructor_NonNegativeAmount_KeepsAmountAndCurrency(long amount)
+    [MemberData(nameof(NonNegativeAmounts))]
+    public void Constructor_NonNegativeAmount_KeepsAmountAndCurrency(Int128 amount)
     {
         var money = new Money(amount, Usd);
 
@@ -18,9 +27,8 @@ public class MoneyTests
     }
 
     [Theory]
-    [InlineData(-1L)]
-    [InlineData(long.MinValue)]
-    public void Constructor_NegativeAmount_Throws(long amount) =>
+    [MemberData(nameof(NegativeAmounts))]
+    public void Constructor_NegativeAmount_Throws(Int128 amount) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new Money(amount, Usd));
 
     [Fact]
@@ -38,16 +46,22 @@ public class MoneyTests
     [Fact]
     public void Add_ReachingTheLargestAmount_Succeeds()
     {
-        var total = new Money(long.MaxValue - 1, Usd).Add(new Money(1, Usd));
+        var total = new Money(Int128.MaxValue - 1, Usd).Add(new Money(1, Usd));
 
-        Assert.Equal(long.MaxValue, total.Amount);
+        Assert.Equal(Int128.MaxValue, total.Amount);
+    }
+
+    [Fact]
+    public void Add_PastTheLargestLong_DoesNotWrap()
+    {
+        var total = new Money(long.MaxValue, Usd).Add(new Money(long.MaxValue, Usd));
+
+        Assert.Equal((Int128)long.MaxValue * 2, total.Amount);
     }
 
     [Theory]
-    [InlineData(long.MaxValue, 1L)]
-    [InlineData(1L, long.MaxValue)]
-    [InlineData(long.MaxValue, long.MaxValue)]
-    public void Add_PastTheLargestAmount_Throws(long first, long second)
+    [MemberData(nameof(SumsPastTheLargestAmount))]
+    public void Add_PastTheLargestAmount_Throws(Int128 first, Int128 second)
     {
         var left = new Money(first, Usd);
         var right = new Money(second, Usd);

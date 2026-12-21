@@ -103,7 +103,15 @@ public class EntryTests
     [Fact]
     public void Constructor_EachSideReachingTheLargestAmount_IsAccepted()
     {
-        var entry = new Entry([Debit(long.MaxValue - 1, Usd), Debit(1, Usd), Credit(long.MaxValue, Usd)]);
+        var entry = new Entry([Debit(Int128.MaxValue - 1, Usd), Debit(1, Usd), Credit(Int128.MaxValue, Usd)]);
+
+        Assert.Equal(3, entry.Lines.Length);
+    }
+
+    [Fact]
+    public void Constructor_TotalsPastTheLargestLong_AreAccepted()
+    {
+        var entry = new Entry([Debit(long.MaxValue, Usd), Debit(1, Usd), Credit((Int128)long.MaxValue + 1, Usd)]);
 
         Assert.Equal(3, entry.Lines.Length);
     }
@@ -111,7 +119,7 @@ public class EntryTests
     [Fact]
     public void Constructor_DebitsAboveTheLargestAmount_AreRejectedAsOverflow()
     {
-        var error = Reject([Debit(long.MaxValue, Usd), Debit(1, Usd), Credit(long.MaxValue, Usd)]);
+        var error = Reject([Debit(Int128.MaxValue, Usd), Debit(1, Usd), Credit(Int128.MaxValue, Usd)]);
 
         Assert.Equal(EntryRejectionReason.AmountOverflow, error.Reason);
         Assert.Equal(Usd, error.Currency);
@@ -120,7 +128,7 @@ public class EntryTests
     [Fact]
     public void Constructor_CreditsAboveTheLargestAmount_AreRejectedAsOverflow()
     {
-        var error = Reject([Debit(long.MaxValue, Nzd), Credit(long.MaxValue, Nzd), Credit(1, Nzd)]);
+        var error = Reject([Debit(Int128.MaxValue, Nzd), Credit(Int128.MaxValue, Nzd), Credit(1, Nzd)]);
 
         Assert.Equal(EntryRejectionReason.AmountOverflow, error.Reason);
         Assert.Equal(Nzd, error.Currency);
@@ -206,10 +214,10 @@ public class EntryTests
     public void Rejection_UnknownReason_Throws() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new EntryRejectedException((EntryRejectionReason)0));
 
-    private static EntryLine Debit(long amount, CurrencyCode currency) =>
+    private static EntryLine Debit(Int128 amount, CurrencyCode currency) =>
         new(new AccountId(Guid.NewGuid()), new Money(amount, currency), Side.Debit);
 
-    private static EntryLine Credit(long amount, CurrencyCode currency) =>
+    private static EntryLine Credit(Int128 amount, CurrencyCode currency) =>
         new(new AccountId(Guid.NewGuid()), new Money(amount, currency), Side.Credit);
 
     private static EntryLine[] BalancedLines(int count)

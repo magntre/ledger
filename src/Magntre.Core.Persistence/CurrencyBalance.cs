@@ -1,6 +1,6 @@
 namespace Magntre.Core.Persistence;
 
-public sealed record CurrencyBalance(CurrencyCode Currency, long Debits, long Credits)
+public sealed record CurrencyBalance(CurrencyCode Currency, Int128 Debits, Int128 Credits)
 {
-    public long Net => Debits - Credits;
+    public Int128 Net => Debits - Credits;
 }

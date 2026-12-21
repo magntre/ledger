@@ -5,8 +5,8 @@ here. `AGENTS.md` has the short version of what is and is not core.
 
 ## Money
 
-Money is a `long` amount of minor units plus a currency code. Never `float`,
-`double` or `decimal`.
+Money is an `Int128` amount of minor units plus a currency code. Never `float`,
+`double` or `decimal` (ADR 0021).
 
 - An amount is never negative. Direction is a debit or credit side (ADR 0003,
   ADR 0004).
@@ -14,7 +14,7 @@ Money is a `long` amount of minor units plus a currency code. Never `float`,
   class, so a missing Money is a null, which nullable checks flag, never a
   Money without a currency.
 - Adding amounts in different currencies fails, and so does a sum that does not
-  fit in a `long`. Nothing converts or wraps.
+  fit in an `Int128`. Nothing converts or wraps.
 - `Add` is the only operation for now. The others are added when something
   needs them.
 
@@ -27,7 +27,7 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   or credit. A line has no text.
 - An entry is rejected if it has no lines, has more lines than
   `EntrySettings.MaxLines` (default 1,000), has a line with a zero amount, does
-  not balance, or has a total that does not fit in a `long`.
+  not balance, or has a total that does not fit in an `Int128`.
 - It balances when, in every currency separately, the debits equal the credits.
   One entry may use several currencies, but amounts are never compared or
   converted across currencies.
@@ -102,7 +102,7 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   posting date on or before that date, for each currency that has lines, ordered by the bytes of the
   currency code, so `TOKN-NET2` comes before `TOKN.NET1` and that before `TOKN1`. It is cumulative,
   has no start date and carries no entry, external ID or account name (ADR 0019).
-- Both totals come from one statement. A total that does not fit in 64 bits is answered as too
+- Both totals come from one statement. A total that does not fit in an `Int128` is answered as too
   large, with its currency, and never wrapped; the answer then holds no totals at all, not even those of
   the other currencies; an earlier date may fit. Net is debits less credits.
 - The date is a calendar date in the same sense as a posting date: the core never compares it with the

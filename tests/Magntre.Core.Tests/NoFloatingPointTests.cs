@@ -71,6 +71,7 @@ public class NoFloatingPointTests
 
     [Theory]
     [InlineData(typeof(long))]
+    [InlineData(typeof(Int128))]
     [InlineData(typeof(string))]
     [InlineData(typeof(List<long>))]
     public void TheDetector_IgnoresOtherTypes(Type type) =>

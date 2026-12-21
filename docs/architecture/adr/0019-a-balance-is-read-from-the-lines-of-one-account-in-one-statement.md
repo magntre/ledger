@@ -1,6 +1,7 @@
 # 0019: A balance is read from the lines of one account in one statement
 
-Status: accepted (2026-12-22)
+Status: accepted (2026-12-22), partly superseded by 0021 (the totals are parsed as `Int128`, and a total
+is too large above `Int128.MaxValue`)
 
 ## Context
 

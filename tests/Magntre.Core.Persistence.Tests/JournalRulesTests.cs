@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text;
 using Npgsql;
 
@@ -8,7 +9,7 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     private const string CheckViolation = "23514";
     private const string ForeignKeyViolation = "23503";
     private const string UniqueViolation = "23505";
-    private const long Largest = long.MaxValue;
+    private static readonly Int128 Largest = Int128.MaxValue;
 
     public static TheoryData<string> ServerAndMigrator() => new() { TestCluster.ServerRole, TestCluster.MigratorRole };
 
@@ -201,7 +202,7 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     }
 
     [Fact]
-    public async Task BothSidesReachingMoreThanALong_IsRejectedAtCommitAsTooLarge()
+    public async Task BothSidesReachingMoreThanTheLargestAmount_IsRejectedAtCommitAsTooLarge()
     {
         var seed = await SeedAsync();
         var entry = Guid.NewGuid();
@@ -215,7 +216,7 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     [Theory]
     [InlineData(1, 2)]
     [InlineData(2, 1)]
-    public async Task OneSideReachingMoreThanALong_IsRejectedAtCommitAsTooLarge(int overflowingSide, int otherSide)
+    public async Task OneSideReachingMoreThanTheLargestAmount_IsRejectedAtCommitAsTooLarge(int overflowingSide, int otherSide)
     {
         var seed = await SeedAsync();
         var entry = Guid.NewGuid();
@@ -227,7 +228,7 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     }
 
     [Fact]
-    public async Task BothSidesExactlyAtTheLargestLong_Commit()
+    public async Task BothSidesExactlyAtTheLargestAmount_Commit()
     {
         var seed = await SeedAsync();
         var entry = Guid.NewGuid();
@@ -493,6 +494,17 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     }
 
     [Fact]
+    public async Task LineAboveTheLargestAmount_IsRejectedByTheAmountRule()
+    {
+        var seed = await SeedAsync();
+        var entry = Guid.NewGuid();
+
+        var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, Entry(seed, entry, "a"), Line(seed, entry, 0, seed.Account, (BigInteger)Int128.MaxValue + 1, "USD", 1));
+
+        AssertRejected(outcome, atStep: 1, CheckViolation, "ck_lines_amount");
+    }
+
+    [Fact]
     public async Task CurrencyCheck_AcceptsExactlyTheCodesThatTheTypeAccepts()
     {
         string[] listed =
@@ -714,7 +726,7 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     private static string LedgerWithKeyBytes(Guid tenant, Guid id, string key) =>
         $"INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES ('{tenant}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), now())";
 
-    private static string Line(Seed seed, Guid entry, int position, Guid account, long amount, string currency, int side, string table = "lines", bool withDate = false) =>
+    private static string Line(Seed seed, Guid entry, int position, Guid account, BigInteger amount, string currency, int side, string table = "lines", bool withDate = false) =>
         $"INSERT INTO {table} (tenant_id, ledger_id, entry_id, position, account_id, amount, currency, side{(withDate ? ", posting_date" : "")}) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{entry}', {position}, '{account}', {amount}, '{currency}', {side}{(withDate ? ", '2026-12-19'" : "")})";
 
     private static void AssertRejected(Outcome outcome, int atStep, string sqlState, string constraint)

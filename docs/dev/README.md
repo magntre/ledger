@@ -203,7 +203,7 @@ Set in `Directory.Build.props` and `.editorconfig`, for every project:
 - Warnings are errors, including the .NET analyzers at `latest-recommended` and
   the code style rules in `.editorconfig` (`EnforceCodeStyleInBuild`).
 - Integer arithmetic in this repository's own code is checked: overflow throws
-  instead of wrapping. This matters for money kept as `long` minor units.
+  instead of wrapping. This matters for money kept as `Int128` minor units.
   Framework code keeps its own behaviour.
 - NuGet audit checks every package, transitive ones included, against the known
   vulnerability list at restore, so a vulnerable version fails the build. It

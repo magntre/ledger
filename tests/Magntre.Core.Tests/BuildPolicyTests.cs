@@ -10,4 +10,13 @@ public class BuildPolicyTests
 
         Assert.Throws<OverflowException>(() => maximum + one);
     }
+
+    [Fact]
+    public void Int128Arithmetic_OverflowThrows()
+    {
+        var maximum = Int128.MaxValue;
+        var one = Int128.One;
+
+        Assert.Throws<OverflowException>(() => maximum + one);
+    }
 }
