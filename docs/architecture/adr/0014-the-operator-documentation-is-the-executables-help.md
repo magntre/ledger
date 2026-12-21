@@ -1,6 +1,6 @@
 # 0014: The operator documentation is the executable's help
 
-Status: accepted (2026-12-21)
+Status: accepted (2026-12-21), partly superseded by 0015 (the help is not the only operator documentation: the setup recipes are on a site)
 
 ## Context
 

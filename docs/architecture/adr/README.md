@@ -35,3 +35,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0012](0012-an-account-is-created-with-a-key-and-a-repeat-returns-the-stored-account.md): An account is created with a key, and a repeat returns the stored account
 - [0013](0013-a-ledger-is-created-with-a-key-and-a-repeat-returns-the-stored-ledger.md): A ledger is created with a key, and a repeat returns the stored ledger
 - [0014](0014-the-operator-documentation-is-the-executables-help.md): The operator documentation is the executable's help
+- [0015](0015-setup-recipes-live-on-a-documentation-site-built-from-the-repositories-own-markdown.md): Setup recipes live on a documentation site built from the repositories' own markdown

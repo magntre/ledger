@@ -131,6 +131,26 @@ command, an environment variable, an exit code or a step of the upgrade updates 
 in the same pull request. Names and exit codes are checked by tests; the prose is not,
 and is read in review.
 
+The help also prints the address of the authentication guide, a constant in
+`OperatorDocs.cs` that a test checks against the file in `docs/operations/`.
+
+## The operator pages
+
+The setup recipes are markdown in `docs/operations/`, published on a documentation site
+that a separate repository builds every day from this one's `main` (ADR 0015). The help
+is the offline reference and the pages hold only what is too long for it, so a fact is
+in one place. The site's rules are the page contract in `docs/page-contract.md` of that
+repository (`magntre/magntre.github.io`), and `OperatorDocsTests` applies the same
+rules to this folder. A page that breaks them fails the pull request here, and the
+docs repository's validator is the authority if the two differ.
+
+- A page that is renamed or moved needs a redirect in the docs repository, and the
+  address the help prints must keep working.
+- A recipe is checked by hand against a throwaway PostgreSQL with TLS and SCRAM, and
+  the page names the versions it was checked with. A test fails when the PostgreSQL
+  major or the Npgsql version it names is not the build's, which is the cue to check the
+  recipe again.
+
 ## Running migrate
 
 The server project is the one executable, and `migrate` is its only command so

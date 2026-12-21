@@ -49,6 +49,9 @@ public sealed partial class HelpTests
     [GeneratedRegex(@"^  (\d)  ", RegexOptions.Multiline)]
     private static partial Regex ExitCodeLine();
 
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
+
     [Theory]
     [InlineData("--help")]
     [InlineData("-h")]
@@ -167,8 +170,29 @@ public sealed partial class HelpTests
     public void The_migrate_page_prints_the_set_up_statements_and_the_check_page_does_not()
     {
         Assert.Contains("    CREATE ROLE magntre_migrator LOGIN;\n    CREATE ROLE magntre_server LOGIN;\n    CREATE DATABASE \"<database>\" TEMPLATE template0 OWNER magntre_migrator;\n", HelpPages.Migrate, StringComparison.Ordinal);
-        Assert.Contains("built and tested on PostgreSQL 19.", HelpPages.Migrate, StringComparison.Ordinal);
+        Assert.Contains("PostgreSQL 19 is the only supported version.", HelpPages.Migrate, StringComparison.Ordinal);
         Assert.DoesNotContain("CREATE ", HelpPages.Check, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("migrate")]
+    [InlineData("check")]
+    public void The_pages_that_need_authentication_print_the_address_of_the_guide(string command)
+    {
+        var page = command == "migrate" ? HelpPages.Migrate : HelpPages.Check;
+
+        Assert.Contains(OperatorDocs.SetupUrl, page, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_migrate_page_says_what_the_migration_role_must_not_have_and_the_order_of_an_upgrade()
+    {
+        var flat = Whitespace().Replace(HelpPages.Migrate, " ");
+
+        foreach (var phrase in new[] { "superuser", "BYPASSRLS", "CREATEROLE", "REPLICATION", "different credentials", "stop the old instances, back up the database, run migrate, start the new instances" })
+        {
+            Assert.Contains(phrase, flat, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
