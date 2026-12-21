@@ -184,6 +184,18 @@ public sealed partial class HelpTests
         Assert.Contains(OperatorDocs.SetupUrl, page, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("migrate")]
+    [InlineData("check")]
+    public void The_pages_name_the_variable_that_accepts_a_connection_that_does_not_check_the_server(string command)
+    {
+        var page = Whitespace().Replace(command == "migrate" ? HelpPages.Migrate : HelpPages.Check, " ");
+
+        Assert.Contains(InsecureOverride.Variable, page, StringComparison.Ordinal);
+        Assert.Contains("SSL Mode=VerifyFull", page, StringComparison.Ordinal);
+        Assert.Contains("Any other non-blank value is refused", page, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_migrate_page_says_what_the_migration_role_must_not_have_and_the_order_of_an_upgrade()
     {

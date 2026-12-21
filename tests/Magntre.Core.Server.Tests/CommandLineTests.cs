@@ -341,4 +341,94 @@ public sealed class CommandLineTests
 
         Assert.Equal(0, code);
     }
+
+    private const string WeakMigration = Connection + ";SSL Mode=Disable";
+
+    private const string WeakServer = ServerConnection + ";SSL Mode=Disable";
+
+    private static Dictionary<string, string?> With(Dictionary<string, string?> environment, string? hatch)
+    {
+        environment[InsecureOverride.Variable] = hatch;
+        return environment;
+    }
+
+    private static Func<MigrationRequest, CancellationToken, Task<MigrationResult>> MustNotMigrate { get; } =
+        Returning(MigrationOutcome.Done, seen: _ => throw new InvalidOperationException("migrate must not run"));
+
+    [Fact]
+    public async Task A_weak_migration_connection_is_a_usage_error_that_never_reaches_the_migration()
+    {
+        var (code, output) = await RunAsync(["migrate"], Environment(WeakMigration), MustNotMigrate);
+
+        Assert.Equal(2, code);
+        Assert.Contains("SSL Mode=Disable", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_weak_server_connection_is_a_usage_error_that_never_reaches_the_check()
+    {
+        var (code, output) = await RunAsync(["check"], ServerEnvironment(WeakServer), NoMigration);
+
+        Assert.Equal(2, code);
+        Assert.Contains("SSL Mode=Disable", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_override_lets_a_weak_migration_connection_through_with_a_warning()
+    {
+        MigrationRequest? seen = null;
+
+        var (code, output) = await RunAsync(["migrate"], With(Environment(WeakMigration), "1"), Returning(MigrationOutcome.Done, seen: request => seen = request));
+
+        Assert.Equal(0, code);
+        Assert.False(seen!.VerifiesServer);
+        Assert.Contains(InsecureOverride.Warning, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_override_lets_a_weak_server_connection_through_with_a_warning()
+    {
+        var (code, output) = await RunAsync(["check"], With(ServerEnvironment(WeakServer), "1"), NoMigration, Checking(SchemaLockOutcome.Passed));
+
+        Assert.Equal(0, code);
+        Assert.Contains(InsecureOverride.Warning, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_override_is_silent_when_the_connection_checks_the_server()
+    {
+        var (_, migrateOutput) = await RunAsync(["migrate"], With(Environment(), "1"), Returning(MigrationOutcome.Done));
+        var (_, checkOutput) = await RunAsync(["check"], With(ServerEnvironment(), "1"), NoMigration, Checking(SchemaLockOutcome.Passed));
+
+        Assert.Equal("", migrateOutput);
+        Assert.Equal("", checkOutput);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task A_blank_override_is_off(string? hatch)
+    {
+        var (code, output) = await RunAsync(["check"], With(ServerEnvironment(WeakServer), hatch), NoMigration);
+
+        Assert.Equal(2, code);
+        Assert.DoesNotContain(InsecureOverride.Warning, output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("true")]
+    [InlineData("yes")]
+    [InlineData(" 1")]
+    public async Task Any_override_value_but_1_is_refused_even_for_a_connection_that_checks_the_server(string hatch)
+    {
+        var (migrateCode, migrateOutput) = await RunAsync(["migrate"], With(Environment(), hatch), MustNotMigrate);
+        var (checkCode, checkOutput) = await RunAsync(["check"], With(ServerEnvironment(), hatch), NoMigration);
+
+        Assert.Equal(2, migrateCode);
+        Assert.Equal(2, checkCode);
+        Assert.Contains(InsecureOverride.Variable, migrateOutput, StringComparison.Ordinal);
+        Assert.Contains(InsecureOverride.Variable, checkOutput, StringComparison.Ordinal);
+    }
 }

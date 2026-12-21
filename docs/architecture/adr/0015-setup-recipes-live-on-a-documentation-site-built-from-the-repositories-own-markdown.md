@@ -1,6 +1,6 @@
 # 0015: Setup recipes live on a documentation site built from the repositories' own markdown
 
-Status: accepted (2026-12-21)
+Status: accepted (2026-12-21), partly superseded by 0016 (the core refuses `SSL Mode` values weaker than `VerifyFull`)
 
 ## Context
 

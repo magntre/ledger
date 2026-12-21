@@ -11,8 +11,13 @@ is described at {{docs-url}}
 environment:
   {{server-connection}}
       connection string of the server role, without a password, with the same rules as the
-      migration connection. check refuses to run while any {{migrator-prefix}}* variable is set
+      migration connection, including TLS with certificate verification (SSL Mode=VerifyFull).
+      check refuses to run while any {{migrator-prefix}}* variable is set
       and not blank.
+  {{insecure-variable}}
+      optional. Set to 1, it accepts a connection that does not check the server's certificate
+      and host name (any SSL Mode other than VerifyFull), and prints a warning on every run that
+      uses one. For a throwaway database only. Any other non-blank value is refused (exit 2).
 
 Ctrl-C, SIGTERM or SIGHUP stops cleanly. A second one ends the process at once with the system's
 signal status.

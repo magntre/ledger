@@ -8,6 +8,7 @@ internal static class ConnectionSettings
     public static bool TryRead(
         string variable,
         string? connectionString,
+        bool allowInsecure,
         [NotNullWhen(true)] out NpgsqlConnectionStringBuilder? builder,
         [NotNullWhen(false)] out string? error)
     {
@@ -40,8 +41,17 @@ internal static class ConnectionSettings
             parsed.SslMode = SslMode.VerifyFull;
         }
 
+        if (!allowInsecure && parsed.SslMode != SslMode.VerifyFull)
+        {
+            error = $"{variable} sets SSL Mode={parsed.SslMode}, which does not check the server's certificate and host name, and the core refuses it. Leave SSL Mode out or set SSL Mode=VerifyFull. If the server's certificate comes from a private certificate authority, add Root Certificate=<file>. The help of the command says where TLS is set up.";
+            return false;
+        }
+
         builder = parsed;
         error = null;
         return true;
     }
+
+    public static bool VerifiesServer(string connectionString) =>
+        new NpgsqlConnectionStringBuilder(connectionString).SslMode == SslMode.VerifyFull;
 }

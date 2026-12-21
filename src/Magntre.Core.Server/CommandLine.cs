@@ -53,14 +53,21 @@ internal static class CommandLine
         Func<MigrationRequest, CancellationToken, Task<MigrationResult>> migrate,
         CancellationToken cancellationToken)
     {
-        if (!MigrationRequest.TryParse(
+        if (!InsecureOverride.TryRead(environment, out var allowInsecure, out var problem)
+            || !MigrationRequest.TryParse(
                 environment.GetValueOrDefault(MigrationRequest.ConnectionVariable),
                 environment.GetValueOrDefault(MigrationRequest.StatementTimeoutVariable),
+                allowInsecure,
                 out var request,
-                out var problem))
+                out problem))
         {
             error.WriteLine(problem);
             return Usage;
+        }
+
+        if (!request.VerifiesServer)
+        {
+            error.WriteLine(InsecureOverride.Warning);
         }
 
         var result = await migrate(request, cancellationToken);
@@ -96,10 +103,16 @@ internal static class CommandLine
             return Refused;
         }
 
-        if (!SchemaLockRequest.TryParse(environment.GetValueOrDefault(SchemaLockRequest.ConnectionVariable), out var request, out var problem))
+        if (!InsecureOverride.TryRead(environment, out var allowInsecure, out var problem)
+            || !SchemaLockRequest.TryParse(environment.GetValueOrDefault(SchemaLockRequest.ConnectionVariable), allowInsecure, out var request, out problem))
         {
             error.WriteLine(problem);
             return Usage;
+        }
+
+        if (!request.VerifiesServer)
+        {
+            error.WriteLine(InsecureOverride.Warning);
         }
 
         var result = await check(request, cancellationToken);
