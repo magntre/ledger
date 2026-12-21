@@ -42,3 +42,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0019](0019-a-balance-is-read-from-the-lines-of-one-account-in-one-statement.md): A balance is read from the lines of one account in one statement
 - [0020](0020-a-currency-code-may-name-any-asset.md): A currency code may name any asset
 - [0021](0021-an-amount-is-a-128-bit-number-of-minor-units.md): An amount is a 128-bit number of minor units
+- [0022](0022-an-external-id-is-up-to-128-characters.md): An external ID is up to 128 characters

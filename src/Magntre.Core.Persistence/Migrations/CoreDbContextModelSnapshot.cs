@@ -17,7 +17,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221221417_StoreLineAmountsIn128Bits";
+    public override string LastMigrationId => "20261221224546_WidenExternalIds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -60,7 +60,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("accounts", t =>
                     {
-                        t.HasCheckConstraint("ck_accounts_external_id", "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'");
+                        t.HasCheckConstraint("ck_accounts_external_id", "char_length(external_id) <= 128 AND external_id ~ '^[A-Za-z0-9_.:/-]+$'");
                     });
             });
 
@@ -106,7 +106,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("entries", t =>
                     {
-                        t.HasCheckConstraint("ck_entries_external_id", "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'");
+                        t.HasCheckConstraint("ck_entries_external_id", "char_length(external_id) <= 128 AND external_id ~ '^[A-Za-z0-9_.:/-]+$'");
 
                         t.HasCheckConstraint("ck_entries_posting_date", "posting_date <> '0001-01-01'");
                     });
@@ -199,7 +199,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ledgers", t =>
                     {
-                        t.HasCheckConstraint("ck_ledgers_external_id", "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'");
+                        t.HasCheckConstraint("ck_ledgers_external_id", "char_length(external_id) <= 128 AND external_id ~ '^[A-Za-z0-9_.:/-]+$'");
                     });
             });
 

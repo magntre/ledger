@@ -10,7 +10,8 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options, Tenan
 {
     public const int SupportedPostgresMajor = 19;
 
-    private const string ExternalIdCheck = "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'";
+    private static readonly string ExternalIdCheck =
+        string.Create(CultureInfo.InvariantCulture, $"char_length(external_id) <= {ExternalId.MaxLength} AND external_id ~ '^[A-Za-z0-9_.:/-]+$'");
 
     internal static readonly string LineAmountCheck =
         string.Create(CultureInfo.InvariantCulture, $"amount > 0 AND amount <= {Int128.MaxValue}");

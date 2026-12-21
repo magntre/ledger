@@ -35,6 +35,10 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   account ID is never the empty UUID.
 - An entry has an external ID (ADR 0005) and a posting date: a calendar date that the
   caller chooses and the core stores as given, never the unset date (ADR 0009).
+- An external ID is 1 to 128 characters from ASCII letters, digits and `- _ . : /`,
+  stored as sent and compared byte for byte, so case matters (ADR 0005, ADR 0022).
+  Plugins that share a ledger share its entry keys, so each plugin prefixes its own, also
+  when a key is built from public data such as a transaction hash.
 - An append is idempotent on its external ID within a ledger (ADR 0005, ADR 0010).
   The same external ID with the same content, posting date included and the lines in the
   order first sent, returns the stored entry as a repeat. With other content it is a conflict that names the stored

@@ -1,7 +1,8 @@
 # 0004: A journal entry balances in each currency and is rejected with a reason
 
 Status: accepted (2026-12-11), partly superseded by 0021 (a total in one currency fails when it does
-not fit in an `Int128`, not a `long`)
+not fit in an `Int128`, not a `long`) and by 0022 (an external ID is 1 to 128 characters, not 1
+to 64)
 
 ## Context
 

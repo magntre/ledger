@@ -7,13 +7,17 @@ public class ExternalIdTests
         "a",
         "INV-2026_12.19:7/b",
         "Aa0",
+        "0x" + new string('f', 64),
+        "pay:0x" + new string('f', 64) + ":3",
         new string('x', ExternalId.MaxLength),
+        new string('x', 128),
     ];
 
     public static TheoryData<string> Invalid() =>
     [
         "",
         new string('x', ExternalId.MaxLength + 1),
+        new string('x', 129),
         "a b",
         "a\n",
         "\na",
@@ -23,6 +27,7 @@ public class ExternalIdTests
         "a\u0000b",
         "a@b",
         "a\\b",
+        "a+b=",
     ];
 
     [Theory]

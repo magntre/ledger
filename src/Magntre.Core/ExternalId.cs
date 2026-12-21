@@ -4,7 +4,7 @@ namespace Magntre.Core;
 
 public sealed record ExternalId
 {
-    public const int MaxLength = 64;
+    public const int MaxLength = 128;
 
     private static readonly SearchValues<char> Allowed =
         SearchValues.Create("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.:/");
