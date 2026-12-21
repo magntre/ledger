@@ -1,0 +1,14 @@
+Magntre.Core.Server: the schema tools of the Magntre core.
+
+usage: Magntre.Core.Server migrate
+       Magntre.Core.Server check
+       Magntre.Core.Server --help
+
+commands:
+  migrate  apply the pending schema migrations as the migration role, then exit
+  check    the server's start-up check, run on its own: confirm that this database fits this
+           build, and change nothing
+
+Run "Magntre.Core.Server <command> --help" for the environment and the exit codes of a command.
+"help" and "-h" do the same as "--help". Help is printed to standard output and exits 0,
+whatever the environment holds.

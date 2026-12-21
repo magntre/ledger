@@ -1,0 +1,44 @@
+using System.Text.RegularExpressions;
+using Magntre.Core.Persistence;
+
+namespace Magntre.Core.Server;
+
+internal static partial class HelpPages
+{
+    public static string Usage => Render("usage", new Dictionary<string, string>());
+
+    public static string Top => Render("top", new Dictionary<string, string>());
+
+    public static string Migrate => Render("migrate", new Dictionary<string, string>
+    {
+        ["migrator-connection"] = MigrationRequest.ConnectionVariable,
+        ["migrator-statement-timeout"] = MigrationRequest.StatementTimeoutVariable,
+        ["statement-timeout-default"] = ((int)MigrationRequest.DefaultStatementTimeout.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ["exit-codes"] = ExitCodes.Table(ExitCodes.Migrate),
+    });
+
+    public static string Check => Render("check", new Dictionary<string, string>
+    {
+        ["server-connection"] = SchemaLockRequest.ConnectionVariable,
+        ["migrator-prefix"] = MigrationRequest.VariablePrefix,
+        ["exit-codes"] = ExitCodes.Table(ExitCodes.Check),
+    });
+
+    public static string Fill(string template, IReadOnlyDictionary<string, string> values) =>
+        Placeholder().Replace(template, match =>
+            values.TryGetValue(match.Groups[1].Value, out var value)
+                ? value
+                : throw new InvalidOperationException("The help has no value for {{" + match.Groups[1].Value + "}}."));
+
+    private static string Render(string name, IReadOnlyDictionary<string, string> values)
+    {
+        var resource = $"Help/{name}.txt";
+        using var stream = typeof(HelpPages).Assembly.GetManifestResourceStream(resource)
+            ?? throw new InvalidOperationException($"The help page {resource} is not part of this build.");
+        using var reader = new StreamReader(stream);
+        return Fill(reader.ReadToEnd(), values).TrimEnd();
+    }
+
+    [GeneratedRegex(@"\{\{([a-z-]+)\}\}")]
+    private static partial Regex Placeholder();
+}

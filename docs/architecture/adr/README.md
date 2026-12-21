@@ -34,3 +34,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0011](0011-the-database-rejects-every-update-delete-and-truncate-of-the-journal.md): The database rejects every update, delete and truncate of the journal
 - [0012](0012-an-account-is-created-with-a-key-and-a-repeat-returns-the-stored-account.md): An account is created with a key, and a repeat returns the stored account
 - [0013](0013-a-ledger-is-created-with-a-key-and-a-repeat-returns-the-stored-ledger.md): A ledger is created with a key, and a repeat returns the stored ledger
+- [0014](0014-the-operator-documentation-is-the-executables-help.md): The operator documentation is the executable's help

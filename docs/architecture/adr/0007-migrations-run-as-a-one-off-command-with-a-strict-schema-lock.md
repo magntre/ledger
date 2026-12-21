@@ -1,6 +1,6 @@
 # 0007: Migrations run as a one-off command, and the server refuses a schema that does not match
 
-Status: accepted (2026-12-20), partly superseded by 0009 (the check of the append-only triggers arrives with those triggers, not with the journal tables) and by 0011 (the check of the append-only triggers is built)
+Status: accepted (2026-12-20), partly superseded by 0009 (the check of the append-only triggers arrives with those triggers, not with the journal tables) and by 0011 (the check of the append-only triggers is built), and by 0014 (the operator documentation is the executable's help)
 
 ## Context
 

@@ -37,7 +37,8 @@ var environment = Environment.GetEnvironmentVariables()
 return await CommandLine.RunAsync(
     args,
     environment,
-    Console.Error,
+    output: Console.Out,
+    error: Console.Error,
     (request, token) => SchemaMigrator.MigrateAsync(request, logger, token),
     (request, token) => SchemaLock.CheckAsync(request, checkLogger, token),
     cancellation.Token);
