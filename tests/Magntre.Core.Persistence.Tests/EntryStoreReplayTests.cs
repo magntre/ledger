@@ -241,7 +241,7 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         await database.ExecuteAsync(
             """
             INSERT INTO ledgers (tenant_id, id, created_at) VALUES (@tenant, @ledger, now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, created_at) VALUES (@tenant, @ledger, @debited, now()), (@tenant, @ledger, @credited, now());
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, created_at) VALUES (@tenant, @ledger, @debited, 'debited', now()), (@tenant, @ledger, @credited, 'credited', now());
             """,
             TestCluster.MigratorRole,
             books.Tenant,
@@ -273,7 +273,7 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
 
         var append = Store(context, First, logger, append: Patient)
             .AppendAsync(books.Ledger, new ExternalId("RACE"), Posted, books.Lines(), Cancel);
-        await WaitUntilWaitingForALockAsync(application, append);
+        await database.WaitUntilWaitingForALockAsync(application, append);
         if (commit)
         {
             await transaction.CommitAsync(Cancel);
@@ -284,23 +284,6 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         }
 
         return (await append, rawId);
-    }
-
-    private async Task WaitUntilWaitingForALockAsync(string application, Task append)
-    {
-        for (var attempt = 0; attempt < 1000 && !append.IsCompleted; attempt++)
-        {
-            var waiting = await database.QueryAsync(
-                $"SELECT 1 FROM pg_stat_activity WHERE application_name = '{application}' AND wait_event_type = 'Lock'");
-            if (waiting.Count > 0)
-            {
-                return;
-            }
-
-            await Task.Delay(10, Cancel);
-        }
-
-        Assert.Fail("The append never waited for the lock held by the other transaction.");
     }
 
     private static async Task InsertRawEntryAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Books books, Guid id, long amount)

@@ -16,7 +16,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221041635_RejectJournalChanges";
+    public override string LastMigrationId => "20261221051126_AddAccountExternalId";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -45,9 +45,22 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("ExternalId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("external_id")
+                    .UseCollation("C");
+
                 b.HasKey("TenantId", "LedgerId", "Id");
 
-                b.ToTable("accounts");
+                b.HasIndex("TenantId", "LedgerId", "ExternalId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_accounts_external_id");
+
+                b.ToTable("accounts", t =>
+                    {
+                        t.HasCheckConstraint("ck_accounts_external_id", "external_id ~ '^[A-Za-z0-9_.:/-]{1,64}$'");
+                    });
             });
 
         modelBuilder.Entity("Magntre.Core.Persistence.JournalEntry", b =>
