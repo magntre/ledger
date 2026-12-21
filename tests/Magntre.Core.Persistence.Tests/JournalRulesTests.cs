@@ -77,7 +77,7 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
             commit: false,
             Entry(seed, entry, "a"),
             "ALTER TABLE lines DISABLE TRIGGER line_in_entry_transaction",
-            Line(seed with { Tenant = seed.ForeignTenant }, entry, 0, seed.ForeignAccount, 100, "USD", 1));
+            Line(seed with { Tenant = seed.ForeignTenant }, entry, 0, seed.ForeignAccount, 100, "USD", 1, withDate: true));
 
         Assert.NotNull(outcome.Error);
         Assert.Equal(2, outcome.Step);
@@ -94,6 +94,23 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         var stampIsTheCurrentTransaction = $"DO $$ BEGIN IF (SELECT transaction_id FROM entries WHERE id = '{entry}') <> pg_current_xact_id() THEN RAISE EXCEPTION 'not stamped'; END IF; END $$";
 
         var outcome = await RunAsync(TestCluster.ServerRole, seed.Tenant, commit: true, forged, Line(seed, entry, 0, seed.Account, 100, "USD", 1), Line(seed, entry, 1, seed.OtherAccount, 100, "USD", 2), stampIsTheCurrentTransaction);
+
+        Assert.Null(outcome.Error);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PostingDateOfALine_IsTheDateOfItsEntry_WhateverTheCallerSends(bool callerSendsADate)
+    {
+        var seed = await SeedAsync();
+        var entry = Guid.NewGuid();
+        var forged = $"INSERT INTO lines (tenant_id, ledger_id, entry_id, position, account_id, amount, currency, side, posting_date) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{entry}', 1, '{seed.OtherAccount}', 100, 'USD', 2, '1999-01-01')";
+        var second = callerSendsADate ? forged : Line(seed, entry, 1, seed.OtherAccount, 100, "USD", 2);
+        var entryDatedTheTwentieth = Entry(seed, entry, "a").Replace("2026-12-19", "2026-12-20", StringComparison.Ordinal);
+        var everyLineCarriesTheEntrysDate = $"DO $$ BEGIN IF (SELECT count(*) FROM lines WHERE entry_id = '{entry}' AND posting_date = '2026-12-20') <> 2 THEN RAISE EXCEPTION 'not stamped'; END IF; END $$";
+
+        var outcome = await RunAsync(TestCluster.ServerRole, seed.Tenant, commit: true, entryDatedTheTwentieth, Line(seed, entry, 0, seed.Account, 100, "USD", 1), second, everyLineCarriesTheEntrysDate);
 
         Assert.Null(outcome.Error);
     }
@@ -280,7 +297,7 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     {
         var seed = await SeedAsync();
         var entry = Guid.NewGuid();
-        var otherLedgerLine = Line(seed with { Ledger = seed.OtherLedger }, entry, 0, seed.AccountInOtherLedger, 100, "USD", 1);
+        var otherLedgerLine = Line(seed with { Ledger = seed.OtherLedger }, entry, 0, seed.AccountInOtherLedger, 100, "USD", 1, withDate: true);
 
         var outcome = await RunAsync(
             TestCluster.MigratorRole,
@@ -580,8 +597,8 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
             seed.Tenant,
             commit: true,
             "CREATE TEMP TABLE lines (LIKE public.lines) ON COMMIT DROP",
-            Line(seed, entry, 0, seed.Account, 100, "USD", 1, table: "pg_temp.lines"),
-            Line(seed, entry, 1, seed.OtherAccount, 100, "USD", 2, table: "pg_temp.lines"),
+            Line(seed, entry, 0, seed.Account, 100, "USD", 1, table: "pg_temp.lines", withDate: true),
+            Line(seed, entry, 1, seed.OtherAccount, 100, "USD", 2, table: "pg_temp.lines", withDate: true),
             Entry(seed, entry, "a", table: "public.entries"),
             publicLine(0, seed.Account, 100, 1),
             publicLine(1, seed.OtherAccount, 90, 2));
@@ -674,8 +691,8 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     private static string LedgerWithKeyBytes(Guid tenant, Guid id, string key) =>
         $"INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES ('{tenant}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), now())";
 
-    private static string Line(Seed seed, Guid entry, int position, Guid account, long amount, string currency, int side, string table = "lines") =>
-        $"INSERT INTO {table} (tenant_id, ledger_id, entry_id, position, account_id, amount, currency, side) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{entry}', {position}, '{account}', {amount}, '{currency}', {side})";
+    private static string Line(Seed seed, Guid entry, int position, Guid account, long amount, string currency, int side, string table = "lines", bool withDate = false) =>
+        $"INSERT INTO {table} (tenant_id, ledger_id, entry_id, position, account_id, amount, currency, side{(withDate ? ", posting_date" : "")}) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{entry}', {position}, '{account}', {amount}, '{currency}', {side}{(withDate ? ", '2026-12-19'" : "")})";
 
     private static void AssertRejected(Outcome outcome, int atStep, string sqlState, string constraint)
     {

@@ -38,3 +38,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0015](0015-setup-recipes-live-on-a-documentation-site-built-from-the-repositories-own-markdown.md): Setup recipes live on a documentation site built from the repositories' own markdown
 - [0016](0016-the-core-refuses-a-database-connection-that-does-not-check-the-server.md): The core refuses a database connection that does not check the server
 - [0017](0017-a-period-is-locked-by-a-forward-only-date-that-the-database-enforces-against-every-append.md): A period is locked by a forward-only date that the database enforces against every append
+- [0018](0018-a-line-carries-the-posting-date-of-its-entry-stamped-by-the-database.md): A line carries the posting date of its entry, stamped by the database

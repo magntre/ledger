@@ -16,7 +16,7 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221200443_CreateLedgerLocks";
+    public override string LastMigrationId => "20261221205034_StampLinePostingDate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -142,13 +142,19 @@ partial class CoreDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character(3)")
                     .HasColumnName("currency");
 
+                b.Property<DateOnly>("PostingDate")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("date")
+                    .HasColumnName("posting_date");
+
                 b.Property<short>("Side")
                     .HasColumnType("smallint")
                     .HasColumnName("side");
 
                 b.HasKey("TenantId", "LedgerId", "EntryId", "Position");
 
-                b.HasIndex("TenantId", "LedgerId", "AccountId");
+                b.HasIndex("TenantId", "LedgerId", "AccountId", "PostingDate")
+                    .HasDatabaseName("ix_lines_account_posting_date");
 
                 b.ToTable("lines", t =>
                     {

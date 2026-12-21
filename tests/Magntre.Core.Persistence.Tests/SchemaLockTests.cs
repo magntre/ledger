@@ -80,7 +80,7 @@ public sealed class SchemaLockTests(TestCluster cluster) : IAsyncLifetime
     [InlineData("ALTER FUNCTION check_entry_balanced() RESET search_path", "trigger entry_balanced on table entries does not run the check_entry_balanced() this build installed (differs in: search_path")]
     [InlineData("ALTER FUNCTION stamp_entry_transaction() RESET search_path", "trigger entry_transaction_id on table entries does not run the stamp_entry_transaction() this build installed (differs in: search_path")]
     [InlineData("ALTER FUNCTION stamp_entry_transaction() SECURITY DEFINER", "trigger entry_transaction_id on table entries does not run the stamp_entry_transaction() this build installed (differs in: security mode")]
-    [InlineData("ALTER FUNCTION check_line_belongs_to_new_entry() SECURITY DEFINER", "trigger line_in_entry_transaction on table lines does not run the check_line_belongs_to_new_entry() this build installed (differs in: security mode")]
+    [InlineData("ALTER FUNCTION stamp_line_from_entry() SECURITY DEFINER", "trigger line_in_entry_transaction on table lines does not run the stamp_line_from_entry() this build installed (differs in: security mode")]
     [InlineData(
         "CREATE SCHEMA other; CREATE FUNCTION other.check_entry_balanced() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'; DROP TRIGGER entry_balanced ON entries; CREATE CONSTRAINT TRIGGER entry_balanced AFTER INSERT ON entries DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION other.check_entry_balanced()",
         "trigger entry_balanced on table entries does not run the check_entry_balanced() this build installed (differs in: function, it runs other.check_entry_balanced()")]
@@ -88,7 +88,7 @@ public sealed class SchemaLockTests(TestCluster cluster) : IAsyncLifetime
         "DROP TRIGGER entry_balanced ON entries; CREATE CONSTRAINT TRIGGER entry_balanced AFTER INSERT ON entries DEFERRABLE INITIALLY IMMEDIATE FOR EACH ROW EXECUTE FUNCTION check_entry_balanced()",
         "trigger entry_balanced on table entries is not the trigger this build installed: it must be AFTER INSERT, for each row, deferrable, deferred to commit, with no WHEN condition, and it is AFTER INSERT, for each row, deferrable, not deferred to commit")]
     [InlineData(
-        "DROP TRIGGER line_in_entry_transaction ON lines; CREATE TRIGGER line_in_entry_transaction BEFORE INSERT ON lines FOR EACH ROW WHEN (false) EXECUTE FUNCTION check_line_belongs_to_new_entry()",
+        "DROP TRIGGER line_in_entry_transaction ON lines; CREATE TRIGGER line_in_entry_transaction BEFORE INSERT ON lines FOR EACH ROW WHEN (false) EXECUTE FUNCTION stamp_line_from_entry()",
         "trigger line_in_entry_transaction on table lines is not the trigger this build installed: it must be BEFORE INSERT, for each row, not deferrable, not deferred to commit, with no WHEN condition, and it is BEFORE INSERT, for each row, not deferrable, not deferred to commit, with a WHEN condition")]
     [InlineData(
         "CREATE OR REPLACE FUNCTION check_entry_balanced() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'",
