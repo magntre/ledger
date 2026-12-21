@@ -4,11 +4,13 @@ internal static class SchemaLockJudgement
 {
     private const string JournalMigration = "20261221010506_CreateJournal";
 
+    private const string AppendOnlyMigration = "20261221041635_RejectJournalChanges";
+
     private static readonly string[] JournalTableNames = ["accounts", "entries", "lines"];
 
     private const string TriggerFunctionSettings = "search_path=pg_catalog, public, pg_temp";
 
-    private sealed record ExpectedTrigger(string Table, string Name, string Function, bool Before, bool Deferred, string Events, string SourceHash);
+    private sealed record ExpectedTrigger(string Migration, string Table, string Name, string Function, bool Before, bool ForEachRow, bool Deferred, string Events, string SourceHash);
 
     public static string? History(IReadOnlyCollection<string> applied, IReadOnlyCollection<string> compiled)
     {
@@ -85,13 +87,13 @@ internal static class SchemaLockJudgement
         var missingTables = JournalTableNames.Except(tables.Select(table => table.Name)).ToList();
         refusals.AddRange(missingTables.Select(MissingTable));
 
-        foreach (var expected in ExpectedTriggers.Where(expected => !missingTables.Contains(expected.Table)))
+        foreach (var expected in ExpectedTriggers.Where(expected => applied.Contains(expected.Migration) && !missingTables.Contains(expected.Table)))
         {
             var found = triggers.FirstOrDefault(trigger => trigger.Table == expected.Table && trigger.Name == expected.Name);
             var name = $"trigger {expected.Name} on table {expected.Table}";
             if (found is null)
             {
-                refusals.Add($"{name} is missing; the table owner, which is the migration role, has to recreate it using its definition in migration {JournalMigration}, because migrate does not recreate it when the migration history matches");
+                refusals.Add($"{name} is missing; the table owner, which is the migration role, has to recreate it using its definition in migration {expected.Migration}, because migrate does not recreate it when the migration history matches");
             }
             else if (found.State is not ('O' or 'A'))
             {
@@ -99,7 +101,7 @@ internal static class SchemaLockJudgement
             }
             else if (FoundShape(found) != ExpectedShape(expected))
             {
-                refusals.Add($"{name} is not the trigger this build installed: it must be {ExpectedShape(expected)}, and it is {FoundShape(found)}; the table owner has to drop it and recreate it using its definition in migration {JournalMigration}");
+                refusals.Add($"{name} is not the trigger this build installed: it must be {ExpectedShape(expected)}, and it is {FoundShape(found)}; the table owner has to drop it and recreate it using its definition in migration {expected.Migration}");
             }
             else
             {
@@ -126,7 +128,7 @@ internal static class SchemaLockJudgement
 
                 if (differences.Count > 0)
                 {
-                    refusals.Add($"{name} does not run the {expected.Function}() this build installed (differs in: {string.Join(", ", differences)}); the table owner has to restore it using its definition in migration {JournalMigration}");
+                    refusals.Add($"{name} does not run the {expected.Function}() this build installed (differs in: {string.Join(", ", differences)}); the table owner has to restore it using its definition in migration {expected.Migration}");
                 }
             }
         }
@@ -138,7 +140,7 @@ internal static class SchemaLockJudgement
         $"table {table} is missing although migration {JournalMigration} is applied; migrate cannot recreate it, so restore the database from a backup";
 
     private static string ExpectedShape(ExpectedTrigger expected) =>
-        Shape(expected.Before, expected.Events, forEachRow: true, deferrable: expected.Deferred, initiallyDeferred: expected.Deferred, hasCondition: false);
+        Shape(expected.Before, expected.Events, forEachRow: expected.ForEachRow, deferrable: expected.Deferred, initiallyDeferred: expected.Deferred, hasCondition: false);
 
     private static string FoundShape(TriggerFacts found) =>
         Shape(found.Before, found.Events, found.ForEachRow, found.Deferrable, found.InitiallyDeferred, found.HasCondition);
@@ -151,30 +153,52 @@ internal static class SchemaLockJudgement
     private static readonly ExpectedTrigger[] ExpectedTriggers =
     [
         new(
+            Migration: JournalMigration,
             Table: "entries",
             Name: "entry_balanced",
             Function: "check_entry_balanced",
             Before: false,
+            ForEachRow: true,
             Deferred: true,
             Events: "INSERT",
             SourceHash: "05a32f452a3fe0db4ca7a81083d5ca24b7b0ec488fa41e180b7f01c1c50fca78"),
         new(
+            Migration: JournalMigration,
             Table: "entries",
             Name: "entry_transaction_id",
             Function: "stamp_entry_transaction",
             Before: true,
+            ForEachRow: true,
             Deferred: false,
             Events: "INSERT",
             SourceHash: "e08f1bee3da33ea34754c80ddd944c87bb5324cd95c570b1881217dd1c3735a9"),
         new(
+            Migration: JournalMigration,
             Table: "lines",
             Name: "line_in_entry_transaction",
             Function: "check_line_belongs_to_new_entry",
             Before: true,
+            ForEachRow: true,
             Deferred: false,
             Events: "INSERT",
             SourceHash: "3e12fdf190c95bea452b847948ab5601256b5ebf87f0b0b2a0d48d5430d70bb1"),
+        AppendOnly("entries", "entries_no_change", forEachRow: true, events: "DELETE,UPDATE"),
+        AppendOnly("entries", "entries_no_truncate", forEachRow: false, events: "TRUNCATE"),
+        AppendOnly("lines", "lines_no_change", forEachRow: true, events: "DELETE,UPDATE"),
+        AppendOnly("lines", "lines_no_truncate", forEachRow: false, events: "TRUNCATE"),
     ];
+
+    private static ExpectedTrigger AppendOnly(string table, string name, bool forEachRow, string events) =>
+        new(
+            Migration: AppendOnlyMigration,
+            Table: table,
+            Name: name,
+            Function: "reject_journal_change",
+            Before: true,
+            ForEachRow: forEachRow,
+            Deferred: false,
+            Events: events,
+            SourceHash: "1f72fc5a8f2df510cd604b6d46ec9e95cbede11e701fba662e2c95331e1b4259");
 
     private static string Describe(IReadOnlyCollection<string> ids) =>
         ids.Count == 0 ? "no migrations" : $"{ids.Count} ({string.Join(", ", ids)})";

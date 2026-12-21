@@ -38,14 +38,22 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
             ORDER BY 1
             """);
 
-        Assert.Equal(["check_entry_balanced", "check_line_belongs_to_new_entry", "stamp_entry_transaction"], functions);
+        Assert.Equal(["check_entry_balanced", "check_line_belongs_to_new_entry", "reject_journal_change", "stamp_entry_transaction"], functions);
         Assert.Equal(functions, pinned);
     }
 
     [Fact]
-    public async Task TheMigratedSchema_HasExactlyTheThreeJournalTriggers() =>
+    public async Task TheMigratedSchema_HasExactlyTheSevenJournalTriggers() =>
         Assert.Equal(
-            ["entries.entry_balanced", "entries.entry_transaction_id", "lines.line_in_entry_transaction"],
+            [
+                "entries.entries_no_change",
+                "entries.entries_no_truncate",
+                "entries.entry_balanced",
+                "entries.entry_transaction_id",
+                "lines.line_in_entry_transaction",
+                "lines.lines_no_change",
+                "lines.lines_no_truncate",
+            ],
             await database.ColumnAsync("""
                 SELECT c.relname || '.' || t.tgname
                 FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid

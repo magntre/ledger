@@ -31,3 +31,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0008](0008-the-database-raises-when-the-tenant-setting-is-missing.md): The database raises when the tenant setting is missing
 - [0009](0009-journal-tables-and-the-rules-the-database-enforces-on-them.md): Journal tables, the posting date, and the rules the database enforces on an entry
 - [0010](0010-a-repeated-append-is-answered-from-the-stored-entry.md): A repeated append is answered from the stored entry, and an append waits a bounded time
+- [0011](0011-the-database-rejects-every-update-delete-and-truncate-of-the-journal.md): The database rejects every update, delete and truncate of the journal

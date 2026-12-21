@@ -63,6 +63,11 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
 The journal is stored in `entries` and `lines`, and accounts in `accounts`. Each
 table is keyed by tenant, then ledger (ADR 0009).
 
+The journal is append-only: while its triggers are on, the database rejects every update,
+delete and truncate of `entries` and `lines`, whichever role runs it, and the server role has
+no right to attempt one. The table owner can still turn the triggers off, which the start-up
+check refuses at the next start if they are still off (ADR 0011).
+
 From the 0.1 release (ADR 0006):
 
 - Stored journal data is not edited. A retype, a rewrite or a drop needs its own
