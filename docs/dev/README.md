@@ -147,7 +147,7 @@ with no command prints, and in ADR 0007.
 `check` is the server's start-up check, run on its own: it confirms that the server's
 role is as required (it owns nothing and has no special attribute), that the
 migrations in the database are exactly the ones in this build, that row-level
-security and the tenant policy are in place on every table, and that the three
+security and the tenant policy are in place on every table, and that the seven
 journal triggers are present, enabled and unchanged. It changes nothing.
 The connection string is `MAGNTRE_SERVER_CONNECTION`, with the same rules as the
 migration string (no password, TLS with certificate verification by default), and the

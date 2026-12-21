@@ -43,7 +43,8 @@ internal sealed record TriggerFacts(
         bool hasCondition,
         string sourceHash,
         bool securityDefiner,
-        string settings) =>
+        string settings,
+        bool hasColumnList) =>
         new(
             table,
             name,
@@ -51,7 +52,7 @@ internal sealed record TriggerFacts(
             state,
             (type & RowBit) != 0,
             (type & BeforeBit) != 0,
-            string.Join(',', EventBits.Where(entry => (type & entry.Bit) != 0).Select(entry => entry.Name)),
+            string.Join(',', EventBits.Where(entry => (type & entry.Bit) != 0).Select(entry => hasColumnList && entry.Name == "UPDATE" ? "UPDATE OF columns" : entry.Name)),
             deferrable,
             initiallyDeferred,
             hasCondition,
@@ -110,7 +111,8 @@ internal static class SchemaCatalog
                    CASE WHEN pn.nspname = 'public' THEN p.proname ELSE pn.nspname || '.' || p.proname END,
                    t.tgenabled::text, t.tgtype::int, t.tgdeferrable, t.tginitdeferred,
                    t.tgqual IS NOT NULL, encode(sha256(convert_to(p.prosrc, 'UTF8')), 'hex'), p.prosecdef,
-                   COALESCE(array_to_string(p.proconfig, ','), '')
+                   COALESCE(array_to_string(p.proconfig, ','), ''),
+                   t.tgattr::text <> ''
             FROM pg_trigger t
             JOIN pg_class c ON c.oid = t.tgrelid
             JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -135,7 +137,8 @@ internal static class SchemaCatalog
                 hasCondition: reader.GetBoolean(7),
                 sourceHash: reader.GetString(8),
                 securityDefiner: reader.GetBoolean(9),
-                settings: reader.GetString(10)));
+                settings: reader.GetString(10),
+                hasColumnList: reader.GetBoolean(11)));
         }
 
         return triggers;

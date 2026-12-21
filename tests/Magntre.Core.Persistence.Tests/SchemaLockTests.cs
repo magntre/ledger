@@ -93,6 +93,24 @@ public sealed class SchemaLockTests(TestCluster cluster) : IAsyncLifetime
     [InlineData(
         "CREATE OR REPLACE FUNCTION check_entry_balanced() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NULL; END'",
         "trigger entry_balanced on table entries does not run the check_entry_balanced() this build installed (differs in: body")]
+    [InlineData("DROP TRIGGER entries_no_change ON entries", "trigger entries_no_change on table entries is missing")]
+    [InlineData(
+        "DROP TRIGGER lines_no_change ON lines; CREATE TRIGGER lines_no_change BEFORE DELETE OR UPDATE OF position ON lines FOR EACH ROW EXECUTE FUNCTION reject_journal_change()",
+        "trigger lines_no_change on table lines is not the trigger this build installed: it must be BEFORE DELETE,UPDATE, for each row")]
+    [InlineData("DROP TRIGGER lines_no_change ON lines", "trigger lines_no_change on table lines is missing")]
+    [InlineData("DROP TRIGGER entries_no_truncate ON entries", "trigger entries_no_truncate on table entries is missing")]
+    [InlineData("DROP TRIGGER lines_no_truncate ON lines", "trigger lines_no_truncate on table lines is missing")]
+    [InlineData("ALTER TABLE lines DISABLE TRIGGER lines_no_change", "trigger lines_no_change on table lines is not enabled")]
+    [InlineData("ALTER TABLE entries DISABLE TRIGGER entries_no_truncate", "trigger entries_no_truncate on table entries is not enabled")]
+    [InlineData(
+        "DROP TRIGGER entries_no_change ON entries; CREATE TRIGGER entries_no_change BEFORE UPDATE ON entries FOR EACH ROW EXECUTE FUNCTION reject_journal_change()",
+        "trigger entries_no_change on table entries is not the trigger this build installed: it must be BEFORE DELETE,UPDATE, for each row")]
+    [InlineData(
+        "DROP TRIGGER lines_no_truncate ON lines; CREATE TRIGGER lines_no_truncate AFTER TRUNCATE ON lines FOR EACH STATEMENT EXECUTE FUNCTION reject_journal_change()",
+        "trigger lines_no_truncate on table lines is not the trigger this build installed: it must be BEFORE TRUNCATE, for each statement")]
+    [InlineData(
+        "CREATE OR REPLACE FUNCTION reject_journal_change() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS 'BEGIN RETURN NULL; END'",
+        "trigger entries_no_change on table entries does not run the reject_journal_change() this build installed (differs in: body")]
     public async Task A_journal_trigger_that_is_off_gone_or_replaced_is_refused(string sql, string expected)
     {
         var result = await BreakAndCheckAsync(sql);

@@ -5,8 +5,11 @@ public sealed class SchemaLockTriggerJudgementTests
     private const string BalancedHash = "05a32f452a3fe0db4ca7a81083d5ca24b7b0ec488fa41e180b7f01c1c50fca78";
     private const string StampHash = "e08f1bee3da33ea34754c80ddd944c87bb5324cd95c570b1881217dd1c3735a9";
     private const string LineHash = "3e12fdf190c95bea452b847948ab5601256b5ebf87f0b0b2a0d48d5430d70bb1";
+    private const string RejectHash = "1f72fc5a8f2df510cd604b6d46ec9e95cbede11e701fba662e2c95331e1b4259";
 
     private static readonly string[] Applied = ["20261218212502_CreateLedgers", "20261221010506_CreateJournal"];
+
+    private static readonly string[] AppliedWithAppendOnly = [.. Applied, "20261221041635_RejectJournalChanges"];
 
     private const string Settings = "search_path=pg_catalog, public, pg_temp";
 
@@ -52,6 +55,106 @@ public sealed class SchemaLockTriggerJudgementTests
         string events = "INSERT",
         bool deferred = false) =>
         new("lines", "line_in_entry_transaction", function, state, true, before, events, deferred, deferred, false, hash, securityDefiner, settings);
+
+    private static TriggerFacts Reject(
+        string table,
+        string name,
+        bool row,
+        string events,
+        char state = 'O',
+        bool before = true,
+        string hash = RejectHash) =>
+        new(table, name, "reject_journal_change", state, row, before, events, false, false, false, hash, false, Settings);
+
+    private static TriggerFacts[] AppendOnly() =>
+    [
+        Reject("entries", "entries_no_change", row: true, "DELETE,UPDATE"),
+        Reject("entries", "entries_no_truncate", row: false, "TRUNCATE"),
+        Reject("lines", "lines_no_change", row: true, "DELETE,UPDATE"),
+        Reject("lines", "lines_no_truncate", row: false, "TRUNCATE"),
+    ];
+
+    private static IReadOnlyList<string> RefusalsWith(params TriggerFacts[] changed)
+    {
+        var names = changed.Select(trigger => trigger.Name).ToHashSet();
+        TriggerFacts[] all = [Balanced(), Line(), Stamp(), .. AppendOnly().Where(trigger => !names.Contains(trigger.Name))];
+        return SchemaLockJudgement.Triggers(JournalTables, [.. all, .. changed], AppliedWithAppendOnly);
+    }
+
+    [Fact]
+    public void The_append_only_triggers_this_build_installs_are_accepted() =>
+        Assert.Empty(RefusalsWith());
+
+    [Fact]
+    public void A_database_that_has_not_applied_the_append_only_migration_needs_no_such_triggers() =>
+        Assert.Empty(SchemaLockJudgement.Triggers(JournalTables, [Balanced(), Line(), Stamp()], Applied));
+
+    [Theory]
+    [InlineData("entries_no_change", "entries")]
+    [InlineData("entries_no_truncate", "entries")]
+    [InlineData("lines_no_change", "lines")]
+    [InlineData("lines_no_truncate", "lines")]
+    public void A_missing_append_only_trigger_is_refused_and_names_its_migration(string missing, string table)
+    {
+        TriggerFacts[] present = [Balanced(), Line(), Stamp(), .. AppendOnly().Where(trigger => trigger.Name != missing)];
+
+        var refusal = Assert.Single(SchemaLockJudgement.Triggers(JournalTables, present, AppliedWithAppendOnly));
+
+        Assert.Contains($"trigger {missing} on table {table} is missing", refusal, StringComparison.Ordinal);
+        Assert.Contains("using its definition in migration 20261221041635_RejectJournalChanges", refusal, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("entries_no_change", "DELETE,UPDATE", true, "entries")]
+    [InlineData("entries_no_truncate", "TRUNCATE", false, "entries")]
+    [InlineData("lines_no_change", "DELETE,UPDATE", true, "lines")]
+    [InlineData("lines_no_truncate", "TRUNCATE", false, "lines")]
+    public void A_disabled_append_only_trigger_is_refused(string name, string events, bool row, string table)
+    {
+        var refusal = Assert.Single(RefusalsWith(Reject(table, name, row, events, state: 'D')));
+
+        Assert.Contains($"trigger {name} on table {table} is not enabled", refusal, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("INSERT,UPDATE", true, true, "it must be BEFORE DELETE,UPDATE, for each row", "and it is BEFORE INSERT,UPDATE, for each row")]
+    [InlineData("UPDATE", true, true, "it must be BEFORE DELETE,UPDATE, for each row", "and it is BEFORE UPDATE, for each row")]
+    [InlineData("DELETE,UPDATE", false, true, "it must be BEFORE DELETE,UPDATE, for each row", "and it is BEFORE DELETE,UPDATE, for each statement")]
+    [InlineData("DELETE,UPDATE", true, false, "it must be BEFORE DELETE,UPDATE, for each row", "and it is AFTER DELETE,UPDATE, for each row")]
+    public void A_change_trigger_of_another_shape_is_refused(string events, bool row, bool before, string expected, string found)
+    {
+        var refusal = Assert.Single(RefusalsWith(Reject("entries", "entries_no_change", row, events, before: before)));
+
+        Assert.Contains(expected, refusal, StringComparison.Ordinal);
+        Assert.Contains(found, refusal, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("TRUNCATE", false, "and it is AFTER TRUNCATE, for each statement")]
+    [InlineData("DELETE,TRUNCATE", true, "and it is BEFORE DELETE,TRUNCATE, for each statement")]
+    public void A_truncate_trigger_of_another_shape_is_refused(string events, bool before, string found)
+    {
+        var refusal = Assert.Single(RefusalsWith(Reject("lines", "lines_no_truncate", row: false, events, before: before)));
+
+        Assert.Contains("it must be BEFORE TRUNCATE, for each statement", refusal, StringComparison.Ordinal);
+        Assert.Contains(found, refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_change_trigger_limited_to_some_columns_is_refused()
+    {
+        var refusal = Assert.Single(RefusalsWith(Reject("entries", "entries_no_change", row: true, "DELETE,UPDATE OF columns")));
+
+        Assert.Contains("and it is BEFORE DELETE,UPDATE OF columns, for each row", refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_append_only_function_with_another_body_is_refused()
+    {
+        var refusal = Assert.Single(RefusalsWith(Reject("lines", "lines_no_change", row: true, "DELETE,UPDATE", hash: new string('0', 64))));
+
+        Assert.Contains("does not run the reject_journal_change() this build installed (differs in: body)", refusal, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void The_triggers_this_build_installs_are_accepted() =>
@@ -249,6 +352,14 @@ public sealed class SchemaLockTriggerJudgementTests
         Assert.Contains(refusals, refusal => refusal.Contains("trigger line_in_entry_transaction on table lines", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void A_trigger_on_update_of_listed_columns_is_decoded_as_such()
+    {
+        var facts = TriggerFacts.FromCatalog("t", "n", "f", 'O', 27, false, false, false, "h", false, "", hasColumnList: true);
+
+        Assert.Equal("DELETE,UPDATE OF columns", facts.Events);
+    }
+
     [Theory]
     [InlineData(7, true, true, "INSERT")]
     [InlineData(5, true, false, "INSERT")]
@@ -257,7 +368,7 @@ public sealed class SchemaLockTriggerJudgementTests
     [InlineData(34, false, true, "TRUNCATE")]
     public void The_trigger_type_is_decoded_into_named_facts(int type, bool row, bool before, string events)
     {
-        var facts = TriggerFacts.FromCatalog("t", "n", "f", 'O', type, false, false, false, "h", false, "");
+        var facts = TriggerFacts.FromCatalog("t", "n", "f", 'O', type, false, false, false, "h", false, "", hasColumnList: false);
 
         Assert.Equal(row, facts.ForEachRow);
         Assert.Equal(before, facts.Before);

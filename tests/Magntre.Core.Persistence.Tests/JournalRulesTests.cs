@@ -498,6 +498,42 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         AssertRejected(outcome, atStep: 6, CheckViolation, "entry_balanced");
     }
 
+    [Theory]
+    [InlineData("UPDATE entries SET posting_date = '2026-12-20'")]
+    [InlineData("UPDATE entries SET external_id = 'b'")]
+    [InlineData("DELETE FROM entries")]
+    [InlineData("UPDATE lines SET amount = 1")]
+    [InlineData("DELETE FROM lines")]
+    [InlineData("TRUNCATE lines")]
+    public async Task StoredEntry_CannotBeChangedByTheRoleThatOwnsTheTables(string statement)
+    {
+        var seed = await SeedAsync();
+        var entry = Guid.NewGuid();
+        Assert.Null((await RunAsync(TestCluster.ServerRole, seed.Tenant, commit: true, Entry(seed, entry, "a"), Line(seed, entry, 0, seed.Account, 100, "USD", 1), Line(seed, entry, 1, seed.OtherAccount, 100, "USD", 2))).Error);
+
+        var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, statement);
+
+        AssertRejected(outcome, atStep: 0, CheckViolation, "journal_is_append_only");
+        Assert.Null(outcome.Error!.Detail);
+        Assert.DoesNotContain(entry.ToString(), outcome.Error.MessageText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(seed.Tenant.ToString(), outcome.Error.MessageText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("entries", "lines", "TRUNCATE entries CASCADE")]
+    [InlineData("lines", "entries", "TRUNCATE ledgers CASCADE")]
+    public async Task TruncateThatReachesATableThroughACascade_IsRejectedByTheTriggerOfTheTableItReaches(string disabled, string rejecting, string statement)
+    {
+        var seed = await SeedAsync();
+        var entry = Guid.NewGuid();
+        Assert.Null((await RunAsync(TestCluster.ServerRole, seed.Tenant, commit: true, Entry(seed, entry, "a"), Line(seed, entry, 0, seed.Account, 100, "USD", 1), Line(seed, entry, 1, seed.OtherAccount, 100, "USD", 2))).Error);
+
+        var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, $"ALTER TABLE {disabled} DISABLE TRIGGER {disabled}_no_truncate", statement);
+
+        AssertRejected(outcome, atStep: 1, CheckViolation, "journal_is_append_only");
+        Assert.Contains($"TRUNCATE on {rejecting} ", outcome.Error!.MessageText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task EveryKeyAndForeignKeyOfEveryTable_StartsWithTheTenant()
     {
