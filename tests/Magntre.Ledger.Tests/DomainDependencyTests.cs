@@ -33,11 +33,11 @@ public class DomainDependencyTests
     private static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Magntre.Core.slnx")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Magntre.Ledger.slnx")))
         {
             directory = directory.Parent;
         }
 
-        return directory?.FullName ?? throw new InvalidOperationException("Magntre.Core.slnx was not found above the test output.");
+        return directory?.FullName ?? throw new InvalidOperationException("Magntre.Ledger.slnx was not found above the test output.");
     }
 }

@@ -13,7 +13,7 @@ public sealed class OperatorDocsTests
     private static string OperationsFolder()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Magntre.Core.slnx")))
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Magntre.Ledger.slnx")))
         {
             directory = directory.Parent;
         }

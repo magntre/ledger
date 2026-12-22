@@ -4,7 +4,7 @@ Tools run in containers, never directly on the host. Use `./dev`:
 
     ./dev dotnet restore --locked-mode
     ./dev dotnet build --no-restore
-    ./dev dotnet-db test --solution Magntre.Core.slnx --no-restore
+    ./dev dotnet-db test --solution Magntre.Ledger.slnx --no-restore
     ./dev buf lint
     ./dev dotnet tool restore
     ./dev dotnet ef migrations add <Name> --project src/Magntre.Ledger.Persistence --output-dir Migrations
