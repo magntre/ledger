@@ -18,4 +18,7 @@ internal static partial class EntryStoreLog
 
     [LoggerMessage(EventId = 25, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} was refused because its posting date is in a locked period")]
     public static partial void PeriodLocked(ILogger logger, Guid tenant, Guid ledger);
+
+    [LoggerMessage(EventId = 26, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} was refused because it takes an account with a balance rule below zero")]
+    public static partial void Overdrawn(ILogger logger, Guid tenant, Guid ledger);
 }

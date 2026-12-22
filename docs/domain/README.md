@@ -21,7 +21,8 @@ Money is an `Int128` amount of minor units plus a currency code. Never `float`,
 ## Journal entry
 
 The rules below are enforced in code. The database enforces the ones about lines,
-amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
+amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009). The
+balance rule of an account is enforced by the database alone (ADR 0023).
 
 - An entry is a list of lines. A line has an account, a `Money` and a side, debit
   or credit. A line has no text.
@@ -52,6 +53,18 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   inserted and ignores any date sent with the line, so the two cannot differ (ADR 0018).
 - A rejection carries a reason from a fixed list, and the currency where one
   applies. It never carries an amount or an account. See ADR 0004.
+- An entry that takes an account with a balance rule below zero is refused as `Overdrawn`, with
+  the account and the currency, never the amount (ADR 0023). It is an answer of the store, like
+  a locked period, and not a rejection of the entry's shape, so it names the account. When several
+  accounts would go below zero, it names the first in the order of their IDs, and another can
+  follow once that one is credited. It counts on the entry's posting date
+  and on every later date that has lines, so a back-dated debit is refused when it would leave any
+  of those balances below zero. Nothing is stored, the refusal is not a fault in the request, and
+  the same entry can be sent again under the same key once the account has been credited enough
+  on or before the entry's posting date. A
+  repeat of a stored entry is answered from it and never refused. Entries that lower such an
+  account wait for each other, so an account that is debited all the time can make them answer
+  busy; entries that only add to it do not wait.
 
 ## Tenant and ledger
 
@@ -106,6 +119,9 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   posting date on or before that date, for each currency that has lines, ordered by the bytes of the
   currency code, so `TOKN-NET2` comes before `TOKN.NET1` and that before `TOKN1`. It is cumulative,
   has no start date and carries no entry, external ID or account name (ADR 0019).
+- While its trigger is on, the balance of an account with a balance rule is never below zero on
+  its protected side, on any date, in any currency (ADR 0023). The start-up check refuses a
+  database whose trigger is off or changed (ADR 0007).
 - Both totals come from one statement. A total that does not fit in an `Int128` is answered as too
   large, with its currency, and never wrapped; the answer then holds no totals at all, not even those of
   the other currencies; an earlier date may fit. Net is debits less credits.
@@ -127,7 +143,8 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
   names the stored account, and creates nothing either. Resending does not resolve it: the
   stored account keeps the rule it was created with, so a caller that needs another rule
   creates another account under a new key. A caller that sends a key it did not create
-  learns from a repeat or a conflict whether the account has the rule it sent. The same key in another ledger, or another tenant, is a new account.
+  learns from a repeat or a conflict whether the account has the rule it sent. The same key
+  in another ledger, or another tenant, is a new account.
   A ledger that the tenant does not have gives `NoSuchLedger`, and a create that waits too
   long for a lock gives up, writes nothing and says it is busy. A caller that is told it is
   busy, or that does not know the outcome, resends the same key. The answer never carries
@@ -135,11 +152,11 @@ amounts, sides and balance as well, and not the line limit (ADR 0005, ADR 0009).
 - A key is permanent, and plugins that share a ledger share its key space. It can carry
   personal data if a plugin puts it there, so a plugin should use opaque keys.
 - The balance rule is chosen at create and the server role cannot change it (ADR 0023).
-  `None` allows any balance, as books of account need. `CreditsCoverDebits` is for an
-  account whose credits must stay at or above its debits in each currency, such as a wallet
-  or points the ledger owes, and `DebitsCoverCredits` for one whose debits must stay at or
-  above its credits, such as a holding of an asset. There is no default: a create without a
-  rule is refused. The rule is stored, and nothing checks entries against it yet.
+  `None` allows any balance, as books of account need. `CreditsCoverDebits` keeps the
+  account's credits at or above its debits in each currency, as for a wallet or points the
+  ledger owes, and `DebitsCoverCredits` keeps its debits at or above its credits, as for a
+  holding of an asset. The database refuses an entry that breaks the rule (see Journal
+  entry). There is no default: a create without a rule is refused.
 - The server role can create and read accounts but not change or remove one. Nothing
   else protects an account from the table owner (ADR 0012).
 

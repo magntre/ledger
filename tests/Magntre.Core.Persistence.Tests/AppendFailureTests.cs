@@ -7,7 +7,7 @@ namespace Magntre.Core.Persistence.Tests;
 public class AppendFailureTests
 {
     [Theory]
-    [InlineData(typeof(EntryStoreLog), 5)]
+    [InlineData(typeof(EntryStoreLog), 6)]
     [InlineData(typeof(PeriodLockStoreLog), 4)]
     [InlineData(typeof(AccountStoreLog), 5)]
     [InlineData(typeof(LedgerStoreLog), 3)]
@@ -79,6 +79,25 @@ public class AppendFailureTests
         var expectedDate = expected is null ? (DateOnly?)null : DateOnly.Parse(expected, System.Globalization.CultureInfo.InvariantCulture);
         Assert.Equal(expectedDate, AppendFailure.LockedThrough(failure));
         Assert.Equal(expectedDate, AppendFailure.LockedThrough(Postgres(state, constraint, message)));
+    }
+
+    [Theory]
+    [InlineData("23514", "account_not_overdrawn", "The entry takes an account below zero (account 0b6f3c1e-8a2d-4c5b-9e7f-1a2b3c4d5e6f, currency TOKN.NET1)", "0b6f3c1e-8a2d-4c5b-9e7f-1a2b3c4d5e6f", "TOKN.NET1")]
+    [InlineData("23514", "account_not_overdrawn", "The entry takes an account below zero (account 0b6f3c1e-8a2d-4c5b-9e7f-1a2b3c4d5e6f, currency USD)", "0b6f3c1e-8a2d-4c5b-9e7f-1a2b3c4d5e6f", "USD")]
+    [InlineData("23514", "account_not_overdrawn", "The entry takes an account below zero (account 00000000-0000-0000-0000-000000000000, currency USD)", null, null)]
+    [InlineData("23514", "account_not_overdrawn", "The entry takes an account below zero (account 0b6f3c1e-8a2d-4c5b-9e7f-1a2b3c4d5e6f, currency usd)", null, null)]
+    [InlineData("23514", "account_not_overdrawn", "The entry takes an account below zero (account 0b6f3c1e, currency USD)", null, null)]
+    [InlineData("23514", "account_not_overdrawn", "The entry takes an account below zero (account 0b6f3c1e-8a2d-4c5b-9e7f-1a2b3c4d5e6f, currency USD).", null, null)]
+    [InlineData("23514", "account_not_overdrawn", "The entry takes an account below zero", null, null)]
+    [InlineData("23514", "entry_balanced", "(account 0b6f3c1e-8a2d-4c5b-9e7f-1a2b3c4d5e6f, currency USD)", null, null)]
+    [InlineData("23505", "account_not_overdrawn", "(account 0b6f3c1e-8a2d-4c5b-9e7f-1a2b3c4d5e6f, currency USD)", null, null)]
+    public void OverdrawnAccount_NeedsTheCodeTheConstraintAndTheAccountAndCurrencyInTheMessage(string state, string constraint, string message, string? account, string? currency)
+    {
+        var failure = new InvalidOperationException("wrapped", Postgres(state, constraint, message));
+
+        var expected = account is null ? null : new Overdrawn(new AccountId(Guid.Parse(account)), CurrencyCode.Parse(currency!));
+        Assert.Equal(expected, AppendFailure.OverdrawnAccount(failure));
+        Assert.Equal(expected, AppendFailure.OverdrawnAccount(Postgres(state, constraint, message)));
     }
 
     [Theory]

@@ -38,7 +38,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
             ORDER BY 1
             """);
 
-        Assert.Equal(["check_entry_balanced", "check_lock_moves_forward", "check_period_is_open", "reject_journal_change", "stamp_entry_transaction", "stamp_line_from_entry"], functions);
+        Assert.Equal(["check_account_balance_rules", "check_entry_balanced", "check_lock_moves_forward", "check_period_is_open", "reject_journal_change", "stamp_entry_transaction", "stamp_line_from_entry"], functions);
         Assert.Equal(functions, pinned);
     }
 
@@ -49,6 +49,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
                 "entries.entries_no_change",
                 "entries.entries_no_truncate",
                 "entries.entry_balanced",
+                "entries.entry_keeps_balance_rules",
                 "entries.entry_period_is_open",
                 "entries.entry_transaction_id",
                 "ledger_locks.ledger_lock_moves_forward",
