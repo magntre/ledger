@@ -4,10 +4,10 @@ Tools run in containers, never directly on the host. Use `./dev`:
 
     ./dev dotnet restore --locked-mode
     ./dev dotnet build --no-restore
-    ./dev dotnet-db test --solution Magntre.Core.slnx --no-restore
+    ./dev dotnet-db test --solution Magntre.Ledger.slnx --no-restore
     ./dev buf lint
     ./dev dotnet tool restore
-    ./dev dotnet ef migrations add <Name> --project src/Magntre.Core.Persistence --output-dir Migrations
+    ./dev dotnet ef migrations add <Name> --project src/Magntre.Ledger.Persistence --output-dir Migrations
 
 The tests run in Microsoft.Testing.Platform mode (set in `global.json`, see
 ADR 0002). `--locked-mode` makes restore fail when `packages.lock.json` is out
@@ -116,15 +116,15 @@ design-time only and never reaches the server.
   `ServerRole_HasExactlyTheAllowedTablePrivileges`.
 - EF skips the transaction for a `SaveChanges` that runs a single statement, and
   then no tenant is set and the database raises. Persistence code always opens
-  its own transaction, through `CoreDbContext.InTenantTransactionAsync`, as
+  its own transaction, through `LedgerDbContext.InTenantTransactionAsync`, as
   `LedgerStore` does. The helper clears the change tracker when it ends, so a failed
   save is not sent again by the next one.
 
 ## The help
 
 The executable documents itself: what an operator reads when running a command is
-`Magntre.Core.Server --help`, `migrate --help` and `check --help` (ADR 0014). The pages
-are plain text files in `src/Magntre.Core.Server/Help/`, embedded in the executable at
+`Magntre.Ledger.Server --help`, `migrate --help` and `check --help` (ADR 0014). The pages
+are plain text files in `src/Magntre.Ledger.Server/Help/`, embedded in the executable at
 build time. A `{{name}}` in a page is filled in when it is printed, with a variable
 name, the default timeout or the table of exit codes, taken from the code. A change to a
 command, an environment variable, an exit code or a step of the upgrade updates the pages
@@ -164,7 +164,7 @@ file next to `compose.yaml` is ignored by git for that purpose:
 
     MAGNTRE_INSECURE_DATABASE_CONNECTION=1 \
     MAGNTRE_MIGRATOR_CONNECTION='Host=postgres;Database=<name>;Username=magntre_migrator;SSL Mode=Disable' \
-      ./dev dotnet-db run --project src/Magntre.Core.Server -- migrate
+      ./dev dotnet-db run --project src/Magntre.Ledger.Server -- migrate
 
 The string has no password: it comes from a password file (`PGPASSFILE`, or the
 default pgpass location). The development database trusts connections from the
@@ -189,7 +189,7 @@ command refuses to run while any `MAGNTRE_MIGRATOR_*` variable is set and not bl
 
     MAGNTRE_INSECURE_DATABASE_CONNECTION=1 \
     MAGNTRE_SERVER_CONNECTION='Host=postgres;Database=<name>;Username=magntre_server;SSL Mode=Disable' \
-      ./dev dotnet-db run --project src/Magntre.Core.Server -- check
+      ./dev dotnet-db run --project src/Magntre.Ledger.Server -- check
 
 The `dotnet-db` service passes `MAGNTRE_SERVER_CONNECTION` through from the host
 environment, as it does the migration variables, so a `check` run with
@@ -216,12 +216,12 @@ Set in `Directory.Build.props` and `.editorconfig`, for every project:
   `Directory.Build.props` is removed or turned off. A project can still override
   it for itself, so `MoneyTests` checks that adding past the largest amount
   throws.
-- `DomainDependencyTests` fails if `Magntre.Core` depends on any NuGet package
+- `DomainDependencyTests` fails if `Magntre.Ledger` depends on any NuGet package
   or any other project, read from its lock file so that an unused reference is
   caught too (ADR 0005: the domain stays free of database libraries). A
   legitimate exception means changing the test, in review.
-- `NoFloatingPointTests` fails if any type in `Magntre.Core` or
-  `Magntre.Core.Persistence`, public or not, has
+- `NoFloatingPointTests` fails if any type in `Magntre.Ledger` or
+  `Magntre.Ledger.Persistence`, public or not, has
   `float`, `double`, `decimal`, `Half` or `NFloat` in a field, property, method
   return or parameter, in a base type or in an implemented interface, including
   inside generic, array and by-reference types. It does not see method bodies,

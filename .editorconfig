@@ -24,11 +24,11 @@ csharp_prefer_braces = true:error
 dotnet_sort_system_directives_first = true
 dotnet_diagnostic.IDE0161.severity = error
 dotnet_diagnostic.CA1848.severity = error
-dotnet_code_quality.CA1305.excluded_symbol_names = M:Magntre.Core.CurrencyCode.Parse(System.String)|M:Magntre.Core.CurrencyCode.TryParse(System.String,Magntre.Core.CurrencyCode@)
+dotnet_code_quality.CA1305.excluded_symbol_names = M:Magntre.Ledger.CurrencyCode.Parse(System.String)|M:Magntre.Ledger.CurrencyCode.TryParse(System.String,Magntre.Ledger.CurrencyCode@)
 
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
 
-[src/Magntre.Core.Persistence/Migrations/*.cs]
+[src/Magntre.Ledger.Persistence/Migrations/*.cs]
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.CA1861.severity = none

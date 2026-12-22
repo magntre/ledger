@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="[11.0.1]" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="[11.0.1]" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="[11.0.1]" PrivateAssets="all" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="[11.0.0]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Magntre.Ledger\Magntre.Ledger.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Magntre.Ledger.Persistence.Tests" />
+  </ItemGroup>
+
+</Project>

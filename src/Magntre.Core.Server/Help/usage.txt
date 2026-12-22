@@ -1,5 +1,0 @@
-usage: Magntre.Core.Server migrate
-       Magntre.Core.Server check
-       Magntre.Core.Server --help
-
-Run "Magntre.Core.Server <command> --help" for what a command needs and what its exit codes mean.

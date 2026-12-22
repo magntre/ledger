@@ -1,13 +1,13 @@
-# Operating the Magntre core
+# Operating the Magntre ledger
 
-These pages are for whoever runs the core: they are published on the documentation site and kept in
-this folder with the code. The core is one executable, `Magntre.Core.Server`, and its help is the
+These pages are for whoever runs the ledger: they are published on the documentation site and kept in
+this folder with the code. The ledger is one executable, `Magntre.Ledger.Server`, and its help is the
 reference for the commands, so it works offline:
 
 ```
-Magntre.Core.Server --help
-Magntre.Core.Server migrate --help
-Magntre.Core.Server check --help
+Magntre.Ledger.Server --help
+Magntre.Ledger.Server migrate --help
+Magntre.Ledger.Server check --help
 ```
 
 The help says which roles and which database must exist and gives the statements that create them, the
