@@ -44,3 +44,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0021](0021-an-amount-is-a-128-bit-number-of-minor-units.md): An amount is a 128-bit number of minor units
 - [0022](0022-an-external-id-is-up-to-128-characters.md): An external ID is up to 128 characters
 - [0023](0023-an-account-can-refuse-a-balance-below-zero.md): An account can refuse a balance below zero
+- [0024](0024-the-platform-core-is-a-separate-repository-and-the-ledger-is-its-first-plugin.md): The platform core is a separate repository, and the ledger is its first plugin
