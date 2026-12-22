@@ -71,8 +71,10 @@ balance rule of an account is enforced by the database alone (ADR 0023).
 - A tenant ID and a ledger ID are never the empty UUID. A ledger has an ID that the core
   mints (a v4 UUID), its tenant, the key it was created with and the time it was created,
   and nothing else yet: no name, since the core holds no personal data. The core does not
-  store tenants; it only sees the tenant ID that the caller's verified credential
-  carries; how a credential is verified and looked up is not decided (ADR 0005).
+  store tenants; it only sees the tenant ID that its host passes in. The host takes it only from a
+  verified token that the platform core minted, never from a field of a request, and verifying and
+  looking up credentials is the platform core's work (ADR 0005, ADR 0024). That host arrives with the
+  first gRPC service.
 - A create carries a key, an external ID in the format of an entry's, unique per tenant.
   The same key in the same tenant returns the stored ledger's ID as a repeat and creates
   nothing. The same key in another tenant is a new ledger. A create that waits too long
@@ -110,8 +112,9 @@ balance rule of an account is enforced by the database alone (ADR 0023).
   both read as no date.
 - The database refuses the entry, so the rule holds for any writer. Locks are rows of an append-only
   table that the server role may only read and insert, and a row that is not later than the current
-  lock is refused. How a caller proves it may lock is not decided, because credentials are not, so a lock
-  must not be offered to a caller that also posts entries.
+  lock is refused. Which caller may lock is decided by the platform core's policy and carried in the
+  token's list of methods (ADR 0024), which does not exist yet, so a lock must not be offered to a caller
+  that also posts entries.
 
 ## Balance
 

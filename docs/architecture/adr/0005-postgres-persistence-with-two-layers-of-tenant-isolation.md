@@ -4,7 +4,9 @@ Status: accepted (2026-12-19), partly superseded by 0006 (the remark that loosen
 the repeat comparison breaks no plugin), by 0008 (the policy matches nothing when the
 tenant setting is missing), by 0009 (the posting date is decided), by 0020 (a currency
 code is 1 to 16 characters, not three letters), by 0021 (each total fits in an `Int128`,
-not a `long`) and by 0022 (an external ID is 1 to 128 characters, not 1 to 64)
+not a `long`), by 0022 (an external ID is 1 to 128 characters, not 1 to 64) and by 0024 (the
+platform core is a separate repository and process, so the core is split, and the tenant comes
+from a token that the platform core minted)
 
 ## Context
 

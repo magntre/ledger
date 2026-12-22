@@ -1,13 +1,16 @@
-# Magntre Core
+# Magntre Ledger
 
-A stripped-down, multi-tenant double-entry accounting core in C# (.NET 11,
-ASP.NET Core), licensed Apache-2.0. The core is internal-only: end users
-never reach it. It does only: tenants, ledgers, chart of accounts, an
-append-only journal with enforced balancing, balances, period locking,
-idempotency keys, credential verification for plugins and machine clients
-(no users or identity data), and the plugin registry. Everything else is a
-plugin: a separate process that talks to the core over gRPC. If a feature
-isn't in that list, it is not core.
+A stripped-down, multi-tenant double-entry ledger in C# (.NET 11, ASP.NET
+Core), licensed Apache-2.0, and the first plugin of the Magntre platform
+(ADR 0024). This repository is still named `core` until it is renamed
+`ledger`. The platform core is a separate repository, `magntre/core`, written
+in Go, with no accounting in it: credentials, tenant context, trust between
+plugins and the plugin registry belong there, not here. The ledger is
+internal-only: end users never reach it. It does only: ledgers, chart of
+accounts, an append-only journal with enforced balancing, balances, period
+locking, balance rules and idempotency keys. Everything else is another
+plugin: a separate process that talks to the ledger over gRPC with a token the
+platform core minted. If a feature isn't in that list, it is not the ledger's.
 
 The features above must serve any ledger use, not only accounting: wallets,
 payments, points, stablecoins and other tokens. Build no assumption into them
@@ -17,11 +20,13 @@ that fits only bookkeeping. This adds no feature to the list.
 
 - Money is an `Int128` amount of minor units plus a currency code (ADR 0020,
   ADR 0021). Never float, double or decimal.
-- No personal data in the core or the journal, only opaque IDs.
+- No personal data in the ledger or the journal, only opaque IDs.
 - Every row carries `tenant_id`; isolation is enforced by EF global query
-  filters and Postgres row-level security.
-- `/proto` is a public contract consumed by the SDK and all plugins. No
-  breaking change without an ADR.
+  filters and Postgres row-level security. The tenant comes only from a
+  verified token, never from a field of a request.
+- The ledger's `/proto` is a public contract consumed by the SDK and all
+  plugins. No breaking change without an ADR. The platform core's contract is
+  in its own repository.
 
 Journal append-only, balancing, period locking and idempotency are
 enforced in code and in the database: see `docs/domain/` before touching
@@ -54,12 +59,12 @@ them.
 
 Read the `README.md` in a folder before working in its area:
 
-- `docs/domain/`: what is and isn't core, and the invariants. Before touching
+- `docs/domain/`: what is and isn't the ledger's, and the invariants. Before touching
   money, the journal or tenancy, or before adding any feature.
 - `docs/architecture/`: architecture overview and ADRs. Before any design
   decision.
-- `docs/plugins/`: plugin contract, manifest, capabilities. Before touching
-  `/proto` or the registry.
+- `docs/plugins/` (not written yet): the ledger's contract for plugins. Before
+  touching `/proto`.
 - `docs/operations/`: the operator pages published on the documentation site, and
   the address the help prints for them. Before changing a page, its name or the help.
 - `docs/dev/`: toolchain, dependencies and licenses, CI, testing. Before
