@@ -1,12 +1,12 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Magntre.Core/Magntre.Core.csproj" />
-    <Project Path="src/Magntre.Core.Persistence/Magntre.Core.Persistence.csproj" />
-    <Project Path="src/Magntre.Core.Server/Magntre.Core.Server.csproj" />
+    <Project Path="src/Magntre.Ledger/Magntre.Ledger.csproj" />
+    <Project Path="src/Magntre.Ledger.Persistence/Magntre.Ledger.Persistence.csproj" />
+    <Project Path="src/Magntre.Ledger.Server/Magntre.Ledger.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Magntre.Core.Tests/Magntre.Core.Tests.csproj" />
-    <Project Path="tests/Magntre.Core.Persistence.Tests/Magntre.Core.Persistence.Tests.csproj" />
-    <Project Path="tests/Magntre.Core.Server.Tests/Magntre.Core.Server.Tests.csproj" />
+    <Project Path="tests/Magntre.Ledger.Tests/Magntre.Ledger.Tests.csproj" />
+    <Project Path="tests/Magntre.Ledger.Persistence.Tests/Magntre.Ledger.Persistence.Tests.csproj" />
+    <Project Path="tests/Magntre.Ledger.Server.Tests/Magntre.Ledger.Server.Tests.csproj" />
   </Folder>
 </Solution>

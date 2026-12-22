@@ -2,10 +2,9 @@
 
 A stripped-down, multi-tenant double-entry ledger in C# (.NET 11, ASP.NET
 Core), licensed Apache-2.0, and the first plugin of the Magntre platform
-(ADR 0024). This repository is still named `core` until it is renamed
-`ledger`. The platform core is a separate repository, `magntre/core`, written
-in Go, with no accounting in it: credentials, tenant context, trust between
-plugins and the plugin registry belong there, not here. The ledger is
+(ADR 0024). The platform core is a separate repository, `magntre/core`,
+written in Go, with no accounting in it: credentials, tenant context, trust
+between plugins and the plugin registry belong there, not here. The ledger is
 internal-only: end users never reach it. It does only: ledgers, chart of
 accounts, an append-only journal with enforced balancing, balances, period
 locking, balance rules and idempotency keys. Everything else is another

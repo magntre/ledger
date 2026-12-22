@@ -4,6 +4,10 @@ One ADR per architectural decision, so decisions are not relitigated. An
 ADR is immutable once accepted: to change a decision, write a new ADR that
 supersedes it and update the old one's status line.
 
+ADR 0003 to ADR 0023 were written when this repository was called the core. They
+say "the core" for what is now the ledger, and name projects and types as they
+were then (`Magntre.Core.Persistence`, `CoreDbContext`). They are not edited.
+
 ## Format
 
 File name: `NNNN-short-title.md`, numbered in order.

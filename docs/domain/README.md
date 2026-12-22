@@ -1,7 +1,7 @@
 # Domain
 
-What the core is and the rules it enforces. Only decided rules are written
-here. `AGENTS.md` has the short version of what is and is not core.
+What the ledger is and the rules it enforces. Only decided rules are written
+here. `AGENTS.md` has the short version of what is and is not the ledger's.
 
 ## Money
 
@@ -35,7 +35,7 @@ balance rule of an account is enforced by the database alone (ADR 0023).
 - A side other than debit or credit, including the unset value, is rejected. An
   account ID is never the empty UUID.
 - An entry has an external ID (ADR 0005) and a posting date: a calendar date that the
-  caller chooses and the core stores as given, never the unset date (ADR 0009).
+  caller chooses and the ledger stores as given, never the unset date (ADR 0009).
 - An external ID is 1 to 128 characters from ASCII letters, digits and `- _ . : /`,
   stored as sent and compared byte for byte, so case matters (ADR 0005, ADR 0022).
   Plugins that share a ledger share its entry keys, so each plugin prefixes its own, also
@@ -68,9 +68,9 @@ balance rule of an account is enforced by the database alone (ADR 0023).
 
 ## Tenant and ledger
 
-- A tenant ID and a ledger ID are never the empty UUID. A ledger has an ID that the core
+- A tenant ID and a ledger ID are never the empty UUID. A ledger has an ID that the ledger
   mints (a v4 UUID), its tenant, the key it was created with and the time it was created,
-  and nothing else yet: no name, since the core holds no personal data. The core does not
+  and nothing else yet: no name, since the ledger holds no personal data. The ledger does not
   store tenants; it only sees the tenant ID that its host passes in. The host takes it only from a
   verified token that the platform core minted, never from a field of a request, and verifying and
   looking up credentials is the platform core's work (ADR 0005, ADR 0024). That host arrives with the
@@ -128,7 +128,7 @@ balance rule of an account is enforced by the database alone (ADR 0023).
 - Both totals come from one statement. A total that does not fit in an `Int128` is answered as too
   large, with its currency, and never wrapped; the answer then holds no totals at all, not even those of
   the other currencies; an earlier date may fit. Net is debits less credits.
-- The date is a calendar date in the same sense as a posting date: the core never compares it with the
+- The date is a calendar date in the same sense as a posting date: the ledger never compares it with the
   clock, so a caller asks with the calendar it posts in (ADR 0009).
 - The answer carries the ledger's locked-through date, and is final when the date asked for is on or
   before it. An account the ledger does not have is answered as no such account, and an account with
@@ -137,7 +137,7 @@ balance rule of an account is enforced by the database alone (ADR 0023).
 
 ## Account
 
-- An account belongs to one ledger. It has an ID that the core mints (a v4 UUID), the
+- An account belongs to one ledger. It has an ID that the ledger mints (a v4 UUID), the
   key it was created with, its balance rule and the time it was created, and nothing else
   yet: no name, type, currency or parent (ADR 0012).
 - A create carries a key, an external ID in the format of an entry's, unique per ledger,
@@ -181,7 +181,7 @@ From the 0.1 release (ADR 0006):
   change or lose the value.
 - A booked fact is a stored value that an entry or a line records, or that the
   comparison between a repeat and a conflict reads. A corrected value is posted as
-  new entries that reverse the old ones, and how the core identifies such an entry
+  new entries that reverse the old ones, and how the ledger identifies such an entry
   is not decided (ADR 0006). A drop is allowed only for something that is not a
   booked fact.
 
@@ -193,12 +193,12 @@ From the 0.1 release (ADR 0006):
   `TOKN.NET1`). The `CurrencyCode` type checks only this shape, and the database
   checks the same. Parsing is strict: lowercase is rejected and nothing is
   trimmed (ADR 0020).
-- The core treats a code as opaque and never reads a network or an issuer out of
+- The ledger treats a code as opaque and never reads a network or an issuer out of
   it. A token issued on two networks should get two codes, since the journal
   cannot tell apart two assets that share one.
 - Which codes a ledger accepts is a rule of the ledger, to be decided and
   enforced there. The type does not check a list of currencies, so a ledger can
   be tightened later without changing what callers send.
-- The core stores minor units and does not know how many decimal places a
+- The ledger stores minor units and does not know how many decimal places a
   currency has. Turning an amount into minor units is the caller's job, and
   every caller that posts a code must use the same number of decimals for it.
