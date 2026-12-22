@@ -16,6 +16,13 @@ Read the `<license>` element of the package's `.nuspec` in the NuGet cache
 (an SPDX expression such as `MIT`). The `.nuspec` is the source of truth, not a
 web page or a blog post.
 
+## Version bumps
+
+The dependency bot does not edit this file. Before merging a package bump,
+the maintainer adds a commit to its branch that updates the Version column
+below to match `packages.lock.json` and checks the license of every package
+the bump newly brings in.
+
 ## Record
 
 Direct packages carry a reason. Transitive packages are listed with the direct
