@@ -30,7 +30,7 @@ package that brings them in.
 
 | Package | Version | License | Why |
 |---|---|---|---|
-| `xunit.v3` | 4.0.3 | Apache-2.0 | Test framework, see ADR 0002 |
+| `xunit.v3` | 4.0.4 | Apache-2.0 | Test framework, see ADR 0002 |
 | `Microsoft.EntityFrameworkCore` | 11.0.1 | MIT | Database access with a global query filter and migrations, see ADR 0005 |
 | `Microsoft.EntityFrameworkCore.Relational` | 11.0.1 | MIT | Named directly so that the persistence project and the projects that use it resolve the same version, which the Design package would otherwise raise for the first only |
 | `Microsoft.EntityFrameworkCore.Design` | 11.0.1 | MIT | Design-time only (`PrivateAssets="all"`): `dotnet ef` builds migrations from the model, see ADR 0007 |
@@ -41,9 +41,9 @@ Transitive packages of `xunit.v3` (all checked in the `.nuspec`):
 
 | Package | Version | License |
 |---|---|---|
-| `xunit.v3.assert`, `xunit.v3.common`, `xunit.v3.core.mtp-v2`, `xunit.v3.extensibility.core`, `xunit.v3.mtp-v2`, `xunit.v3.runner.common`, `xunit.v3.runner.inproc.console` | 4.0.3 | Apache-2.0 |
-| `xunit.analyzers` | 2.3.0 | Apache-2.0 |
-| `Microsoft.Testing.Platform`, `Microsoft.Testing.Platform.MSBuild`, `Microsoft.Testing.Extensions.Telemetry`, `Microsoft.Testing.Extensions.TrxReport.Abstractions` | 2.5.2 | MIT |
+| `xunit.v3.assert`, `xunit.v3.common`, `xunit.v3.core.mtp-v2`, `xunit.v3.extensibility.core`, `xunit.v3.mtp-v2`, `xunit.v3.runner.common`, `xunit.v3.runner.inproc.console` | 4.0.4 | Apache-2.0 |
+| `xunit.analyzers` | 2.4.0 | Apache-2.0 |
+| `Microsoft.Testing.Platform`, `Microsoft.Testing.Platform.MSBuild`, `Microsoft.Testing.Extensions.Telemetry`, `Microsoft.Testing.Extensions.TrxReport.Abstractions` | 2.5.3 | MIT |
 | `Microsoft.ApplicationInsights` | 2.23.0 | MIT |
 | `Microsoft.Bcl.AsyncInterfaces` | 6.0.0 | MIT |
 | `Microsoft.Win32.Registry`, `System.Security.AccessControl` | 5.0.0, 6.0.1 | MIT |
