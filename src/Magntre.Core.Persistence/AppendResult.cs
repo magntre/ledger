@@ -11,3 +11,5 @@ public sealed record Conflict(StoredEntry Entry) : AppendResult;
 public sealed record Busy : AppendResult;
 
 public sealed record PeriodLocked(DateOnly LockedThrough) : AppendResult;
+
+public sealed record Overdrawn(AccountId Account, CurrencyCode Currency) : AppendResult;

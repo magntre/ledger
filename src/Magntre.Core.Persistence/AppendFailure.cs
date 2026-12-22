@@ -1,9 +1,10 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Npgsql;
 
 namespace Magntre.Core.Persistence;
 
-internal static class AppendFailure
+internal static partial class AppendFailure
 {
     public const string EntryKeyIndex = "ux_entries_external_id";
 
@@ -16,6 +17,8 @@ internal static class AppendFailure
     public const string LockLedgerKey = "FK_ledger_locks_ledgers_tenant_id_ledger_id";
 
     public const string PeriodIsOpen = "period_is_open";
+
+    public const string AccountNotOverdrawn = "account_not_overdrawn";
 
     private const string LockedThroughMarker = "locked through ";
 
@@ -55,6 +58,25 @@ internal static class AppendFailure
         return DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var through) ? through : null;
     }
 
+    public static Overdrawn? OverdrawnAccount(Exception exception)
+    {
+        if (Postgres(exception) is not { SqlState: CheckViolation, ConstraintName: AccountNotOverdrawn } failure)
+        {
+            return null;
+        }
+
+        var match = OverdrawnMessage().Match(failure.MessageText);
+        if (!match.Success
+            || !Guid.TryParseExact(match.Groups["account"].Value, "D", out var account)
+            || account == Guid.Empty
+            || !CurrencyCode.TryParse(match.Groups["currency"].Value, out var currency))
+        {
+            return null;
+        }
+
+        return new Overdrawn(new AccountId(account), currency);
+    }
+
     public static bool IsLockTimeout(Exception exception) =>
         Postgres(exception) is { SqlState: LockNotAvailable };
 
@@ -63,4 +85,7 @@ internal static class AppendFailure
 
     private static PostgresException? Postgres(Exception exception) =>
         exception as PostgresException ?? exception.InnerException as PostgresException;
+
+    [GeneratedRegex(@"\(account (?<account>[0-9a-f-]{36}), currency (?<currency>[^)]+)\)\z", RegexOptions.CultureInvariant)]
+    private static partial Regex OverdrawnMessage();
 }

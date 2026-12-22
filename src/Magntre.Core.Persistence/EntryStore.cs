@@ -50,6 +50,11 @@ public sealed class EntryStore(
             EntryStoreLog.PeriodLocked(logger, tenant, ledger.Value);
             return new PeriodLocked(lockedThrough);
         }
+        catch (Exception failure) when (AppendFailure.OverdrawnAccount(failure) is { } overdrawn)
+        {
+            EntryStoreLog.Overdrawn(logger, tenant, ledger.Value);
+            return overdrawn;
+        }
     }
 
     private async Task<AppendResult> ReadOrAppendRereadingOnRefusalAsync(

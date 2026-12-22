@@ -7,11 +7,14 @@ public sealed class SchemaLockTriggerJudgementTests
     private const string LineHash = "41fd11ac87a89de9860dd44483b02ef97a23bdcaef23f43d0a58ef49c230ace4";
     private const string PeriodHash = "2746f14699c7a9c7332a1fc72c78e6b85a1c8130a4acac3aca6ab7933b21089d";
     private const string ForwardHash = "390bec538f9fa1f114c048eb5ff8c9925a50a0cff6740134fed1fc767b126b57";
+    private const string BalanceRulesHash = "c438ab194a9b205ffb71a83f2bf394a702555428e064f62c20b6a1cf897087e0";
     private const string RejectHash = "1f72fc5a8f2df510cd604b6d46ec9e95cbede11e701fba662e2c95331e1b4259";
 
     private static readonly string[] Applied = ["20261218212502_CreateLedgers", "20261221010506_CreateJournal", "20261221205034_StampLinePostingDate", "20261221221417_StoreLineAmountsIn128Bits"];
 
     private static readonly string[] AppliedWithLocks = [.. Applied, "20261221041635_RejectJournalChanges", "20261221200443_CreateLedgerLocks"];
+
+    private static readonly string[] AppliedWithBalanceRules = [.. Applied, "20261221234353_CheckAccountBalanceRules"];
 
     private static readonly string[] AppliedWithAppendOnly = [.. Applied, "20261221041635_RejectJournalChanges"];
 
@@ -470,4 +473,30 @@ public sealed class SchemaLockTriggerJudgementTests
     [Fact]
     public void A_database_that_has_not_applied_the_lock_migration_needs_no_lock_table_or_triggers() =>
         Assert.Empty(SchemaLockJudgement.Triggers(JournalTables, [Balanced(), Line(), Stamp(), .. AppendOnly()], AppliedWithAppendOnly));
+
+    private static TriggerFacts BalanceRules(char state = 'O', string hash = BalanceRulesHash, bool deferred = true) =>
+        new("entries", "entry_keeps_balance_rules", "check_account_balance_rules", state, true, false, "INSERT", deferred, deferred, false, hash, false, Settings);
+
+    [Fact]
+    public void The_balance_rule_trigger_this_build_installs_is_accepted() =>
+        Assert.Empty(SchemaLockJudgement.Triggers(JournalTables, [Balanced(), Line(), Stamp(), BalanceRules()], AppliedWithBalanceRules));
+
+    [Fact]
+    public void A_balance_rule_trigger_that_is_missing_is_refused_with_the_migration_that_defines_it()
+    {
+        var refusal = Assert.Single(SchemaLockJudgement.Triggers(JournalTables, [Balanced(), Line(), Stamp()], AppliedWithBalanceRules));
+
+        Assert.Contains("trigger entry_keeps_balance_rules on table entries is missing", refusal, StringComparison.Ordinal);
+        Assert.Contains("migration 20261221234353_CheckAccountBalanceRules", refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_balance_rule_trigger_with_another_body_or_not_deferred_is_refused()
+    {
+        var body = Assert.Single(SchemaLockJudgement.Triggers(JournalTables, [Balanced(), Line(), Stamp(), BalanceRules(hash: new string('0', 64))], AppliedWithBalanceRules));
+        var immediate = Assert.Single(SchemaLockJudgement.Triggers(JournalTables, [Balanced(), Line(), Stamp(), BalanceRules(deferred: false)], AppliedWithBalanceRules));
+
+        Assert.Contains("does not run the check_account_balance_rules()", body, StringComparison.Ordinal);
+        Assert.Contains("trigger entry_keeps_balance_rules on table entries is not the trigger this build installed", immediate, StringComparison.Ordinal);
+    }
 }
