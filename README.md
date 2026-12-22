@@ -6,9 +6,10 @@
 [![.NET 11](https://img.shields.io/badge/.NET-11-512BD4)](global.json)
 [![PostgreSQL 19](https://img.shields.io/badge/PostgreSQL-19-4169E1)](docs/operations/README.md)
 
-A small, multi-tenant, double-entry ledger written in C# on PostgreSQL. It is for
-anything that has to count value exactly: books of account, wallets, payments,
-points, stablecoins and other tokens.
+The official ledger plugin of the Magntre ecosystem: a small, multi-tenant,
+double-entry ledger written in C# on PostgreSQL. It is for anything that has to
+count value exactly: books of account, wallets, payments, points, stablecoins and
+other tokens.
 
 > [!IMPORTANT]
 > **Early development, not ready for use.** There is no release and no network
@@ -95,20 +96,13 @@ The server executable documents its own commands:
 ## Contributing
 
 Bug reports and questions are welcome as
-[issues](https://github.com/magntre/ledger/issues). Please open one before
-starting a large change.
-
-- Keep pull requests small, one change at a time.
-- A new architectural decision needs an
-  [ADR](docs/architecture/adr/README.md).
-- A new package needs a stated reason and a
-  [license check](docs/dev/licenses.md).
+[issues](https://github.com/magntre/ledger/issues).
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to propose and make a change.
 
 ## Security
 
-Please do not report a vulnerability in a public issue.
-[Report it privately](https://github.com/magntre/ledger/security/advisories/new)
-instead.
+Please do not report a vulnerability in a public issue. [SECURITY.md](SECURITY.md)
+says how to report one privately.
 
 ## License
 
