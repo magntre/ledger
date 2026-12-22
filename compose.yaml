@@ -54,7 +54,7 @@ services:
     networks: [db]
 
   buf:
-    image: bufbuild/buf:1.75
+    image: bufbuild/buf:1.76
     working_dir: /work
     volumes:
       - .:/work
