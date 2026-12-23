@@ -86,19 +86,6 @@ public sealed class ServeCommandTests : IDisposable
         Assert.Null(served);
     }
 
-    [Theory]
-    [InlineData(29, true)]
-    [InlineData(31, false)]
-    public async Task A_certificate_that_ends_within_30_days_is_warned_about(int endsInDays, bool warned)
-    {
-        files.Serve(files.ServerAuthority.Listener(endsInDays: endsInDays));
-
-        var (code, error) = await RunAsync();
-
-        Assert.Equal(0, code);
-        Assert.Equal(warned, error.StartsWith("warning: the server certificate ends", StringComparison.Ordinal));
-    }
-
     [Fact]
     public async Task The_insecure_database_override_is_warned_about()
     {

@@ -42,4 +42,17 @@ internal static partial class TokenLog
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "The key set fetch failed: {Cause}")]
     public static partial void KeyFetchFailed(ILogger logger, string cause);
+
+    [LoggerMessage(
+        EventId = 10,
+        Level = LogLevel.Information,
+        Message = "Ready: a usable key set of the platform core is held.")]
+    public static partial void Ready(ILogger logger);
+
+    [LoggerMessage(
+        EventId = 11,
+        Level = LogLevel.Warning,
+        Message = "Not ready: no usable key set of the platform core is held, so every call is refused "
+            + "as KEY_SET_UNAVAILABLE.")]
+    public static partial void NotReady(ILogger logger);
 }

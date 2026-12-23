@@ -13,7 +13,8 @@ It starts in this order and stops at the first step that fails:
 
 While the server holds no key set it refuses every call as KEY_SET_UNAVAILABLE: until the first
 fetch, and again when it has not fetched one for 10 minutes. A refused call has the gRPC status
-and, in magntre-token-reason, the reason that the core's token specification gives.
+and, in magntre-token-reason, the reason that the core's token specification gives. The log says whether
+the server is ready (it holds a key set it can use) a second after it starts, and at each change.
 
 It registers with the core as the target named by {{target-name}}, at start and about every
 30 seconds, with these scopes: {{scopes}}.
@@ -62,8 +63,9 @@ Protect their directories too: whoever can replace a file decides whom the serve
 The authorities must be separate: a certificate in one of these files must not
 be, or be issued by, a certificate in another. The server certificate must chain to
 {{server-ca}}, have an ML-DSA-87 key and signature, be within its dates, not be a CA
-certificate and have server authentication as its only extended key usage. A warning is printed
-at start when it ends within {{warning-days}} days. A change to a variable or a file takes a restart.
+certificate and have server authentication as its only extended key usage. A change to a variable
+or a file takes a restart. At start and then once a day, the log has a warning for each certificate
+in these files that has ended or ends within {{warning-days}} days.
 
 Limits: {{max-connections}} connections, {{max-streams}} streams a connection, {{max-header-kib}} KiB of request headers,
 {{max-body-kib}} KiB of request body, {{handshake-seconds}} seconds for the TLS handshake, {{headers-seconds}} seconds to send request

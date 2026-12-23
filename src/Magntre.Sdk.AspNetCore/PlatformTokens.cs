@@ -32,6 +32,7 @@ public static class PlatformTokens
         services.AddSingleton<TokenRefusals>();
         services.AddSingleton<CheckPlacement>();
         services.AddHostedService<KeyRefresh>();
+        services.AddHostedService<ReadinessLines>();
         return services;
     }
 
