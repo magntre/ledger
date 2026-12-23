@@ -1,6 +1,6 @@
 # 0026: The TLS group is restricted for the whole process by OpenSSL configuration
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23), partly superseded by 0031 (the tests stay in the .NET SDK image once there is an image too, which has a check of its own)
 
 ## Context
 

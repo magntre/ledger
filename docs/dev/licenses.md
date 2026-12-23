@@ -83,8 +83,15 @@ Transitive packages of `Microsoft.EntityFrameworkCore.Design`, which never reach
 | `System.CodeDom` | 6.0.0 | MIT |
 | `System.Composition`, `.AttributedModel`, `.Convention`, `.Hosting`, `.Runtime`, `.TypedParts` | 10.0.1 | MIT |
 
+## Base images
+
+The `Dockerfile` builds in `mcr.microsoft.com/dotnet/sdk` and runs the server in the chiseled
+`mcr.microsoft.com/dotnet/aspnet` image. .NET is MIT. The runtime image also holds Ubuntu system packages under
+their own licenses, GPL and LGPL among them. They are outside the list above: the repository distributes no image
+(ADR 0031), and publishing one has to settle their notices first.
+
 ## Telemetry
 
 The test platform brings a telemetry extension. It is switched off in the tool
 container by `DOTNET_CLI_TELEMETRY_OPTOUT` and `TESTINGPLATFORM_TELEMETRY_OPTOUT`
-in `compose.yaml`. Outside the container, set the same variables.
+in `compose.yaml`, and the first of them in the build stage of the `Dockerfile`. Outside these containers, set the same variables.

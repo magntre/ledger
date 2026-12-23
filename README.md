@@ -75,6 +75,30 @@ The server executable documents its own commands:
 ./dev dotnet run --project src/Magntre.Ledger.Server -- --help
 ```
 
+## Container image
+
+No image is published. Build one from a commit, and tag it with that commit:
+
+```sh
+docker build -t magntre-ledger:<commit> https://github.com/magntre/ledger.git#<commit>
+docker run --rm magntre-ledger:<commit> serve --help
+```
+
+The image starts `serve` unless it is given another command, `migrate` or `check`. The help of each lists its
+variables. The database has to be set up and migrated before `serve` starts, as `migrate --help` says.
+`migrate` takes variables of its own, and `serve` refuses to start while one of them is set, so keep them out of
+`ledger.env`.
+
+The image runs as user 1654, which has to own the server's key and secret files, with no permission for their group
+or others; or run the container with `--user` set to their owner. The example mounts `pki/`, which holds the files
+`serve` needs and nothing else, at `/pki`. The variables in `ledger.env` name them by their paths in the container,
+such as `/pki/server.pem`, and set `MAGNTRE_LISTEN=0.0.0.0:8443`. The server role's password file goes there too,
+named by `PGPASSFILE`.
+
+```sh
+docker run --read-only --env-file ledger.env -v "$PWD/pki:/pki:ro" -p 127.0.0.1:8443:8443 magntre-ledger:<commit>
+```
+
 ## Documentation
 
 | Topic | Where |
