@@ -48,7 +48,7 @@ public sealed class KeySet
             }
         }
 
-        return new KeySet(keys, fetchStartedTimestamp);
+        return keys.Count > 0 ? new KeySet(keys, fetchStartedTimestamp) : null;
     }
 
     public bool IsUsable(TimeProvider time)
@@ -56,7 +56,7 @@ public sealed class KeySet
         ArgumentNullException.ThrowIfNull(time);
 
         var age = time.GetElapsedTime(fetchStarted);
-        return keys.Count > 0 && age >= TimeSpan.Zero && age <= MaxAge;
+        return age >= TimeSpan.Zero && age <= MaxAge;
     }
 
     internal byte[]? Find(string keyId) => keys.GetValueOrDefault(keyId);

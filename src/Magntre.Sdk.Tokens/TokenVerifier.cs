@@ -30,6 +30,8 @@ public sealed class TokenVerifier
         this.time = time;
     }
 
+    internal TimeProvider Time => time;
+
     public Verification Verify(
         IReadOnlyList<string> authorization,
         string method,
