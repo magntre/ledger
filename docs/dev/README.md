@@ -304,11 +304,14 @@ authorities of the platform. Its variables, files and exit codes are in the help
 
 Its tests run without any of them. `ServeCommandTests` goes through the command line with a fake database check
 and a fake host. `ServeHostTests` starts the real host on a port of its own, with certificates made by the test
-and a stand-in for the key set fetch.
+and stand-ins for the key set fetch and the registration.
 
-Run it by hand against the core when the host, its limits, `CoreKeyClient` or `CoreConnection` change:
-the core and its certificates as under Calls to the platform core, with a second CA for the ledger's
-certificate, and a PostgreSQL with the roles, the database and `migrate` run.
+Run it by hand against the core when the host, its limits, `CoreKeyClient`, `CoreRegistryClient`,
+`CoreConnection` or the scopes change: the core, its certificates and `registrar.secret` as under Calls to the
+platform core, with a second CA for the ledger's certificate, and a PostgreSQL with the roles, the database and
+`migrate` run. `MAGNTRE_TARGET_NAME` is `ledger`. The run has passed when the server logs that the core accepted
+the registration, the core logs that the target registered, and a call without a token is refused as
+`MISSING_TOKEN`.
 
 ## Build policy
 

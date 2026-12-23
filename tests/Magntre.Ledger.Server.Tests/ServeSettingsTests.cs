@@ -1,4 +1,6 @@
 using Magntre.Ledger.Persistence;
+using Magntre.Platform.V1;
+using Magntre.Sdk.Grpc.Tests;
 
 namespace Magntre.Ledger.Server.Tests;
 
@@ -29,6 +31,73 @@ public sealed class ServeSettingsTests : IDisposable
         Assert.Equal("127.0.0.1:0", settings.Listen.ToString());
         Assert.Equal(("core.example:8443", "issuer", "audience"), (settings.CoreAddress, settings.Issuer, settings.TargetName));
         Assert.InRange(settings.CertificateEnds, DateTime.UtcNow.AddDays(89), DateTime.UtcNow.AddDays(91));
+        Assert.DoesNotContain(files.Secret, settings.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_core_is_told_the_target_name_the_ledgers_scopes_and_the_secret_of_the_file()
+    {
+        PlatformTls.Load();
+        await using var core = new StandInCore();
+        await core.InitializeAsync();
+        RegisterRequest? asked = null;
+        string? authorization = null;
+        core.Registry = (request, context) =>
+        {
+            asked = request;
+            authorization = context.RequestHeaders.GetValue("authorization");
+            return Task.FromResult(new RegisterResponse());
+        };
+        files.Environment[ServeSettings.CoreAddressVariable] = $"localhost:{core.Port}";
+        files.Environment[ServeSettings.CoreCaVariable] = files.Certificates("stand-in-ca.pem", [.. core.Authorities]);
+
+        await files.Load().Registry.RegisterAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("audience", asked!.Target);
+        Assert.Equal(LedgerScopes.All.Select(scope => scope.Name), asked.Scopes.Select(scope => scope.Name));
+        Assert.Equal($"Secret {files.Secret}", authorization);
+    }
+
+    [Theory]
+    [InlineData(UnixFileMode.UserRead, "")]
+    [InlineData(UnixFileMode.UserRead, "\n")]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite, "\n")]
+    public void A_secret_file_of_its_owner_alone_is_taken(UnixFileMode mode, string end)
+    {
+        var path = files.Private("other.secret", files.Secret + end);
+        File.SetUnixFileMode(path, mode);
+        files.Environment[ServeSettings.CoreSecretFileVariable] = path;
+
+        Assert.NotNull(files.Load().Registry);
+    }
+
+    [Theory]
+    [InlineData(UnixFileMode.GroupRead)]
+    [InlineData(UnixFileMode.GroupWrite)]
+    [InlineData(UnixFileMode.OtherRead)]
+    public void A_secret_that_is_not_its_owners_alone_is_refused(UnixFileMode extra)
+    {
+        File.SetUnixFileMode(files.Environment[ServeSettings.CoreSecretFileVariable]!, UnixFileMode.UserRead | extra);
+
+        Refused(3, "refused (secret)", ServeSettings.CoreSecretFileVariable, "mode 600 or 400");
+    }
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("short", "")]
+    [InlineData(null, "=")]
+    [InlineData(null, "\r\n")]
+    [InlineData(null, "\n\n")]
+    [InlineData(null, " ")]
+    public void A_file_that_holds_no_secret_is_a_configuration_error_that_does_not_show_it(string? content, string end)
+    {
+        files.Environment[ServeSettings.CoreSecretFileVariable] = files.Private("other.secret", (content ?? files.Secret) + end);
+
+        Assert.False(ServeSettings.TryLoad(files.Environment, false, out _, out var code, out var problem));
+
+        Assert.Equal(2, code);
+        Assert.Contains($"{ServeSettings.CoreSecretFileVariable} must hold a secret", problem, StringComparison.Ordinal);
+        Assert.DoesNotContain(files.Secret, problem, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -53,6 +122,7 @@ public sealed class ServeSettingsTests : IDisposable
     [InlineData(ServeSettings.ServerCaVariable, "/nowhere/ca.pem")]
     [InlineData(ServeSettings.CertificateVariable, "/nowhere/server.pem")]
     [InlineData(ServeSettings.KeyVariable, "/nowhere/server.key")]
+    [InlineData(ServeSettings.CoreSecretFileVariable, "/nowhere/registrar.secret")]
     public void A_value_that_cannot_be_used_is_a_configuration_error(string variable, string value)
     {
         files.Environment[variable] = value;

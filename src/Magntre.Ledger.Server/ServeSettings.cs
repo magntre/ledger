@@ -16,6 +16,7 @@ internal sealed record ServeSettings(
     TlsServerProfile Tls,
     TokenVerifier Verifier,
     CoreKeyClient Core,
+    CoreRegistryClient Registry,
     string CoreAddress,
     string Issuer,
     string TargetName,
@@ -28,6 +29,7 @@ internal sealed record ServeSettings(
     public const string CallerCaVariable = "MAGNTRE_TLS_CALLER_CA";
     public const string CoreAddressVariable = "MAGNTRE_CORE_ADDRESS";
     public const string CoreCaVariable = "MAGNTRE_CORE_CA";
+    public const string CoreSecretFileVariable = "MAGNTRE_CORE_SECRET_FILE";
     public const string CoreIssuerVariable = "MAGNTRE_CORE_ISSUER";
     public const string TargetNameVariable = "MAGNTRE_TARGET_NAME";
 
@@ -44,6 +46,7 @@ internal sealed record ServeSettings(
         CallerCaVariable,
         CoreAddressVariable,
         CoreCaVariable,
+        CoreSecretFileVariable,
         CoreIssuerVariable,
         TargetNameVariable,
     ];
@@ -121,13 +124,16 @@ internal sealed record ServeSettings(
             throw Refused("certificate", $"{CertificateVariable}: {refusal.Message}");
         }
 
+        var secret = Secret(Value(CoreSecretFileVariable));
         var coreAddress = Value(CoreAddressVariable);
+        var (keys, registry) = CoreClients(coreAddress, coreAuthorities, secret, targetName);
         return new ServeSettings(
             database,
             listen,
             tls,
             verifier,
-            CoreClient(coreAddress, coreAuthorities),
+            keys,
+            registry,
             coreAddress,
             issuer,
             targetName,
@@ -141,7 +147,11 @@ internal sealed record ServeSettings(
             ? endpoint
             : throw Misconfigured($"{ListenVariable} must be an IP address and a port, such as 0.0.0.0:8443 or [::]:8443.");
 
-    private static CoreKeyClient CoreClient(string address, X509Certificate2Collection authorities)
+    private static (CoreKeyClient Keys, CoreRegistryClient Registry) CoreClients(
+        string address,
+        X509Certificate2Collection authorities,
+        CallerSecret secret,
+        string targetName)
     {
         var colon = address.LastIndexOf(':');
         if (colon > 0 && int.TryParse(address.AsSpan(colon + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var port))
@@ -152,7 +162,10 @@ internal sealed record ServeSettings(
             {
                 try
                 {
-                    return new CoreKeyClient(bracketed ? host[1..^1] : host, port, authorities);
+                    var name = bracketed ? host[1..^1] : host;
+                    return (
+                        new CoreKeyClient(name, port, authorities),
+                        new CoreRegistryClient(name, port, authorities, secret, targetName, LedgerScopes.All));
                 }
                 catch (ArgumentException)
                 {
@@ -161,6 +174,18 @@ internal sealed record ServeSettings(
         }
 
         throw Misconfigured($"{CoreAddressVariable} must be a host and a port, such as core.example:8443.");
+    }
+
+    private static CallerSecret Secret(string path)
+    {
+        var text = Read(
+            CoreSecretFileVariable,
+            path,
+            ~OwnerOnly,
+            () => Refused("secret", $"the file of {CoreSecretFileVariable} gives its group or others a permission. Leave it to its owner only (mode 600 or 400); for a mounted secret, set the mode of the mount."));
+        return CallerSecret.TryParse(text, out var secret)
+            ? secret
+            : throw Misconfigured($"{CoreSecretFileVariable} must hold a secret as the core's operator page makes one: 43 characters of base64url, with at most one newline after them.");
     }
 
     private static X509Certificate2Collection Authorities(string variable, string path) =>

@@ -24,9 +24,13 @@ public sealed class ServeHostTests : IDisposable
         log.Dispose();
     }
 
-    private WebApplication Build(ServeSettings settings, Func<CancellationToken, Task<string>>? fetchKeys = null) => ServeHost.Build(
+    private WebApplication Build(
+        ServeSettings settings,
+        Func<CancellationToken, Task<string>>? fetchKeys = null,
+        Func<CancellationToken, Task<IReadOnlyList<string>>>? register = null) => ServeHost.Build(
         settings,
         fetchKeys ?? (_ => Task.FromResult($$"""{"keys":[{{signer.Jwk}}]}""")),
+        register ?? (_ => Task.FromResult<IReadOnlyList<string>>([])),
         builder => builder.AddProvider(log).SetMinimumLevel(LogLevel.Information));
 
     private static async Task Until(Func<bool> met)
@@ -112,10 +116,23 @@ public sealed class ServeHostTests : IDisposable
     [Fact]
     public async Task A_core_that_is_down_does_not_stop_the_start_and_every_call_is_refused()
     {
-        await using var application = Build(files.Load(), _ => Task.FromException<string>(new IOException("down")));
+        await using var application = Build(
+            files.Load(),
+            _ => Task.FromException<string>(new IOException("down")),
+            _ => Task.FromException<IReadOnlyList<string>>(new IOException("down")));
         await application.StartAsync(TestContext.Current.CancellationToken);
+        await Until(() => log.Lines.Any(line => line.Text.Contains("registration of target audience", StringComparison.Ordinal)));
 
         Assert.Equal((14, "KEY_SET_UNAVAILABLE"), await CallAsync(new Uri(Assert.Single(application.Urls)), null));
+    }
+
+    [Fact]
+    public async Task The_server_registers_the_target_it_is_named_for()
+    {
+        await using var application = Build(files.Load());
+        await application.StartAsync(TestContext.Current.CancellationToken);
+
+        await Until(() => log.Lines.Any(line => line.Text.Contains("accepted the registration of target audience", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -192,9 +209,16 @@ public sealed class ServeHostTests : IDisposable
         files.Environment[ServeSettings.ListenVariable] = taken.LocalEndpoint.ToString();
         var settings = files.Load();
         var error = new StringWriter();
+        var registrations = 0;
+        var application = Build(settings, register: _ =>
+        {
+            Interlocked.Increment(ref registrations);
+            return Task.FromResult<IReadOnlyList<string>>([]);
+        });
 
-        var code = await ServeHost.RunAsync(Build(settings), settings, error, TestContext.Current.CancellationToken);
+        var code = await ServeHost.RunAsync(application, settings, error, TestContext.Current.CancellationToken);
 
+        Assert.Equal(0, registrations);
         Assert.Equal(CommandLine.Failed, code);
         Assert.StartsWith("failed: the server could not listen on", error.ToString(), StringComparison.Ordinal);
     }
