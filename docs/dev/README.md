@@ -88,14 +88,16 @@ the bytes and the commit come from one place, and move that file's `Commit` and 
 project file. Each file has its own. The build fails when a copy does not match its hash.
 
 `tests/Magntre.Sdk.Grpc.Tests` answers the calls with a stand-in core of its own, so CI neither
-builds nor needs the real one. Run the key set fetch against the real core by hand when a copy moves,
-or when `CoreKeyClient`, `CoreConnection` or the TLS rules change:
+builds nor needs the real one. Run the key set fetch and a registration against the real core by hand when a
+copy moves, or when `CoreKeyClient`, `CoreRegistryClient`, `CoreConnection`, `CallerSecret` or the TLS rules
+change:
 
 1. Build the core's image with `docker build` from a checkout of `magntre/core` at the newest
    `Commit` in the project file or newer, and name that commit in the pull request.
 2. In a Docker volume, make the certificates and the configuration that the core's operator page
    describes: `issuer` is `core.example`, the server certificate names `core`, and its CA's
-   certificate is `server-ca.pem`.
+   certificate is `server-ca.pem`. Its target is `ledger`, with the scopes of ADR 0030, registered by a
+   caller that authenticates with a secret, written to `registrar.secret`.
 3. Run the image on a Docker network of its own, with the name `core` and port 8443.
 4. Save the program below as `TestResults/probe/probe.cs` (git ignores the folder), then publish it
    and run it on that network:
@@ -104,7 +106,7 @@ or when `CoreKeyClient`, `CoreConnection` or the TLS rules change:
        docker run --rm --network <network> -v "$PWD/TestResults/probe/out":/probe:ro \
            -v <volume>:/pki:ro mcr.microsoft.com/dotnet/sdk:11.0 dotnet /probe/probe.dll
 
-   The run has passed when it prints `ready: True`. Otherwise it prints why each fetch failed.
+   The run has passed when it prints `registered` and `ready: True`. Otherwise it prints why each call failed.
 5. Passed or not, remove the container, the volume and the network.
 
 ```csharp
@@ -120,7 +122,17 @@ if (!OperatingSystem.IsLinux())
 }
 
 PlatformTls.Load();
-var client = new CoreKeyClient("core", 8443, [X509CertificateLoader.LoadCertificateFromFile("/pki/server-ca.pem")]);
+X509Certificate2Collection authorities = [X509CertificateLoader.LoadCertificateFromFile("/pki/server-ca.pem")];
+if (!CallerSecret.TryParse(File.ReadAllText("/pki/registrar.secret"), out var secret))
+{
+    return 1;
+}
+
+var registry = new CoreRegistryClient("core", 8443, authorities, secret, "ledger", [new TargetScope("read", [])]);
+var ignored = await registry.RegisterAsync(CancellationToken.None);
+Console.WriteLine($"registered, ignored scopes: {ignored.Count}");
+
+var client = new CoreKeyClient("core", 8443, authorities);
 var verifier = new RefreshingVerifier(
     new TokenVerifier("core.example", "ledger", TimeProvider.System),
     client.FetchAsync,

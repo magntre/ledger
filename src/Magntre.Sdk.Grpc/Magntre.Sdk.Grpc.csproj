@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <CoreProto Include="Protos\magntre\platform\v1\keys.proto" Commit="5e4c8c69a9b59da25e06aad5dad0555c05c63a79a8f030ff3ffb10987c5de761" Sha256="1d70c25d8b4fcd075b0021f93732d194a36d89b79807106d8fd979ba64cd5465" />
+    <CoreProto Include="Protos\magntre\platform\v1\registry.proto" Commit="6925b94376a0626802983b7a93f20c3eb7e4b9c5253267315964318030f03046" Sha256="3eb0692c6dc34c3d9f33e5aaf5563f8e8693b04f04e3cac55c32146938e6ac8c" />
     <Protobuf Include="@(CoreProto)" ProtoRoot="Protos" GrpcServices="Client" Access="Internal" />
   </ItemGroup>
 

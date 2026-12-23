@@ -45,9 +45,9 @@ public sealed class RefreshingVerifierTests : IDisposable
         draw.Value = drawn;
         await Start();
 
-        await RunFor(TimeSpan.FromSeconds(seconds) - Tick);
+        await clock.RunFor(TimeSpan.FromSeconds(seconds) - Tick);
         Assert.Equal(1, fetches);
-        await RunFor(Tick);
+        await clock.RunFor(Tick);
         Assert.Equal(2, fetches);
     }
 
@@ -69,7 +69,7 @@ public sealed class RefreshingVerifierTests : IDisposable
         core = working;
         await AssertNextFetchAfter(TimeSpan.FromSeconds(waits[^1]));
         core = Unreachable;
-        await RunFor(TimeSpan.FromSeconds(300 - (30 * drawn)));
+        await clock.RunFor(TimeSpan.FromSeconds(300 - (30 * drawn)));
         await AssertNextFetchAfter(TimeSpan.FromSeconds(waits[0]));
     }
 
@@ -83,7 +83,7 @@ public sealed class RefreshingVerifierTests : IDisposable
         await Start();
         core = () => Task.FromResult(jwks);
 
-        await RunFor(TimeSpan.FromMinutes(5));
+        await clock.RunFor(TimeSpan.FromMinutes(5));
 
         Assert.IsType<InvalidDataException>(await Failure());
         Assert.IsType<Accepted>(await Verify(first));
@@ -95,7 +95,7 @@ public sealed class RefreshingVerifierTests : IDisposable
         await Start();
         core = Unreachable;
 
-        await RunFor(TimeSpan.FromMinutes(10));
+        await clock.RunFor(TimeSpan.FromMinutes(10));
         Assert.IsType<IOException>(await Failure());
         Assert.True(verifier.IsReady);
         Assert.IsType<Accepted>(await Verify(first));
@@ -140,7 +140,7 @@ public sealed class RefreshingVerifierTests : IDisposable
         await Asleep();
 
         response = Gate();
-        await RunFor(TimeSpan.FromMinutes(5) - Tick);
+        await clock.RunFor(TimeSpan.FromMinutes(5) - Tick);
         clock.Advance(Tick);
         await Entered();
         var calls = new[] { Verify(second), Verify(second), Verify(second) };
@@ -192,7 +192,7 @@ public sealed class RefreshingVerifierTests : IDisposable
         core = Unreachable;
         response.SetResult(Jwks(first));
         Assert.False(verifier.IsReady);
-        await RunFor(TimeSpan.FromSeconds(1));
+        await clock.RunFor(TimeSpan.FromSeconds(1));
         Assert.Equal(2, fetches);
         Assert.False(verifier.IsReady);
         Assert.False(run.IsCompleted);
@@ -203,7 +203,7 @@ public sealed class RefreshingVerifierTests : IDisposable
     {
         draw.Value = 1;
         await Start();
-        await RunFor(TimeSpan.FromSeconds(5.5));
+        await clock.RunFor(TimeSpan.FromSeconds(5.5));
         core = Unreachable;
 
         Assert.Equal(RefusalReason.UnknownKey, Reason(await Verify(second)));
@@ -222,7 +222,7 @@ public sealed class RefreshingVerifierTests : IDisposable
         var result = await throwing.VerifyAsync(Token(second), Signer.Method, null, stop.Token);
         Assert.Equal(RefusalReason.UnknownKey, Reason(result));
 
-        await RunFor(TimeSpan.FromSeconds(1));
+        await clock.RunFor(TimeSpan.FromSeconds(1));
         Assert.Equal(3, fetches);
     }
 
@@ -306,23 +306,12 @@ public sealed class RefreshingVerifierTests : IDisposable
         await Asleep();
     }
 
-    private async Task RunFor(TimeSpan time)
-    {
-        var end = clock.GetTimestamp() + time.Ticks;
-        while (await Asleep() is var due && due <= end)
-        {
-            clock.Advance(TimeSpan.FromTicks(due - clock.GetTimestamp()));
-        }
-
-        clock.Advance(TimeSpan.FromTicks(end - clock.GetTimestamp()));
-    }
-
     private async Task AssertNextFetchAfter(TimeSpan wait)
     {
         var before = fetches;
-        await RunFor(wait - Tick);
+        await clock.RunFor(wait - Tick);
         Assert.Equal(before, fetches);
-        await RunFor(Tick);
+        await clock.RunFor(Tick);
         Assert.Equal(before + 1, fetches);
     }
 
@@ -334,11 +323,4 @@ public sealed class RefreshingVerifierTests : IDisposable
 
     private Task<Verification> Verify(Signer signer) =>
         verifier.VerifyAsync(Token(signer), Signer.Method, null, Test).AsTask();
-
-    private sealed class Draw : Random
-    {
-        public double Value { get; set; }
-
-        public override double NextDouble() => Value;
-    }
 }

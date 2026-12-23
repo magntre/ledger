@@ -125,8 +125,10 @@ public sealed class CoreKeyClientTests(StandInCore core) : IClassFixture<StandIn
         Assert.ThrowsAny<ArgumentException>(() => new CoreKeyClient(host, port, core.Authorities));
 
     [Fact]
-    public void TheClientIsAllThatTheProjectExports() =>
-        Assert.Equal([typeof(CoreKeyClient)], typeof(CoreKeyClient).Assembly.GetExportedTypes());
+    public void TheClientsAndWhatTheyTakeAreAllThatTheProjectExports() =>
+        Assert.Equal(
+            [typeof(CallerSecret), typeof(CoreKeyClient), typeof(CoreRegistryClient), typeof(TargetScope)],
+            typeof(CoreKeyClient).Assembly.GetExportedTypes().OrderBy(type => type.Name, StringComparer.Ordinal));
 
     private static Task<string> Fetch(CoreKeyClient client) => client.FetchAsync(TestContext.Current.CancellationToken);
 

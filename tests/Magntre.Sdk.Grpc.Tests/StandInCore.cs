@@ -29,6 +29,9 @@ public sealed class StandInCore : IAsyncLifetime
 
     public Func<CancellationToken, Task<string>> Answer { get; set; } = _ => Task.FromResult(string.Empty);
 
+    internal Func<RegisterRequest, ServerCallContext, Task<RegisterResponse>> Registry { get; set; } =
+        (_, _) => Task.FromResult(new RegisterResponse());
+
     public async ValueTask InitializeAsync()
     {
         var profile = new TlsServerProfile(
@@ -51,6 +54,7 @@ public sealed class StandInCore : IAsyncLifetime
         }));
         application = builder.Build();
         application.MapGrpcService<Keys>();
+        application.MapGrpcService<Targets>();
         await application.StartAsync();
         var bound = application.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
         Port = new Uri(bound.Addresses.Single()).Port;
@@ -68,5 +72,11 @@ public sealed class StandInCore : IAsyncLifetime
     {
         public override async Task<GetKeysResponse> GetKeys(GetKeysRequest request, ServerCallContext context) =>
             new() { Jwks = await core.Answer(context.CancellationToken) };
+    }
+
+    private sealed class Targets(StandInCore core) : RegistryService.RegistryServiceBase
+    {
+        public override Task<RegisterResponse> Register(RegisterRequest request, ServerCallContext context) =>
+            core.Registry(request, context);
     }
 }

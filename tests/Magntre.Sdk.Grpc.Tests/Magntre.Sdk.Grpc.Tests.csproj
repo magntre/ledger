@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <Protobuf Include="..\..\src\Magntre.Sdk.Grpc\Protos\magntre\platform\v1\keys.proto" ProtoRoot="..\..\src\Magntre.Sdk.Grpc\Protos" GrpcServices="Server" Access="Internal" />
+    <Protobuf Include="..\..\src\Magntre.Sdk.Grpc\Protos\magntre\platform\v1\registry.proto" ProtoRoot="..\..\src\Magntre.Sdk.Grpc\Protos" GrpcServices="Server" Access="Internal" />
   </ItemGroup>
 
   <ItemGroup>
