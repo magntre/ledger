@@ -1,0 +1,17 @@
+name: Feature request
+description: Something the ledger should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        The ledger does ledgers, a chart of accounts, an append-only journal, balances,
+        period locking, balance rules and idempotency keys. Anything else is another plugin.
+  - type: textarea
+    attributes:
+      label: The problem
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What you propose
