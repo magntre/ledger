@@ -117,8 +117,8 @@ public sealed class TokenVerifierTests : IDisposable
         Assert.Null(KeySet.Parse(jwks, 0));
 
     [Fact]
-    public void AKeySetWithNoKeyForTheVerifierIsNotUsable() =>
-        Assert.False(KeySet.Parse("""{"keys":[null,{"kty":"RSA"}]}""", clock.GetTimestamp())!.IsUsable(clock));
+    public void AKeySetWithNoKeyForTheVerifierFails() =>
+        Assert.Null(KeySet.Parse("""{"keys":[null,{"kty":"RSA"}]}""", clock.GetTimestamp()));
 
     [Theory]
     [InlineData("")]
