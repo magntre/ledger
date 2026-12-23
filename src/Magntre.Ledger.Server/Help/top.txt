@@ -1,10 +1,12 @@
-Magntre.Ledger.Server: the schema tools of the Magntre ledger.
+Magntre.Ledger.Server: the server of the Magntre ledger and its schema tools.
 
-usage: Magntre.Ledger.Server migrate
+usage: Magntre.Ledger.Server serve
+       Magntre.Ledger.Server migrate
        Magntre.Ledger.Server check
        Magntre.Ledger.Server --help
 
 commands:
+  serve    run the server
   migrate  apply the pending schema migrations as the migration role, then exit
   check    the server's start-up check, run on its own: confirm that this database fits this
            build, and change nothing

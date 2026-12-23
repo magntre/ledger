@@ -19,14 +19,7 @@ void Stop(PosixSignalContext context)
 using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Stop);
 using var hangup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, Stop);
 
-using var loggers = LoggerFactory.Create(builder => builder
-    .AddSimpleConsole(options =>
-    {
-        options.SingleLine = true;
-        options.UseUtcTimestamp = true;
-        options.TimestampFormat = "yyyy-MM-dd HH:mm:ss'Z' ";
-    })
-    .AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Warning));
+using var loggers = LoggerFactory.Create(ConsoleLogging.Configure);
 var logger = loggers.CreateLogger("Magntre.Ledger.Migrate");
 var checkLogger = loggers.CreateLogger("Magntre.Ledger.Check");
 
@@ -42,4 +35,6 @@ return await CommandLine.RunAsync(
     error: Console.Error,
     (request, token) => SchemaMigrator.MigrateAsync(request, logger, token),
     (request, token) => SchemaLock.CheckAsync(request, checkLogger, token),
+    (settings, token) => ServeHost.RunAsync(
+        ServeHost.Build(settings, settings.Core.FetchAsync, ConsoleLogging.Configure), settings, Console.Error, token),
     cancellation.Token);

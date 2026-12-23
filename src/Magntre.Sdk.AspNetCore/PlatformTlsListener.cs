@@ -9,6 +9,8 @@ namespace Magntre.Sdk.AspNetCore;
 [SupportedOSPlatform("linux")]
 public static class PlatformTlsListener
 {
+    public static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
+
     public static ListenOptions UsePlatformTls(this ListenOptions listener, TlsServerProfile profile)
     {
         ArgumentNullException.ThrowIfNull(listener);
@@ -17,6 +19,7 @@ public static class PlatformTlsListener
         listener.Protocols = HttpProtocols.Http2;
         listener.UseHttps(new TlsHandshakeCallbackOptions
         {
+            HandshakeTimeout = HandshakeTimeout,
             OnConnection = handshake =>
             {
                 var connection = profile.NewConnection();

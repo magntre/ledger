@@ -26,6 +26,7 @@ public sealed partial class HelpTests
             error,
             (_, _) => throw new InvalidOperationException("migrate must not run"),
             (_, _) => throw new InvalidOperationException("check must not run"),
+            (_, _) => throw new InvalidOperationException("serve must not run"),
             TestContext.Current.CancellationToken);
         return (code, output.ToString(), error.ToString());
     }
@@ -43,6 +44,7 @@ public sealed partial class HelpTests
             new StringWriter(),
             (_, _) => Task.FromResult(new MigrationResult(migrated, "message")),
             (_, _) => Task.FromResult(new SchemaLockResult(locked, "message")),
+            (_, _) => throw new InvalidOperationException("serve must not run"),
             TestContext.Current.CancellationToken);
 
     private static HashSet<int> ExitCodesOn(string page) =>
@@ -68,6 +70,7 @@ public sealed partial class HelpTests
         Assert.Contains("commands:", output, StringComparison.Ordinal);
         Assert.Contains("  migrate  ", output, StringComparison.Ordinal);
         Assert.Contains("  check    ", output, StringComparison.Ordinal);
+        Assert.Contains("  serve    ", output, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -75,6 +78,7 @@ public sealed partial class HelpTests
     [InlineData("migrate", "-h")]
     [InlineData("check", "--help")]
     [InlineData("check", "-h")]
+    [InlineData("serve", "--help")]
     public async Task A_command_page_is_printed_to_standard_output_and_exits_zero(string command, string flag)
     {
         var (code, output, error) = await RunAsync([command, flag], Empty);
@@ -229,7 +233,7 @@ public sealed partial class HelpTests
             .Select(field => (int)field.GetRawConstantValue()!)
             .ToHashSet();
 
-        Assert.Equal(codes, ExitCodesOn(HelpPages.Migrate).Union(ExitCodesOn(HelpPages.Check)).ToHashSet());
+        Assert.Equal(codes, ExitCodesOn(HelpPages.Migrate).Union(ExitCodesOn(HelpPages.Check)).Union(ExitCodesOn(HelpPages.Serve)).ToHashSet());
     }
 
     [Fact]
@@ -237,8 +241,8 @@ public sealed partial class HelpTests
     {
         var embedded = typeof(HelpPages).Assembly.GetManifestResourceNames().Where(name => name.StartsWith("Help/", StringComparison.Ordinal));
 
-        Assert.Equal(["Help/check.txt", "Help/migrate.txt", "Help/top.txt", "Help/usage.txt"], embedded.Order(StringComparer.Ordinal));
-        foreach (var page in new[] { HelpPages.Usage, HelpPages.Top, HelpPages.Migrate, HelpPages.Check })
+        Assert.Equal(["Help/check.txt", "Help/migrate.txt", "Help/serve.txt", "Help/top.txt", "Help/usage.txt"], embedded.Order(StringComparer.Ordinal));
+        foreach (var page in new[] { HelpPages.Usage, HelpPages.Top, HelpPages.Migrate, HelpPages.Check, HelpPages.Serve })
         {
             Assert.DoesNotContain("{{", page, StringComparison.Ordinal);
         }
@@ -254,7 +258,7 @@ public sealed partial class HelpTests
     }
 
     [Theory]
-    [InlineData("serve")]
+    [InlineData("start")]
     [InlineData("top", "--help")]
     [InlineData("--help", "migrate")]
     [InlineData("help", "migrate")]

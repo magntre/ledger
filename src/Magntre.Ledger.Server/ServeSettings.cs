@@ -32,6 +32,7 @@ internal sealed record ServeSettings(
     public const string TargetNameVariable = "MAGNTRE_TARGET_NAME";
 
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+    private const UnixFileMode WritableByOthers = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
 
     public static readonly IReadOnlyList<string> Variables =
     [
@@ -99,16 +100,17 @@ internal sealed record ServeSettings(
             throw Misconfigured($"{rejected} must be 1 to 128 printable ASCII characters without spaces.");
         }
 
-        var serverAuthorities = Certificates(ServerCaVariable, Value(ServerCaVariable));
-        var callerAuthorities = Certificates(CallerCaVariable, Value(CallerCaVariable));
-        var coreAuthorities = Certificates(CoreCaVariable, Value(CoreCaVariable));
+        var serverAuthorities = Authorities(ServerCaVariable, Value(ServerCaVariable));
+        var callerAuthorities = Authorities(CallerCaVariable, Value(CallerCaVariable));
+        var coreAuthorities = Authorities(CoreCaVariable, Value(CoreCaVariable));
         RequireSeparate(
             (ServerCaVariable, serverAuthorities),
             (CallerCaVariable, callerAuthorities),
             (CoreCaVariable, coreAuthorities));
 
-        var chain = Certificates(CertificateVariable, Value(CertificateVariable));
-        var certificate = WithKey(Value(CertificateVariable), Value(KeyVariable));
+        var serverPem = Read(CertificateVariable, Value(CertificateVariable));
+        var chain = Certificates(CertificateVariable, serverPem);
+        var certificate = WithKey(serverPem, Value(KeyVariable));
         TlsServerProfile tls;
         try
         {
@@ -161,14 +163,21 @@ internal sealed record ServeSettings(
         throw Misconfigured($"{CoreAddressVariable} must be a host and a port, such as core.example:8443.");
     }
 
-    private static X509Certificate2Collection Certificates(string variable, string path)
+    private static X509Certificate2Collection Authorities(string variable, string path) =>
+        Certificates(variable, Read(
+            variable,
+            path,
+            WritableByOthers,
+            () => Refused("certificate", $"the file of {variable} can be written by its group or others, who could add an authority to it. Remove that permission (chmod go-w).")));
+
+    private static X509Certificate2Collection Certificates(string variable, string pem)
     {
         var certificates = new X509Certificate2Collection();
         try
         {
-            certificates.ImportFromPemFile(path);
+            certificates.ImportFromPem(pem);
         }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or CryptographicException)
+        catch (CryptographicException failure)
         {
             throw Misconfigured($"{variable} cannot be read: {failure.Message}");
         }
@@ -178,27 +187,32 @@ internal sealed record ServeSettings(
             : throw Misconfigured($"{variable} holds no PEM certificate.");
     }
 
-    private static X509Certificate2 WithKey(string certificatePath, string keyPath)
+    private static string Read(string variable, string path, UnixFileMode forbidden = UnixFileMode.None, Func<Rejection>? refusal = null)
     {
-        string certificate;
-        string key;
         try
         {
-            using var handle = File.OpenHandle(keyPath);
-            if ((File.GetUnixFileMode(handle) & ~OwnerOnly) != 0)
+            using var handle = File.OpenHandle(path);
+            if (refusal is not null && (File.GetUnixFileMode(handle) & forbidden) != 0)
             {
-                throw Refused("key", $"the file of {KeyVariable} gives its group or others a permission. Leave it to its owner only (mode 600 or 400); for a mounted secret, set the mode of the mount.");
+                throw refusal();
             }
 
             using var reader = new StreamReader(new FileStream(handle, FileAccess.Read));
-            key = reader.ReadToEnd();
-            certificate = File.ReadAllText(certificatePath);
+            return reader.ReadToEnd();
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {
-            throw Misconfigured($"{KeyVariable} cannot be read: {failure.Message}");
+            throw Misconfigured($"{variable} cannot be read: {failure.Message}");
         }
+    }
 
+    private static X509Certificate2 WithKey(string certificate, string keyPath)
+    {
+        var key = Read(
+            KeyVariable,
+            keyPath,
+            ~OwnerOnly,
+            () => Refused("key", $"the file of {KeyVariable} gives its group or others a permission. Leave it to its owner only (mode 600 or 400); for a mounted secret, set the mode of the mount."));
         try
         {
             return X509Certificate2.CreateFromPem(certificate, key);

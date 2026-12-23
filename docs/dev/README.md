@@ -77,7 +77,7 @@ check refuses it, so no other test in that project may depend on the group. Weak
 `Magntre.Ledger.Server` calls it from a module initializer too (`TlsStartup`), so its test process
 is restricted as soon as a test touches the server. `DatabaseTlsTests` runs `check` against a
 loopback listener and reads the groups in the ClientHello, with no Postgres. When the load fails,
-`migrate` and `check` are refused before they connect. `ServerProcessTests` shows that for the
+`serve`, `migrate` and `check` are refused before they connect. `ServerProcessTests` shows that for the
 built program, run as a process with an OpenSSL configuration that leaves it no cipher.
 
 ## Calls to the platform core
@@ -243,8 +243,7 @@ docs repository's validator is the authority if the two differ.
 
 ## Running migrate
 
-The server project is the one executable, and `migrate` is its only command so
-far. Against the throwaway development database it needs a role and a database
+The server project is the one executable. Against the throwaway development database it needs a role and a database
 that follow ADR 0007: run the statements that `migrate --help` prints, with your
 database name in place of `<database>`, for example through `docker compose -f compose.yaml exec postgres psql -U postgres`
 (the tests may have created the role already). The `dotnet-db` service passes
@@ -285,6 +284,19 @@ The `dotnet-db` service passes `MAGNTRE_SERVER_CONNECTION` through from the host
 environment, as it does the migration variables, so a `check` run with
 `MAGNTRE_MIGRATOR_CONNECTION` exported is refused. The exit codes are in the help
 (`check --help`) and in ADR 0007.
+
+## Running serve
+
+`serve` needs a database that passes `check`, a platform core, and certificates from the three certificate
+authorities of the platform. Its variables, files and exit codes are in the help (`serve --help`) and in ADR 0029.
+
+Its tests run without any of them. `ServeCommandTests` goes through the command line with a fake database check
+and a fake host. `ServeHostTests` starts the real host on a port of its own, with certificates made by the test
+and a stand-in for the key set fetch.
+
+Run it by hand against the core when the host, its limits or `CoreKeyClient` change: the core and its
+certificates as under Calls to the platform core, with a second CA for the ledger's certificate, and a PostgreSQL
+with the roles, the database and `migrate` run.
 
 ## Build policy
 

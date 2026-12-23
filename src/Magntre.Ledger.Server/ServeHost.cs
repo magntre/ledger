@@ -1,0 +1,89 @@
+using Magntre.Sdk.AspNetCore;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace Magntre.Ledger.Server;
+
+internal static class ServeHost
+{
+    public const int MaxConnections = 256;
+    public const int MaxStreamsPerConnection = 100;
+    public const int MaxHeaderBytes = 16 * 1024;
+    public const int MaxBodyBytes = 64 * 1024;
+    public static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(130);
+    public static readonly TimeSpan HeadersTimeout = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan DrainTimeout = TimeSpan.FromSeconds(5);
+
+    public static WebApplication Build(
+        ServeSettings settings,
+        Func<CancellationToken, Task<string>> fetchKeys,
+        Action<ILoggingBuilder> logging)
+    {
+        var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
+        logging(builder.Logging);
+        builder.Services.AddSingleton<IHostLifetime, StoppedByCaller>();
+        builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = DrainTimeout);
+        builder.Services.AddPlatformTokens(settings.Verifier, fetchKeys);
+        builder.WebHost.UseKestrelCore().ConfigureKestrel(kestrel =>
+        {
+            kestrel.AddServerHeader = false;
+            kestrel.Limits.MaxConcurrentConnections = MaxConnections;
+            kestrel.Limits.MaxRequestHeadersTotalSize = MaxHeaderBytes;
+            kestrel.Limits.MaxRequestBodySize = MaxBodyBytes;
+            kestrel.Limits.KeepAliveTimeout = IdleTimeout;
+            kestrel.Limits.RequestHeadersTimeout = HeadersTimeout;
+            kestrel.Limits.Http2.MaxStreamsPerConnection = MaxStreamsPerConnection;
+            kestrel.Limits.Http2.MaxRequestHeaderFieldSize = MaxHeaderBytes;
+            kestrel.Listen(settings.Listen, listener => listener.UsePlatformTls(settings.Tls));
+        });
+        var application = builder.Build();
+        application.UsePlatformTokens();
+        return application;
+    }
+
+    public static async Task<int> RunAsync(
+        WebApplication application,
+        ServeSettings settings,
+        TextWriter error,
+        CancellationToken cancellationToken)
+    {
+        await using (application)
+        {
+            try
+            {
+                await application.StartAsync(cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return CommandLine.Done;
+            }
+            catch (Exception failure)
+            {
+                error.WriteLine($"failed: the server could not listen on {settings.Listen}: {failure.Message}");
+                return CommandLine.Failed;
+            }
+
+            var logger = application.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Magntre.Ledger.Serve");
+            var address = application.Urls.First();
+            ServeLog.Listening(
+                logger,
+                address,
+                settings.CoreAddress,
+                settings.Issuer,
+                settings.TargetName,
+                settings.CertificateEnds);
+            await application.WaitForShutdownAsync(cancellationToken);
+            return cancellationToken.IsCancellationRequested ? CommandLine.Done : CommandLine.Failed;
+        }
+    }
+
+    private sealed class StoppedByCaller : IHostLifetime
+    {
+        public Task WaitForStartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+}

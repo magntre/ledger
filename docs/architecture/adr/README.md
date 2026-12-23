@@ -53,3 +53,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0026](0026-the-tls-group-is-restricted-for-the-whole-process-by-openssl-configuration.md): The TLS group is restricted for the whole process by OpenSSL configuration
 - [0027](0027-the-sdk-calls-the-platform-core-with-grpc-dotnet-from-a-project-of-its-own.md): The SDK calls the platform core with grpc-dotnet, from a project of its own
 - [0028](0028-an-incoming-call-is-checked-by-middleware-and-refusal-log-lines-are-limited.md): An incoming call is checked by middleware, and refusal log lines are limited
+- [0029](0029-serve-opens-one-tls-listener-after-the-start-up-check-with-fixed-limits.md): `serve` opens one TLS listener after the start-up check, with fixed limits

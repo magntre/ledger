@@ -1,0 +1,65 @@
+usage: Magntre.Ledger.Server serve
+
+Runs the ledger server. It serves no gRPC method yet: a call with a valid token from the platform
+core is refused as METHOD_NOT_LISTED.
+
+It starts in this order and stops at the first step that fails:
+
+  1. it applies the TLS rules and refuses any {{migrator-prefix}}* variable that is set and not blank;
+  2. it reads its environment and its files;
+  3. it makes the start-up check of the database, the same as check;
+  4. it listens, and fetches the core's key set. A core that is down does not stop the start.
+
+While the server holds no key set it refuses every call as KEY_SET_UNAVAILABLE: until the first
+fetch, and again when it has not fetched one for 10 minutes. A refused call has the gRPC status
+and, in magntre-token-reason, the reason that the core's token specification gives.
+
+It listens on one port, for TLS 1.3 only, with the key exchange group MLKEM1024 and ML-DSA-87
+certificates, and checks a token on every request. A caller may present a certificate, and a token
+bound to one passes only on a connection with it. The port must not be reachable from untrusted
+hosts: whoever can reach it can use up all its connections.
+
+environment, all required but the last. Files are PEM:
+  {{server-connection}}
+      connection string of the server role, with the same rules as for check
+  {{listen}}
+      IP address and port to listen on, such as 0.0.0.0:8443 or [::]:8443
+  {{certificate}}
+      file with the server certificate, then the certificates that issued it
+  {{key}}
+      file with its private key, not encrypted. Its group and others must have no permission on it.
+  {{server-ca}}
+      file with the certificate authority of plugin server certificates
+  {{caller-ca}}
+      file with the certificate authority of caller certificates
+  {{core-address}}
+      host and port of the platform core, such as core.example:8443
+  {{core-ca}}
+      file with the certificate authority of the core's server certificate
+  {{core-issuer}}
+      the issuer that the core puts in its tokens
+  {{target-name}}
+      the name the core has for this ledger, which a token must be for
+  {{insecure-variable}}
+      optional, for the database connection, as for check
+
+The files of the three certificate authorities must not be writable by their group or others.
+Protect their directories too: whoever can replace a file decides whom the server trusts.
+The authorities must be separate: a certificate in one of these files must not
+be, or be issued by, a certificate in another. The server certificate must chain to
+{{server-ca}}, have an ML-DSA-87 key and signature, be within its dates, not be a CA
+certificate and have server authentication as its only extended key usage. A warning is printed
+at start when it ends within {{warning-days}} days. A change to a variable or a file takes a restart.
+
+Limits: {{max-connections}} connections, {{max-streams}} streams a connection, {{max-header-kib}} KiB of request headers,
+{{max-body-kib}} KiB of request body, {{handshake-seconds}} seconds for the TLS handshake, {{headers-seconds}} seconds to send request
+headers and {{idle-seconds}} seconds idle.
+
+Ctrl-C, SIGTERM or SIGHUP stops it, giving calls in progress {{drain-seconds}} seconds. A second one ends the
+process at once with the system's signal status.
+
+The log goes to standard output. Warnings, usage, errors, refusals and the failure text go to
+standard error.
+
+exit codes:
+{{exit-codes}}

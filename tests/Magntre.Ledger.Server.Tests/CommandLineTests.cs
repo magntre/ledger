@@ -26,6 +26,9 @@ public sealed class CommandLineTests
     private static readonly Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>> NoCheck =
         (_, _) => throw new InvalidOperationException("check must not run");
 
+    private static readonly Func<ServeSettings, CancellationToken, Task<int>> NoServe =
+        (_, _) => throw new InvalidOperationException("serve must not run");
+
     private static async Task<(int Code, string Output)> RunAsync(
         string[] args,
         IReadOnlyDictionary<string, string?> environment,
@@ -33,7 +36,7 @@ public sealed class CommandLineTests
         Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>>? check = null)
     {
         var error = new StringWriter();
-        var code = await CommandLine.RunAsync(args, environment, null, new StringWriter(), error, migrate, check ?? NoCheck, TestContext.Current.CancellationToken);
+        var code = await CommandLine.RunAsync(args, environment, null, new StringWriter(), error, migrate, check ?? NoCheck, NoServe, TestContext.Current.CancellationToken);
         return (code, error.ToString());
     }
 
@@ -81,7 +84,7 @@ public sealed class CommandLineTests
 
     [Theory]
     [InlineData]
-    [InlineData("serve")]
+    [InlineData("start")]
     [InlineData("migrate", "extra")]
     public async Task Other_arguments_print_usage_and_never_run_the_migration(params string[] args)
     {
@@ -90,7 +93,8 @@ public sealed class CommandLineTests
         var (code, output) = await RunAsync(args, Environment(), Returning(MigrationOutcome.Done, seen: _ => ran = true));
 
         Assert.Equal(2, code);
-        Assert.Contains("usage: Magntre.Ledger.Server migrate", output, StringComparison.Ordinal);
+        Assert.Contains("usage: Magntre.Ledger.Server serve", output, StringComparison.Ordinal);
+        Assert.Contains("Magntre.Ledger.Server migrate", output, StringComparison.Ordinal);
         Assert.Contains("Magntre.Ledger.Server check", output, StringComparison.Ordinal);
         Assert.Contains("--help", output, StringComparison.Ordinal);
         Assert.False(ran);
@@ -189,6 +193,7 @@ public sealed class CommandLineTests
                 return Task.FromResult(new MigrationResult(MigrationOutcome.Done, ""));
             },
             NoCheck,
+            NoServe,
             source.Token);
 
         Assert.Equal(source.Token, received);
@@ -343,7 +348,7 @@ public sealed class CommandLineTests
         var environment = command == "migrate" ? Environment() : ServerEnvironment();
         var error = new StringWriter();
 
-        var code = await CommandLine.RunAsync([command], environment, "the refusal", new StringWriter(), error, NoMigration, NoCheck, TestContext.Current.CancellationToken);
+        var code = await CommandLine.RunAsync([command], environment, "the refusal", new StringWriter(), error, NoMigration, NoCheck, NoServe, TestContext.Current.CancellationToken);
 
         Assert.Equal(3, code);
         Assert.Equal("the refusal" + System.Environment.NewLine, error.ToString());
@@ -357,7 +362,7 @@ public sealed class CommandLineTests
     {
         var error = new StringWriter();
 
-        var code = await CommandLine.RunAsync(args, ServerEnvironment(), "the refusal", new StringWriter(), error, NoMigration, NoCheck, TestContext.Current.CancellationToken);
+        var code = await CommandLine.RunAsync(args, ServerEnvironment(), "the refusal", new StringWriter(), error, NoMigration, NoCheck, NoServe, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, code);
         Assert.Equal("", error.ToString());

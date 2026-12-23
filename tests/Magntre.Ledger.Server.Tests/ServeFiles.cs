@@ -34,6 +34,7 @@ internal sealed class ServeFiles : IDisposable
     {
         var path = Path.Combine(folder.FullName, name);
         File.WriteAllText(path, text);
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
         return path;
     }
 
