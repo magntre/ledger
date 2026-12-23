@@ -14,6 +14,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Magntre.Sdk.Tokens.Tests\TestCertificates.cs" />
+    <Using Include="Magntre.Sdk.Tokens" />
+    <Using Include="Magntre.Sdk.Tokens.Tests" />
     <Using Include="Xunit" />
     <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
       <_Parameter1>linux</_Parameter1>

@@ -66,6 +66,9 @@ Transitive packages of the gRPC packages (all checked in the `.nuspec`):
 |---|---|---|
 | `Grpc.Core.Api`, `Grpc.Net.Common` | 2.85.0 | Apache-2.0 |
 
+The server ships `Grpc.Net.Client`, `Google.Protobuf` and the two packages above, through the SDK projects it
+references.
+
 Transitive packages of `Microsoft.EntityFrameworkCore.Design`, which never reach the server or the other projects (all checked in the `.nuspec`):
 
 | Package | Version | License |

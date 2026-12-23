@@ -1,0 +1,253 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using Magntre.Ledger.Persistence;
+using Magntre.Sdk.Grpc;
+using Magntre.Sdk.Tokens;
+
+namespace Magntre.Ledger.Server;
+
+internal sealed record ServeSettings(
+    SchemaLockRequest Database,
+    IPEndPoint Listen,
+    TlsServerProfile Tls,
+    TokenVerifier Verifier,
+    CoreKeyClient Core,
+    string CoreAddress,
+    string Issuer,
+    string TargetName,
+    DateTime CertificateEnds)
+{
+    public const string ListenVariable = "MAGNTRE_LISTEN";
+    public const string CertificateVariable = "MAGNTRE_TLS_CERTIFICATE";
+    public const string KeyVariable = "MAGNTRE_TLS_KEY";
+    public const string ServerCaVariable = "MAGNTRE_TLS_SERVER_CA";
+    public const string CallerCaVariable = "MAGNTRE_TLS_CALLER_CA";
+    public const string CoreAddressVariable = "MAGNTRE_CORE_ADDRESS";
+    public const string CoreCaVariable = "MAGNTRE_CORE_CA";
+    public const string CoreIssuerVariable = "MAGNTRE_CORE_ISSUER";
+    public const string TargetNameVariable = "MAGNTRE_TARGET_NAME";
+
+    private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
+    public static readonly IReadOnlyList<string> Variables =
+    [
+        SchemaLockRequest.ConnectionVariable,
+        ListenVariable,
+        CertificateVariable,
+        KeyVariable,
+        ServerCaVariable,
+        CallerCaVariable,
+        CoreAddressVariable,
+        CoreCaVariable,
+        CoreIssuerVariable,
+        TargetNameVariable,
+    ];
+
+    public static bool TryLoad(
+        IReadOnlyDictionary<string, string?> environment,
+        bool allowInsecure,
+        [NotNullWhen(true)] out ServeSettings? settings,
+        out int code,
+        [NotNullWhen(false)] out string? problem)
+    {
+        try
+        {
+            settings = Load(environment, allowInsecure);
+            code = CommandLine.Done;
+            problem = null;
+            return true;
+        }
+        catch (Rejection rejection)
+        {
+            settings = null;
+            code = rejection.Code;
+            problem = rejection.Message;
+            return false;
+        }
+    }
+
+    private static ServeSettings Load(IReadOnlyDictionary<string, string?> environment, bool allowInsecure)
+    {
+        var missing = Variables.Where(name => string.IsNullOrWhiteSpace(environment.GetValueOrDefault(name))).ToList();
+        if (missing.Count > 0)
+        {
+            throw Misconfigured($"not set: {string.Join(", ", missing)}.");
+        }
+
+        string Value(string name) => environment[name]!;
+
+        if (!SchemaLockRequest.TryParse(Value(SchemaLockRequest.ConnectionVariable), allowInsecure, out var database, out var problem))
+        {
+            throw Misconfigured(problem);
+        }
+
+        var listen = ParseListen(Value(ListenVariable));
+        var issuer = Value(CoreIssuerVariable);
+        var targetName = Value(TargetNameVariable);
+        TokenVerifier verifier;
+        try
+        {
+            verifier = new TokenVerifier(issuer, targetName, TimeProvider.System);
+        }
+        catch (ArgumentException failure)
+        {
+            var rejected = failure.ParamName == "issuer" ? CoreIssuerVariable : TargetNameVariable;
+            throw Misconfigured($"{rejected} must be 1 to 128 printable ASCII characters without spaces.");
+        }
+
+        var serverAuthorities = Certificates(ServerCaVariable, Value(ServerCaVariable));
+        var callerAuthorities = Certificates(CallerCaVariable, Value(CallerCaVariable));
+        var coreAuthorities = Certificates(CoreCaVariable, Value(CoreCaVariable));
+        RequireSeparate(
+            (ServerCaVariable, serverAuthorities),
+            (CallerCaVariable, callerAuthorities),
+            (CoreCaVariable, coreAuthorities));
+
+        var chain = Certificates(CertificateVariable, Value(CertificateVariable));
+        var certificate = WithKey(Value(CertificateVariable), Value(KeyVariable));
+        TlsServerProfile tls;
+        try
+        {
+            tls = new TlsServerProfile(certificate, serverAuthorities, callerAuthorities, [.. chain.Skip(1)]);
+        }
+        catch (ArgumentException refusal)
+        {
+            throw Refused("certificate", $"{CertificateVariable}: {refusal.Message}");
+        }
+
+        var coreAddress = Value(CoreAddressVariable);
+        return new ServeSettings(
+            database,
+            listen,
+            tls,
+            verifier,
+            CoreClient(coreAddress, coreAuthorities),
+            coreAddress,
+            issuer,
+            targetName,
+            certificate.NotAfter.ToUniversalTime());
+    }
+
+    private static IPEndPoint ParseListen(string value) =>
+        IPEndPoint.TryParse(value, out var endpoint)
+        && value.EndsWith(string.Create(CultureInfo.InvariantCulture, $":{endpoint.Port}"), StringComparison.Ordinal)
+        && (endpoint.AddressFamily == AddressFamily.InterNetwork || value.StartsWith('['))
+            ? endpoint
+            : throw Misconfigured($"{ListenVariable} must be an IP address and a port, such as 0.0.0.0:8443 or [::]:8443.");
+
+    private static CoreKeyClient CoreClient(string address, X509Certificate2Collection authorities)
+    {
+        var colon = address.LastIndexOf(':');
+        if (colon > 0 && int.TryParse(address.AsSpan(colon + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var port))
+        {
+            var host = address[..colon];
+            var bracketed = host is ['[', .., ']'];
+            if (bracketed || !host.Contains(':', StringComparison.Ordinal))
+            {
+                try
+                {
+                    return new CoreKeyClient(bracketed ? host[1..^1] : host, port, authorities);
+                }
+                catch (ArgumentException)
+                {
+                }
+            }
+        }
+
+        throw Misconfigured($"{CoreAddressVariable} must be a host and a port, such as core.example:8443.");
+    }
+
+    private static X509Certificate2Collection Certificates(string variable, string path)
+    {
+        var certificates = new X509Certificate2Collection();
+        try
+        {
+            certificates.ImportFromPemFile(path);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            throw Misconfigured($"{variable} cannot be read: {failure.Message}");
+        }
+
+        return certificates.Count > 0
+            ? certificates
+            : throw Misconfigured($"{variable} holds no PEM certificate.");
+    }
+
+    private static X509Certificate2 WithKey(string certificatePath, string keyPath)
+    {
+        string certificate;
+        string key;
+        try
+        {
+            using var handle = File.OpenHandle(keyPath);
+            if ((File.GetUnixFileMode(handle) & ~OwnerOnly) != 0)
+            {
+                throw Refused("key", $"the file of {KeyVariable} gives its group or others a permission. Leave it to its owner only (mode 600 or 400); for a mounted secret, set the mode of the mount.");
+            }
+
+            using var reader = new StreamReader(new FileStream(handle, FileAccess.Read));
+            key = reader.ReadToEnd();
+            certificate = File.ReadAllText(certificatePath);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            throw Misconfigured($"{KeyVariable} cannot be read: {failure.Message}");
+        }
+
+        try
+        {
+            return X509Certificate2.CreateFromPem(certificate, key);
+        }
+        catch (Exception failure) when (failure is CryptographicException or ArgumentException)
+        {
+            throw Refused("key", $"{KeyVariable} must be the private key of the first certificate of {CertificateVariable}, in PEM and not encrypted: {failure.Message}");
+        }
+    }
+
+    private static void RequireSeparate(params (string Variable, X509Certificate2Collection Certificates)[] files)
+    {
+        foreach (var (variable, certificates) in files)
+        {
+            foreach (var (other, authorities) in files.Where(file => file.Variable != variable))
+            {
+                if (certificates.Any(certificate => authorities.Any(authority => IsOrIsIssuedBy(certificate, authority))))
+                {
+                    throw Refused("certificate", $"{variable} holds a certificate that is, or is issued by, one in {other}. The platform keeps separate certificate authorities for server certificates, callers and the core.");
+                }
+            }
+        }
+    }
+
+    private static bool IsOrIsIssuedBy(X509Certificate2 certificate, X509Certificate2 authority)
+    {
+        if (certificate.RawDataMemory.Span.SequenceEqual(authority.RawDataMemory.Span))
+        {
+            return true;
+        }
+
+        using var chain = new X509Chain();
+        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        chain.ChainPolicy.CustomTrustStore.Add(authority);
+        chain.ChainPolicy.ExtraStore.Add(authority);
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.DisableCertificateDownloads = true;
+        chain.Build(certificate);
+        return chain.ChainElements is [var leaf, var issuer, ..]
+            && issuer.Certificate.RawDataMemory.Span.SequenceEqual(authority.RawDataMemory.Span)
+            && leaf.ChainElementStatus.All(status => status.Status != X509ChainStatusFlags.NotSignatureValid);
+    }
+
+    private static Rejection Misconfigured(string problem) => new(CommandLine.Usage, problem);
+
+    private static Rejection Refused(string kind, string reason) => new(CommandLine.Refused, $"refused ({kind}): {reason}");
+
+    private sealed class Rejection(int code, string message) : Exception(message)
+    {
+        public int Code { get; } = code;
+    }
+}

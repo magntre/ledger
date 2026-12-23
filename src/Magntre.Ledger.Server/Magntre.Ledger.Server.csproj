@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Magntre.Ledger.Persistence\Magntre.Ledger.Persistence.csproj" />
+    <ProjectReference Include="..\Magntre.Sdk.Grpc\Magntre.Sdk.Grpc.csproj" />
     <ProjectReference Include="..\Magntre.Sdk.Tokens\Magntre.Sdk.Tokens.csproj" />
   </ItemGroup>
 

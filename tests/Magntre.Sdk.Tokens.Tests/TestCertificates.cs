@@ -38,8 +38,8 @@ internal sealed record TestCertificate(X509Certificate2 Certificate, TestKey Key
     public const string Client = "1.3.6.1.5.5.7.3.2";
     public const string Server = "1.3.6.1.5.5.7.3.1";
 
-    public static TestCertificate Root(TestKey? key = null) =>
-        Create("root", key ?? TestKey.MlDsa87(), null, [Authority()], 0);
+    public static TestCertificate Root(TestKey? key = null, string? name = null) =>
+        Create("root", key ?? TestKey.MlDsa87(), null, [Authority()], 0, commonName: name);
 
     public TestCertificate Intermediate(TestKey? key = null, int shiftedByDays = 0) =>
         Create("intermediate", key ?? TestKey.MlDsa87(), this, [Authority()], shiftedByDays);
@@ -52,11 +52,11 @@ internal sealed record TestCertificate(X509Certificate2 Certificate, TestKey Key
     public TestCertificate CallerShiftedByDays(int days) =>
         Create("caller", TestKey.MlDsa87(), this, [Usage(Client)], days);
 
-    public TestCertificate Listener(TestKey? key = null, string usage = Server, int shiftedByDays = 0)
+    public TestCertificate Listener(TestKey? key = null, string usage = Server, int shiftedByDays = 0, int endsInDays = 1)
     {
         var names = new SubjectAlternativeNameBuilder();
         names.AddDnsName("localhost");
-        return Create("server", key ?? TestKey.MlDsa87(), this, [Usage(usage), names.Build()], shiftedByDays);
+        return Create("server", key ?? TestKey.MlDsa87(), this, [Usage(usage), names.Build()], shiftedByDays, endsInDays);
     }
 
     public X509Certificate2 WithPrivateKey() => Key.Attach(Certificate);
@@ -71,10 +71,12 @@ internal sealed record TestCertificate(X509Certificate2 Certificate, TestKey Key
         TestKey key,
         TestCertificate? issuer,
         X509Extension[] extensions,
-        int shiftedByDays)
+        int shiftedByDays,
+        int endsInDays = 1,
+        string? commonName = null)
     {
         var signing = issuer?.Key ?? key;
-        var subject = new X500DistinguishedName($"CN={name} {Guid.NewGuid()}");
+        var subject = new X500DistinguishedName($"CN={commonName ?? $"{name} {Guid.NewGuid()}"}");
         var request = new CertificateRequest(subject, key.Signing.PublicKey, signing.Hash);
         foreach (var extension in extensions)
         {
@@ -86,7 +88,7 @@ internal sealed record TestCertificate(X509Certificate2 Certificate, TestKey Key
             issuer?.Certificate.SubjectName ?? subject,
             signing.Signing,
             now.AddDays(issuer is null ? -100 : -1),
-            now.AddDays(issuer is null ? 100 : 1),
+            now.AddDays(issuer is null ? 100 : endsInDays),
             RandomNumberGenerator.GetBytes(16));
         return new TestCertificate(certificate, key);
     }
