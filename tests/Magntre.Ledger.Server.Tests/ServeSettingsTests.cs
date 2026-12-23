@@ -1,0 +1,206 @@
+using Magntre.Ledger.Persistence;
+
+namespace Magntre.Ledger.Server.Tests;
+
+public sealed class ServeSettingsTests : IDisposable
+{
+    private readonly ServeFiles files = new();
+
+    public void Dispose() => files.Dispose();
+
+    private void Refused(int expected, params string[] phrases)
+    {
+        Assert.False(ServeSettings.TryLoad(files.Environment, false, out var settings, out var code, out var problem));
+
+        Assert.Null(settings);
+        Assert.Equal(expected, code);
+        foreach (var phrase in phrases)
+        {
+            Assert.Contains(phrase, problem, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void A_good_environment_is_loaded()
+    {
+        var settings = files.Load();
+
+        Assert.Contains("Username=magntre_server", settings.Database.ConnectionString, StringComparison.Ordinal);
+        Assert.Equal("127.0.0.1:0", settings.Listen.ToString());
+        Assert.Equal(("core.example:8443", "issuer", "audience"), (settings.CoreAddress, settings.Issuer, settings.TargetName));
+        Assert.InRange(settings.CertificateEnds, DateTime.UtcNow.AddDays(89), DateTime.UtcNow.AddDays(91));
+    }
+
+    [Fact]
+    public void Every_variable_that_is_not_set_is_named()
+    {
+        files.Environment.Clear();
+
+        Refused(2, [.. ServeSettings.Variables]);
+    }
+
+    [Theory]
+    [InlineData(ServeSettings.ListenVariable, "127.0.0.1")]
+    [InlineData(ServeSettings.ListenVariable, "localhost:8443")]
+    [InlineData(ServeSettings.ListenVariable, "::1")]
+    [InlineData(ServeSettings.ListenVariable, "127.0.0.1:65536")]
+    [InlineData(ServeSettings.CoreAddressVariable, "core.example")]
+    [InlineData(ServeSettings.CoreAddressVariable, "core.example:0")]
+    [InlineData(ServeSettings.CoreAddressVariable, "core.example:65536")]
+    [InlineData(ServeSettings.CoreAddressVariable, "::1:8443")]
+    [InlineData(ServeSettings.CoreAddressVariable, "https://core.example:8443")]
+    [InlineData(SchemaLockRequest.ConnectionVariable, "Host=db;Password=x")]
+    [InlineData(ServeSettings.ServerCaVariable, "/nowhere/ca.pem")]
+    [InlineData(ServeSettings.CertificateVariable, "/nowhere/server.pem")]
+    [InlineData(ServeSettings.KeyVariable, "/nowhere/server.key")]
+    public void A_value_that_cannot_be_used_is_a_configuration_error(string variable, string value)
+    {
+        files.Environment[variable] = value;
+
+        Refused(2, variable);
+    }
+
+    [Theory]
+    [InlineData(ServeSettings.CoreIssuerVariable, ServeSettings.TargetNameVariable)]
+    [InlineData(ServeSettings.TargetNameVariable, ServeSettings.CoreIssuerVariable)]
+    public void A_name_that_is_not_an_identity_is_the_only_one_named(string variable, string other)
+    {
+        files.Environment[variable] = "two words";
+
+        Assert.False(ServeSettings.TryLoad(files.Environment, false, out _, out var code, out var problem));
+        Assert.Equal(2, code);
+        Assert.Contains(variable, problem, StringComparison.Ordinal);
+        Assert.DoesNotContain(other, problem, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("[::]:8443")]
+    [InlineData("0.0.0.0:8443")]
+    public void An_address_of_either_family_is_listened_on(string value)
+    {
+        files.Environment[ServeSettings.ListenVariable] = value;
+        files.Environment[ServeSettings.CoreAddressVariable] = "[::1]:8443";
+
+        Assert.Equal(value, files.Load().Listen.ToString());
+    }
+
+    [Fact]
+    public void A_file_without_a_certificate_is_a_configuration_error()
+    {
+        files.Environment[ServeSettings.CallerCaVariable] = files.Write("empty.pem", "nothing");
+
+        Refused(2, ServeSettings.CallerCaVariable, "no PEM certificate");
+    }
+
+    [Theory]
+    [InlineData(UnixFileMode.GroupRead)]
+    [InlineData(UnixFileMode.GroupWrite)]
+    [InlineData(UnixFileMode.OtherRead)]
+    [InlineData(UnixFileMode.OtherExecute)]
+    public void A_key_that_is_not_its_owners_alone_is_refused(UnixFileMode extra)
+    {
+        var key = files.Environment[ServeSettings.KeyVariable]!;
+        File.SetUnixFileMode(key, UnixFileMode.UserRead | extra);
+
+        Refused(3, "refused (key)", "mode 600 or 400");
+    }
+
+    [Fact]
+    public void A_key_behind_a_link_is_judged_by_the_file_it_leads_to()
+    {
+        var key = files.Environment[ServeSettings.KeyVariable]!;
+        var link = key + ".link";
+        File.CreateSymbolicLink(link, key);
+        files.Environment[ServeSettings.KeyVariable] = link;
+
+        Assert.NotNull(files.Load());
+    }
+
+    [Fact]
+    public void A_key_file_that_holds_no_key_is_refused()
+    {
+        var key = files.Environment[ServeSettings.KeyVariable]!;
+        File.WriteAllText(key, "nothing");
+
+        Refused(3, "refused (key)", "first certificate");
+    }
+
+    [Fact]
+    public void A_key_of_another_certificate_is_refused()
+    {
+        files.Environment[ServeSettings.KeyVariable] = files.Key("other.key", files.ServerAuthority.Listener());
+
+        Refused(3, "refused (key)", ServeSettings.CertificateVariable);
+    }
+
+    [Theory]
+    [InlineData(ServeSettings.CallerCaVariable, ServeSettings.ServerCaVariable)]
+    [InlineData(ServeSettings.CoreCaVariable, ServeSettings.ServerCaVariable)]
+    [InlineData(ServeSettings.CoreCaVariable, ServeSettings.CallerCaVariable)]
+    public void The_same_authority_in_two_files_is_refused(string variable, string other)
+    {
+        files.Environment[variable] = files.Environment[other];
+
+        Refused(3, "refused (certificate)", variable, other);
+    }
+
+    [Fact]
+    public void An_authority_issued_by_one_in_another_file_is_refused()
+    {
+        files.Environment[ServeSettings.CallerCaVariable] =
+            files.Certificates("below.pem", files.ServerAuthority.Intermediate().Certificate);
+
+        Refused(3, $"{ServeSettings.CallerCaVariable} holds", $"one in {ServeSettings.ServerCaVariable}");
+    }
+
+    [Fact]
+    public void An_intermediate_that_issued_one_in_another_file_is_refused()
+    {
+        var intermediate = files.CallerAuthority.Intermediate();
+        files.Environment[ServeSettings.CoreCaVariable] =
+            files.Certificates("lowest.pem", intermediate.Intermediate().Certificate);
+        files.Environment[ServeSettings.CallerCaVariable] =
+            files.Certificates("middle.pem", intermediate.Certificate);
+
+        Refused(3, $"{ServeSettings.CoreCaVariable} holds", $"one in {ServeSettings.CallerCaVariable}");
+    }
+
+    [Fact]
+    public void An_authority_with_the_name_of_another_is_not_taken_for_it()
+    {
+        var intermediate = TestCertificate.Root(name: "ca").Intermediate();
+        files.Environment[ServeSettings.CallerCaVariable] =
+            files.Certificates("below.pem", intermediate.Certificate);
+        files.Environment[ServeSettings.CoreCaVariable] =
+            files.Certificates("namesake.pem", TestCertificate.Root(name: "ca").Certificate);
+
+        Assert.NotNull(files.Load());
+    }
+
+    [Fact]
+    public void A_server_certificate_of_another_authority_is_refused()
+    {
+        files.Serve(files.CallerAuthority.Listener());
+
+        Refused(3, "refused (certificate)", ServeSettings.CertificateVariable, "UntrustedChain");
+    }
+
+    [Fact]
+    public void A_server_certificate_may_come_with_its_intermediate()
+    {
+        var intermediate = files.ServerAuthority.Intermediate();
+        files.Serve(intermediate.Listener(endsInDays: 90), intermediate);
+
+        Assert.NotNull(files.Load());
+    }
+
+    [Theory]
+    [InlineData(TestCertificate.Client, 0, "WrongUsage")]
+    [InlineData(TestCertificate.Server, -5, "OutsideValidity")]
+    public void A_server_certificate_that_breaks_the_rules_is_refused(string usage, int shiftedByDays, string reason)
+    {
+        files.Serve(files.ServerAuthority.Listener(usage: usage, shiftedByDays: shiftedByDays));
+
+        Refused(3, "refused (certificate)", ServeSettings.CertificateVariable, reason);
+    }
+}
