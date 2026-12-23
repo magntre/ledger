@@ -80,7 +80,7 @@ public sealed class ServeSettingsTests : IDisposable
     {
         File.SetUnixFileMode(files.Environment[ServeSettings.CoreSecretFileVariable]!, UnixFileMode.UserRead | extra);
 
-        Refused(3, "refused (secret)", ServeSettings.CoreSecretFileVariable, "mode 600 or 400");
+        Refused(3, "refused (secret)", ServeSettings.CoreSecretFileVariable, OperatorDocsTests.ExposedFileRefusal, "mode 600 or 400", "set the owner and mode");
     }
 
     [Theory]
@@ -173,7 +173,7 @@ public sealed class ServeSettingsTests : IDisposable
         var key = files.Environment[ServeSettings.KeyVariable]!;
         File.SetUnixFileMode(key, UnixFileMode.UserRead | extra);
 
-        Refused(3, "refused (key)", "mode 600 or 400");
+        Refused(3, "refused (key)", OperatorDocsTests.ExposedFileRefusal, "mode 600 or 400", "set the owner and mode");
     }
 
     [Theory]

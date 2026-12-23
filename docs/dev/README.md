@@ -24,13 +24,14 @@ unchanged. Requirements: Docker with the Compose plugin.
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request and on every push to
-`main`: locked restore, build and test, all through `./dev`, so CI uses the
-same container image tags as a local run. The tags are not pinned by digest, so
-a new upstream build can make CI and a local run differ. The workflow has
-read-only permissions and no secrets, and `actions/checkout` is pinned to a
-commit in `ci.yml`. Change that pin deliberately.
+`main`. Its `build` job does the locked restore, the build and the tests, all
+through `./dev`, so CI uses the same container image tags as a local run. The
+tags are not pinned by digest, so a new upstream build can make CI and a local
+run differ. The workflow has read-only permissions and no secrets, and
+`actions/checkout` is pinned to a commit in `ci.yml`. Change that pin
+deliberately.
 
-The check of the image (see The image) belongs in a job of its own. It calls Docker itself, not through `./dev`,
+The `image` job runs the check of the image (see The image). It calls Docker itself, not through `./dev`,
 and takes its images from the `Dockerfile` and `compose.yaml`.
 
 The test step passes `--timeout 2m`. The whole run is meant to finish within two
@@ -40,7 +41,7 @@ and the test host is killed, and not at the job's 15-minute limit. The output
 names the test assembly that was running, not the test. Local runs have no
 timeout.
 
-The job is named `build`. Requiring it before a pull request can merge is a
+The jobs are named `build` and `image`. Requiring them before a pull request can merge is a
 branch protection setting in GitHub, not part of this repository. Every run
 downloads the NuGet packages and the container images again, so runs are slower
 than local ones.
@@ -56,9 +57,12 @@ slower restore) says in its pull request why it is worth it.
 host and runs nothing else there. It starts a PostgreSQL of the tag in `compose.yaml` with TLS, on a network
 with no way out, makes throwaway certificates with the `openssl` of the build stage's SDK image, runs `migrate`,
 `check` and `serve` from the image, and removes what it made. It reads the role and database statements from the
-image's own `migrate --help`.
+image's own `migrate --help`. From the operator page `docs/operations/serve-setup.md` it takes the `sh` block
+under the Certificates heading, and the `chmod` and `sudo` lines and the `ini` block under each of the Migrate
+the database and Run serve headings, so a change of those is checked here. It changes only the database's and the core's host names and the ledger's
+own, and makes the database's certificate, the secret and the password files itself.
 
-It belongs in CI as a job of its own, `image`, beside `build`. Dependabot moves the digests in the `Dockerfile`.
+CI runs it as the job `image`, beside `build`. Dependabot moves the digests in the `Dockerfile`.
 
 ## Token test vectors
 
