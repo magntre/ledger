@@ -48,6 +48,18 @@ internal sealed class TestClock(DateTimeOffset now) : TimeProvider
         MoveTo(end);
     }
 
+    public async Task RunFor(TimeSpan time)
+    {
+        var end = timestamp + time.Ticks;
+        var test = TestContext.Current.CancellationToken;
+        while (await Asleep().WaitAsync(TimeSpan.FromSeconds(10), test) is var due && due <= end)
+        {
+            Advance(TimeSpan.FromTicks(due - timestamp));
+        }
+
+        Advance(TimeSpan.FromTicks(end - timestamp));
+    }
+
     private static TaskCompletionSource<long> NewSleep() =>
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 

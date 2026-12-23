@@ -58,8 +58,7 @@ public sealed class RefreshingVerifier
             }
             else
             {
-                var sleep = TimeSpan.FromMilliseconds(Math.Min(Math.Ceiling(left.TotalMilliseconds), 1000));
-                await Task.Delay(sleep, verifier.Time, stop);
+                await verifier.Time.SleepUpToASecond(left, stop);
             }
         }
     }

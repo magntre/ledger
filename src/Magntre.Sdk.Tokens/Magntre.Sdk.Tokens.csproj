@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Magntre.Sdk.Grpc" />
     <InternalsVisibleTo Include="Magntre.Sdk.Tls.Tests" />
     <InternalsVisibleTo Include="Magntre.Sdk.Tokens.Tests" />
   </ItemGroup>
