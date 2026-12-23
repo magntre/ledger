@@ -84,15 +84,15 @@ built program, run as a process with an OpenSSL configuration that leaves it no 
 
 `src/Magntre.Sdk.Grpc/Protos/` holds copies of the core's proto files (ADR 0027). Do not edit them.
 To take a newer one, write it from a checkout of the core with `git show <commit>:<path>`, so that
-the bytes and the commit come from one place, and move `CoreProtoCommit` and its `Sha256` in the
-project file. The build fails when a copy does not match its hash.
+the bytes and the commit come from one place, and move that file's `Commit` and `Sha256` in the
+project file. Each file has its own. The build fails when a copy does not match its hash.
 
 `tests/Magntre.Sdk.Grpc.Tests` answers the calls with a stand-in core of its own, so CI neither
 builds nor needs the real one. Run the key set fetch against the real core by hand when a copy moves,
-or when `CoreKeyClient` or the TLS rules change:
+or when `CoreKeyClient`, `CoreConnection` or the TLS rules change:
 
-1. Build the core's image with `docker build` from a checkout of `magntre/core` at `CoreProtoCommit`
-   or newer, and name that commit in the pull request.
+1. Build the core's image with `docker build` from a checkout of `magntre/core` at the newest
+   `Commit` in the project file or newer, and name that commit in the pull request.
 2. In a Docker volume, make the certificates and the configuration that the core's operator page
    describes: `issuer` is `core.example`, the server certificate names `core`, and its CA's
    certificate is `server-ca.pem`.
@@ -294,9 +294,9 @@ Its tests run without any of them. `ServeCommandTests` goes through the command 
 and a fake host. `ServeHostTests` starts the real host on a port of its own, with certificates made by the test
 and a stand-in for the key set fetch.
 
-Run it by hand against the core when the host, its limits or `CoreKeyClient` change: the core and its
-certificates as under Calls to the platform core, with a second CA for the ledger's certificate, and a PostgreSQL
-with the roles, the database and `migrate` run.
+Run it by hand against the core when the host, its limits, `CoreKeyClient` or `CoreConnection` change:
+the core and its certificates as under Calls to the platform core, with a second CA for the ledger's
+certificate, and a PostgreSQL with the roles, the database and `migrate` run.
 
 ## Build policy
 

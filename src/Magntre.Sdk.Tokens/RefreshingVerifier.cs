@@ -6,19 +6,18 @@ public sealed class RefreshingVerifier
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan RefreshEarlier = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan UnknownKeyEvery = TimeSpan.FromSeconds(30);
-    private static readonly (int From, int To)[] RetrySeconds = [(1, 2), (2, 4), (4, 8), (8, 16), (16, 30)];
 
     private readonly TokenVerifier verifier;
     private readonly Func<CancellationToken, Task<string>> fetchKeys;
     private readonly Action<Exception> fetchFailed;
     private readonly Random random;
+    private readonly RetryBackoff backoff;
     private readonly Lock gate = new();
 
     private volatile KeySet? held;
     private Task? fetching;
     private long waitingSince;
     private TimeSpan wait;
-    private int failures;
     private long? unknownKeyFetchStarted;
 
     public RefreshingVerifier(
@@ -42,6 +41,7 @@ public sealed class RefreshingVerifier
         this.fetchKeys = fetchKeys;
         this.fetchFailed = fetchFailed;
         this.random = random;
+        backoff = new(random);
     }
 
     public bool IsReady => held?.IsUsable(verifier.Time) == true;
@@ -153,16 +153,14 @@ public sealed class RefreshingVerifier
             if (fetched is not null)
             {
                 held = fetched;
-                failures = 0;
+                backoff.Reset();
                 waitingSince = started;
                 wait = RefreshEvery - (RefreshEarlier * random.NextDouble());
             }
             else
             {
-                failures = Math.Min(failures + 1, RetrySeconds.Length);
-                var (from, to) = RetrySeconds[failures - 1];
                 waitingSince = verifier.Time.GetTimestamp();
-                wait = TimeSpan.FromSeconds(from + ((to - from) * random.NextDouble()));
+                wait = backoff.Next();
             }
 
             fetching = null;
