@@ -17,6 +17,8 @@ only what is too long for the help or changes faster than the executable.
 
 - [Setting up PostgreSQL authentication](postgres-setup.md): TLS, `pg_hba.conf`, a password file or a
   client certificate, and container secrets.
+- [Running serve with the platform core](serve-setup.md): certificates, the core's configuration,
+  containers and Kubernetes.
 
 PostgreSQL 19 is the only supported version. Until the first release, these pages describe the
 development version.

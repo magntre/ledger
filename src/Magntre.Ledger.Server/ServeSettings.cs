@@ -185,7 +185,7 @@ internal sealed record ServeSettings(
             CoreSecretFileVariable,
             path,
             ~OwnerOnly,
-            () => Refused("secret", $"the file of {CoreSecretFileVariable} gives its group or others a permission. Leave it to its owner only (mode 600 or 400); for a mounted secret, set the mode of the mount."));
+            () => Refused("secret", $"the file of {CoreSecretFileVariable} gives its group or others a permission. Leave it to its owner only (mode 600 or 400); for a mounted secret, set the owner and mode of the mounted file."));
         return CallerSecret.TryParse(text, out var secret)
             ? secret
             : throw Misconfigured($"{CoreSecretFileVariable} must hold a secret as the core's operator page makes one: 43 characters of base64url, with at most one newline after them.");
@@ -248,7 +248,7 @@ internal sealed record ServeSettings(
             KeyVariable,
             keyPath,
             ~OwnerOnly,
-            () => Refused("key", $"the file of {KeyVariable} gives its group or others a permission. Leave it to its owner only (mode 600 or 400); for a mounted secret, set the mode of the mount."));
+            () => Refused("key", $"the file of {KeyVariable} gives its group or others a permission. Leave it to its owner only (mode 600 or 400); for a mounted secret, set the owner and mode of the mounted file."));
         try
         {
             return X509Certificate2.CreateFromPem(certificate, key);

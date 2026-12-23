@@ -36,6 +36,7 @@ internal static partial class HelpPages
         ["insecure-variable"] = InsecureOverride.Variable,
         ["server-connection"] = SchemaLockRequest.ConnectionVariable,
         ["migrator-prefix"] = MigrationRequest.VariablePrefix,
+        ["docs-url"] = OperatorDocs.ServeSetupUrl,
         ["listen"] = ServeSettings.ListenVariable,
         ["certificate"] = ServeSettings.CertificateVariable,
         ["key"] = ServeSettings.KeyVariable,

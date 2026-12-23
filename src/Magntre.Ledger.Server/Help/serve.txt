@@ -3,6 +3,9 @@ usage: Magntre.Ledger.Server serve
 Runs the ledger server. It serves no gRPC method yet: a call with a valid token from the platform
 core is refused as METHOD_NOT_LISTED.
 
+How to set it up, with its certificates, the core's configuration and containers, is described at
+{{docs-url}}
+
 It starts in this order and stops at the first step that fails:
 
   1. it applies the TLS rules and refuses any {{migrator-prefix}}* variable that is set and not blank;

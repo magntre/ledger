@@ -1,9 +1,15 @@
+using System.Reflection;
+using System.Text.Json;
 using Magntre.Ledger.Persistence;
+using Magntre.Sdk.AspNetCore;
+using Microsoft.Extensions.Logging;
 
 namespace Magntre.Ledger.Server.Tests;
 
 public sealed class OperatorDocsTests
 {
+    internal const string ExposedFileRefusal = "gives its group or others a permission";
+
     private const string At = "@";
 
     private const string Users = "Users";
@@ -35,10 +41,12 @@ public sealed class OperatorDocsTests
         Assert.True(File.Exists(Path.Combine(OperationsFolder(), "README.md")));
     }
 
-    [Fact]
-    public void The_guide_names_the_versions_of_the_build_it_was_checked_with()
+    [Theory]
+    [InlineData(OperatorDocs.SetupPage)]
+    [InlineData(OperatorDocs.ServeSetupPage)]
+    public void A_guide_names_the_versions_of_the_build_it_was_checked_with(string page)
     {
-        var guide = File.ReadAllText(Path.Combine(OperationsFolder(), OperatorDocs.SetupPage + ".md"));
+        var guide = File.ReadAllText(Path.Combine(OperationsFolder(), page + ".md"));
         var npgsql = typeof(Npgsql.NpgsqlConnection).Assembly.GetName().Version!;
 
         Assert.Contains($"PostgreSQL {LedgerDbContext.SupportedPostgresMajor}.", guide, StringComparison.Ordinal);
@@ -52,6 +60,56 @@ public sealed class OperatorDocsTests
 
         Assert.Contains("ssl_groups = 'MLKEM1024", guide, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_help_of_serve_points_to_its_guide_in_the_folder_the_site_publishes()
+    {
+        Assert.Equal("https://magntre.github.io/ledger/operations/serve-setup/", OperatorDocs.ServeSetupUrl);
+        Assert.Contains(OperatorDocs.ServeSetupUrl, HelpPages.Serve, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(OperationsFolder(), OperatorDocs.ServeSetupPage + ".md")));
+    }
+
+    [Fact]
+    public void The_core_configuration_in_the_guide_lists_the_ledgers_scopes_and_marks_lock()
+    {
+        var guide = File.ReadAllText(Path.Combine(OperationsFolder(), OperatorDocs.ServeSetupPage + ".md"));
+        var start = guide.IndexOf("```json\n", StringComparison.Ordinal) + "```json\n".Length;
+        using var example = JsonDocument.Parse(guide[start..guide.IndexOf("\n```", start, StringComparison.Ordinal)]);
+        var target = Assert.Single(example.RootElement.GetProperty("targets").EnumerateArray());
+        var caller = Assert.Single(example.RootElement.GetProperty("callers").EnumerateArray());
+        var separate = Assert.Single(target.GetProperty("separate").EnumerateArray());
+
+        Assert.Equal(LedgerScopes.All.Select(scope => scope.Name), Strings(target, "scopes"));
+        Assert.Equal(["lock"], Strings(target, "certificateOnly"));
+        Assert.Equal(["lock"], Strings(separate, "scopes"));
+        Assert.Equal(["post"], Strings(separate, "from"));
+        Assert.Equal(caller.GetProperty("name").GetString(), target.GetProperty("registeredBy").GetString());
+        Assert.Contains($"\nMAGNTRE_TARGET_NAME={target.GetProperty("name").GetString()}\n", guide, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_guide_to_serve_quotes_the_lines_the_server_logs()
+    {
+        var guide = File.ReadAllText(Path.Combine(OperationsFolder(), OperatorDocs.ServeSetupPage + ".md"));
+        const string failed = "with the platform core failed with status";
+        const string ignored = "ignores these scopes";
+
+        Assert.Contains(Logged("TokenLog", "Ready"), guide, StringComparison.Ordinal);
+        Assert.Contains(Logged("RegistrationLog", "Accepted").Replace("{Target}", "ledger", StringComparison.Ordinal), guide, StringComparison.Ordinal);
+        Assert.Contains(failed, Logged("RegistrationLog", "Failed"), StringComparison.Ordinal);
+        Assert.Contains(failed, guide, StringComparison.Ordinal);
+        Assert.Contains(ignored, Logged("RegistrationLog", "Ignored"), StringComparison.Ordinal);
+        Assert.Contains(ignored, guide, StringComparison.Ordinal);
+        Assert.Contains(ExposedFileRefusal, guide, StringComparison.Ordinal);
+    }
+
+    private static string Logged(string type, string method) =>
+        typeof(PlatformTlsListener).Assembly.GetType($"Magntre.Sdk.AspNetCore.{type}", throwOnError: true)!
+            .GetMethod(method, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!
+            .GetCustomAttribute<LoggerMessageAttribute>()!.Message;
+
+    private static IEnumerable<string?> Strings(JsonElement element, string member) =>
+        element.GetProperty(member).EnumerateArray().Select(item => item.GetString());
 
     [Fact]
     public void A_link_may_climb_to_another_folder_of_the_pages_but_not_out_of_them()

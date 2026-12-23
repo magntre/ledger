@@ -4,12 +4,34 @@ cd "$(dirname "$0")/.."
 
 sdk=$(sed -n 's/^FROM \([^ ]*\) AS build$/\1/p' Dockerfile)
 postgres=$(sed -n 's/^ *image: \(postgres:[^ ]*\)$/\1/p' compose.yaml)
+guide=docs/operations/serve-setup.md
 image=magntre-ledger:image-test
 run=magntre-ledger-image-$$
 network=$run
 volume=$run
+database_volume=$run-database-files
 database=$run-database
 server=$run-server
+
+block() {
+  awk -v heading="$1" -v fence="\`\`\`$2" '
+    /^## / { inside = index($0, heading) > 0 }
+    copy && $0 == "```" { exit }
+    copy { print }
+    inside && $0 == fence { copy = 1 }
+  ' "$guide"
+}
+
+certificates=$(block Certificates sh)
+ownership=$(for step in 'Migrate the database' 'Run serve'; do
+  block "$step" sh | sed -n '/^chmod /p; s/^sudo //p'
+done)
+settings=$(block 'Run serve' ini)
+migration=$(block 'Migrate the database' ini)
+if [ -z "$certificates" ] || [ -z "$ownership" ] || [ -z "$settings" ] || [ -z "$migration" ]; then
+  echo "$guide lacks the commands or the variables that this check takes from it" >&2
+  exit 1
+fi
 
 docker build --quiet --tag "$image" .
 
@@ -26,46 +48,36 @@ cleanup() {
     docker logs --tail 40 "$server" >&2 || true
   fi
   docker rm --force --volumes "$server" "$database" >/dev/null 2>&1 || true
-  docker volume rm --force "$volume" >/dev/null 2>&1 || true
+  docker volume rm --force "$volume" "$database_volume" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
+  rm -f "$environment"
 }
+environment=$(mktemp)
 trap cleanup EXIT
 docker network create --internal "$network" >/dev/null
 
-docker run --rm --interactive --volume "$volume:/pki" --entrypoint sh "$sdk" -s <<'PKI'
-set -eu
-mkdir /pki/database /pki/ledger /tmp/ca
-cd /tmp/ca
-
-authority() {
-  openssl genpkey -quiet -algorithm ML-DSA-87 -out "$1.key"
-  openssl req -x509 -key "$1.key" -days 1 -subj "/CN=$1" \
-    -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign -out "$1.pem"
-}
-
-server() {
-  openssl genpkey -quiet -algorithm ML-DSA-87 -out "$3/server.key"
-  printf 'keyUsage=digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:%s\n' "$2" > server.ext
-  openssl req -new -key "$3/server.key" -subj "/CN=$2" -out server.csr
-  openssl x509 -req -in server.csr -CA "$1.pem" -CAkey "$1.key" -CAcreateserial -days 1 \
-    -extfile server.ext -out "$3/server.pem"
-}
-
-for name in database-ca server-ca caller-ca core-ca; do
-  authority "$name"
-done
-server database-ca database /pki/database
-server server-ca ledger /pki/ledger
-cp server-ca.pem caller-ca.pem core-ca.pem database-ca.pem /pki/ledger/
-openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n' > /pki/ledger/core.secret
-
-chmod 755 /pki/database /pki/ledger
-chmod 644 /pki/database/*.pem /pki/ledger/*.pem
-chmod 600 /pki/database/server.key /pki/ledger/server.key
-chmod 400 /pki/ledger/core.secret
-chown -R 999:999 /pki/database
-chown -R 1654:1654 /pki/ledger
-PKI
+{
+  printf 'set -eu\nmkdir /tmp/work\ncd /tmp/work\n'
+  printf '%s\n' "$certificates" | sed 's/^host=.*/host=ledger/'
+  cat <<'DATABASE'
+authority database-ca
+openssl genpkey -algorithm ML-DSA-87 -out /database/server.key
+openssl req -new -key /database/server.key -subj /CN=database -out ca/database.csr
+printf 'keyUsage=digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:database\n' > ca/database.ext
+openssl x509 -req -in ca/database.csr -CA pki/database-ca.pem -CAkey ca/database-ca.key -CAcreateserial \
+  -CAserial ca/database-ca.srl -days 1 -extfile ca/database.ext -out /database/server.pem
+chmod 644 /database/server.pem
+chown -R 999:999 /database
+openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n' > pki/core.secret
+mkdir migrator
+cp pki/database-ca.pem migrator/
+echo 'database:5432:ledger:magntre_migrator:throwaway' > migrator/migrator.pgpass
+echo 'database:5432:ledger:magntre_server:throwaway' > pki/server.pgpass
+DATABASE
+  printf '%s\n' "$ownership"
+  echo 'cp -p migrator/migrator.pgpass pki/* /pki/'
+} | docker run --rm --interactive --volume "$volume:/pki" --volume "$database_volume:/database" \
+  --entrypoint sh "$sdk" -s
 
 await() {
   attempts=0
@@ -80,41 +92,31 @@ await() {
 }
 
 docker run --detach --name "$database" --network "$network" --network-alias database \
-  --volume "$volume:/pki:ro" --tmpfs /var/lib/postgresql --env POSTGRES_HOST_AUTH_METHOD=trust \
-  "$postgres" postgres -c ssl=on -c ssl_cert_file=/pki/database/server.pem \
-  -c ssl_key_file=/pki/database/server.key -c ssl_groups=MLKEM1024 >/dev/null
+  --volume "$database_volume:/database:ro" --tmpfs /var/lib/postgresql --env POSTGRES_PASSWORD=throwaway \
+  "$postgres" postgres -c ssl=on -c ssl_cert_file=/database/server.pem \
+  -c ssl_key_file=/database/server.key -c ssl_groups=MLKEM1024 >/dev/null
 await docker exec "$database" pg_isready -h 127.0.0.1 -U postgres
 
 docker run --rm "$image" migrate --help |
   sed -n 's/^ *\(CREATE .*;\)$/\1/p' |
-  sed 's/<database>/ledger/' |
+  sed 's/<database>/ledger/; s/LOGIN;$/LOGIN PASSWORD '\''throwaway'\'';/' |
   docker exec --interactive "$database" psql --quiet -v ON_ERROR_STOP=1 -U postgres
 
 ledger() {
   docker run --read-only --network "$network" --volume "$volume:/pki:ro" "$@"
 }
-connection='Host=database;Database=ledger;Root Certificate=/pki/ledger/database-ca.pem'
+hosts='s/Host=db\.example\.org;/Host=database;/; s/core\.example\.org:/core.invalid:/'
 
-ledger --rm --env "MAGNTRE_MIGRATOR_CONNECTION=$connection;Username=magntre_migrator" "$image" migrate
-ledger --rm --env "MAGNTRE_SERVER_CONNECTION=$connection;Username=magntre_server" "$image" check
-ledger --detach --name "$server" --network-alias ledger \
-  --env "MAGNTRE_SERVER_CONNECTION=$connection;Username=magntre_server" \
-  --env MAGNTRE_LISTEN=0.0.0.0:8443 \
-  --env MAGNTRE_TLS_CERTIFICATE=/pki/ledger/server.pem \
-  --env MAGNTRE_TLS_KEY=/pki/ledger/server.key \
-  --env MAGNTRE_TLS_SERVER_CA=/pki/ledger/server-ca.pem \
-  --env MAGNTRE_TLS_CALLER_CA=/pki/ledger/caller-ca.pem \
-  --env MAGNTRE_CORE_ADDRESS=core.invalid:8443 \
-  --env MAGNTRE_CORE_CA=/pki/ledger/core-ca.pem \
-  --env MAGNTRE_CORE_SECRET_FILE=/pki/ledger/core.secret \
-  --env MAGNTRE_CORE_ISSUER=core.example \
-  --env MAGNTRE_TARGET_NAME=ledger \
-  "$image" >/dev/null
+printf '%s\n' "$migration" | sed "$hosts" > "$environment"
+ledger --rm --env-file "$environment" "$image" migrate
+printf '%s\n' "$settings" | sed "$hosts" > "$environment"
+ledger --rm --env-file "$environment" "$image" check
+ledger --detach --name "$server" --network-alias ledger --env-file "$environment" "$image" >/dev/null
 
 handshake() {
   echo | docker run --rm --interactive --network "$network" --volume "$volume:/pki:ro" --entrypoint timeout "$sdk" \
     5 openssl s_client -connect ledger:8443 -tls1_3 -groups "$1" -alpn h2 \
-    -CAfile /pki/ledger/server-ca.pem -verify_return_error -verify_hostname ledger
+    -CAfile /pki/server-ca.pem -verify_return_error -verify_hostname ledger
 }
 
 await handshake MLKEM1024

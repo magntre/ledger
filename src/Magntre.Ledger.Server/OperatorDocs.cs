@@ -6,5 +6,9 @@ internal static class OperatorDocs
 
     public const string SetupPage = "postgres-setup";
 
+    public const string ServeSetupPage = "serve-setup";
+
     public static string SetupUrl => $"{BaseUrl}{SetupPage}/";
+
+    public static string ServeSetupUrl => $"{BaseUrl}{ServeSetupPage}/";
 }

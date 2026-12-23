@@ -178,8 +178,9 @@ secrets:
 ```
 
 A secret file is often readable by everyone in the container. The ledger reads it anyway, but `psql`
-ignores a password file that others can read, so restrict the file where your platform lets you. In
-Kubernetes, mount the secret as a volume and set `PGPASSFILE` to the path in the same way.
+ignores a password file that others can read, so restrict the file where your platform lets you. A file
+that only its owner may read has to belong to user 1654. In Kubernetes, mount the secret as a volume and
+set `PGPASSFILE` to the path in the same way.
 
 ## When it fails
 
