@@ -1,5 +1,3 @@
-using System.Security.Cryptography.X509Certificates;
-
 namespace Magntre.Sdk.Tokens;
 
 public sealed class RefreshingVerifier
@@ -69,18 +67,18 @@ public sealed class RefreshingVerifier
     public async ValueTask<Verification> VerifyAsync(
         IReadOnlyList<string> authorization,
         string method,
-        X509Certificate2? peerCertificate,
+        VerifiedCaller? caller,
         CancellationToken cancellation)
     {
         var keys = held;
-        var result = verifier.Verify(authorization, method, peerCertificate, keys);
+        var result = verifier.Verify(authorization, method, caller, keys);
         if (result is not Refused { Reason: RefusalReason.UnknownKey })
         {
             return result;
         }
 
         await Fetch(forUnknownKey: true).WaitAsync(cancellation);
-        return ReferenceEquals(keys, held) ? result : verifier.Verify(authorization, method, peerCertificate, held);
+        return ReferenceEquals(keys, held) ? result : verifier.Verify(authorization, method, caller, held);
     }
 
     private TimeSpan TimeLeft()

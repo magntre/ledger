@@ -32,13 +32,12 @@ public class VectorTests
         var (file, vector) = Cases[name];
         var clock = TestClock.AtSecond((long)file["now"]!);
         var keys = KeySetOf(file, vector, clock);
-        using var certificate = CertificateOf(file, vector);
         var verifier = new TokenVerifier((string)file["issuer"]!, (string)file["audience"]!, clock);
 
         var result = verifier.Verify(
             [.. vector["authorization"]!.AsArray().Select(value => (string)value!)],
             (string)vector["method"]!,
-            certificate,
+            CallerOf(file, vector),
             keys);
 
         if ((string?)vector["reason"] is { } reason)
@@ -71,11 +70,22 @@ public class VectorTests
         return keys;
     }
 
-    private static X509Certificate2? CertificateOf(JsonObject file, JsonNode vector) =>
-        (string?)vector["certificate"] is { } name
-            ? X509CertificateLoader.LoadCertificate(
-                Base64Url.DecodeFromChars((string)file["certificates"]![name]!))
-            : null;
+    private static VerifiedCaller? CallerOf(JsonObject file, JsonNode vector)
+    {
+        if ((string?)vector["certificate"] is not { } name)
+        {
+            return null;
+        }
+
+        using var certificate = CertificateNamed(file, name);
+        using var authority = CertificateNamed(file, "authority");
+        var caller = VerifiedCaller.Check(certificate, [authority], out var refusal);
+        Assert.Null(refusal);
+        return caller;
+    }
+
+    private static X509Certificate2 CertificateNamed(JsonObject file, string name) =>
+        X509CertificateLoader.LoadCertificate(Base64Url.DecodeFromChars((string)file["certificates"]![name]!));
 
     private static JsonObject Json(TokenClaims claims)
     {
