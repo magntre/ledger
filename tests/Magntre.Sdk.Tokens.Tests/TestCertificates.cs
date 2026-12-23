@@ -1,0 +1,69 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+
+namespace Magntre.Sdk.Tokens.Tests;
+
+internal sealed record TestKey(X509SignatureGenerator Signing, HashAlgorithmName Hash)
+{
+    public static TestKey MlDsa87() => MlDsa(MLDsaAlgorithm.MLDsa87);
+
+    public static TestKey MlDsa65() => MlDsa(MLDsaAlgorithm.MLDsa65);
+
+    public static TestKey Ecdsa() =>
+        new(X509SignatureGenerator.CreateForECDsa(ECDsa.Create(ECCurve.NamedCurves.nistP384)), HashAlgorithmName.SHA384);
+
+#pragma warning disable SYSLIB5006
+    private static TestKey MlDsa(MLDsaAlgorithm algorithm) =>
+        new(X509SignatureGenerator.CreateForMLDsa(MLDsa.GenerateKey(algorithm)), default);
+#pragma warning restore SYSLIB5006
+}
+
+internal sealed record TestCertificate(X509Certificate2 Certificate, TestKey Key)
+{
+    public const string Client = "1.3.6.1.5.5.7.3.2";
+    public const string Server = "1.3.6.1.5.5.7.3.1";
+
+    public static TestCertificate Root(TestKey? key = null) =>
+        Create("root", key ?? TestKey.MlDsa87(), null, [Authority()], 0);
+
+    public TestCertificate Intermediate(TestKey? key = null, int shiftedByDays = 0) =>
+        Create("intermediate", key ?? TestKey.MlDsa87(), this, [Authority()], shiftedByDays);
+
+    public TestCertificate Caller(params X509Extension[] extensions) =>
+        Create("caller", TestKey.MlDsa87(), this, extensions.Length > 0 ? extensions : [Usage(Client)], 0);
+
+    public TestCertificate Caller(TestKey key) => Create("caller", key, this, [Usage(Client)], 0);
+
+    public TestCertificate CallerShiftedByDays(int days) =>
+        Create("caller", TestKey.MlDsa87(), this, [Usage(Client)], days);
+
+    public static X509BasicConstraintsExtension Authority() => new(true, false, 0, true);
+
+    public static X509EnhancedKeyUsageExtension Usage(params string[] usages) =>
+        new([.. usages.Select(usage => new Oid(usage))], false);
+
+    private static TestCertificate Create(
+        string name,
+        TestKey key,
+        TestCertificate? issuer,
+        X509Extension[] extensions,
+        int shiftedByDays)
+    {
+        var signing = issuer?.Key ?? key;
+        var subject = new X500DistinguishedName($"CN={name} {Guid.NewGuid()}");
+        var request = new CertificateRequest(subject, key.Signing.PublicKey, signing.Hash);
+        foreach (var extension in extensions)
+        {
+            request.CertificateExtensions.Add(extension);
+        }
+
+        var now = DateTimeOffset.UtcNow.AddDays(shiftedByDays);
+        var certificate = request.Create(
+            issuer?.Certificate.SubjectName ?? subject,
+            signing.Signing,
+            now.AddDays(issuer is null ? -100 : -1),
+            now.AddDays(issuer is null ? 100 : 1),
+            RandomNumberGenerator.GetBytes(16));
+        return new TestCertificate(certificate, key);
+    }
+}

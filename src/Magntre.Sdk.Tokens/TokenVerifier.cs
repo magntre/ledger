@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 
@@ -35,7 +34,7 @@ public sealed class TokenVerifier
     public Verification Verify(
         IReadOnlyList<string> authorization,
         string method,
-        X509Certificate2? peerCertificate,
+        VerifiedCaller? caller,
         KeySet? keys)
     {
         ArgumentNullException.ThrowIfNull(authorization);
@@ -73,7 +72,7 @@ public sealed class TokenVerifier
             return Refuse(RefusalReason.BadSignature);
         }
 
-        return CheckClaims(token.Body, method, peerCertificate);
+        return CheckClaims(token.Body, method, caller);
     }
 
     private static string Identity(string value, string name) =>
@@ -123,7 +122,7 @@ public sealed class TokenVerifier
                 : null;
     }
 
-    private Verification CheckClaims(byte[] body, string method, X509Certificate2? peerCertificate)
+    private Verification CheckClaims(byte[] body, string method, VerifiedCaller? caller)
     {
         using var document = StrictJson.ParseObject(body);
         if (document is null)
@@ -138,7 +137,7 @@ public sealed class TokenVerifier
                 RefusalReason.Malformed, IdentityOf(members, "sub"), IdentityOf(members, "jti"), null, null);
         }
 
-        return Judge(claims, method, peerCertificate) is { } reason
+        return Judge(claims, method, caller) is { } reason
             ? RefuseSigned(reason, claims)
             : new Accepted(claims);
     }
@@ -214,7 +213,7 @@ public sealed class TokenVerifier
             ? value
             : null;
 
-    private RefusalReason? Judge(TokenClaims claims, string method, X509Certificate2? peerCertificate)
+    private RefusalReason? Judge(TokenClaims claims, string method, VerifiedCaller? caller)
     {
         var lifetime = (Int128)claims.Expires - claims.IssuedAt;
         var longest = claims.CertificateThumbprint is null ? MaxUnboundLifetime : MaxBoundLifetime;
@@ -244,8 +243,7 @@ public sealed class TokenVerifier
             return RefusalReason.WrongAudience;
         }
 
-        if (claims.CertificateThumbprint is { } bound
-            && (peerCertificate is null || CanonicalBase64Url.Sha384(peerCertificate.RawDataMemory.Span) != bound))
+        if (claims.CertificateThumbprint is { } bound && caller?.Thumbprint != bound)
         {
             return RefusalReason.BindingMismatch;
         }
