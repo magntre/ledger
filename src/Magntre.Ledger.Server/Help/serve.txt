@@ -22,12 +22,13 @@ the server is ready (it holds a key set it can use) a second after it starts, an
 It registers with the core as the target named by {{target-name}}, at start and about every
 30 seconds, with these scopes: {{scopes}}.
 None holds a method yet. The core's configuration must list the target with these scopes and name
-the caller whose secret the server holds as the one that registers it. Mark lock there as for
-certificate callers only and as not to be held together with post. Until a registration is accepted
-the core mints no token for the ledger. A refused or failed registration is logged when it starts or
-its status changes, then every 5 minutes while it lasts, and does not stop the server. Whoever holds
-the secret decides what each scope holds: protect it. The core's operator page describes that
-configuration, and how to make a secret and replace it; the server reads its file at start.
+the caller whose secret the server holds as the one that registers it. Mark ledger.lock there as
+for certificate callers only and as not to be held together with ledger.post. Until a registration
+is accepted the core mints no token for the ledger. A refused or failed registration is logged when
+it starts or its status changes, then every 5 minutes while it lasts, and does not stop the server.
+Whoever holds the secret decides what each scope holds: protect it. The core's operator page
+describes that configuration, and how to make a secret and replace it; the server reads its file at
+start.
 
 It listens on one port, for TLS 1.3 only, with the key exchange group MLKEM1024 and ML-DSA-87
 certificates, and checks a token on every request. A caller may present a certificate, and a token

@@ -110,9 +110,9 @@ the target, and the caller that registers it.
       "name": "ledger",
       "address": "ledger.example.org:8443",
       "registeredBy": "ledger-service",
-      "scopes": ["read", "post", "accounts", "ledgers", "lock"],
-      "certificateOnly": ["lock"],
-      "separate": [{ "scopes": ["lock"], "from": ["post"] }]
+      "scopes": ["ledger.read", "ledger.post", "ledger.accounts", "ledger.ledgers", "ledger.lock"],
+      "certificateOnly": ["ledger.lock"],
+      "separate": [{ "scopes": ["ledger.lock"], "from": ["ledger.post"] }]
     }
   ],
   "callers": [
@@ -132,7 +132,7 @@ the target, and the caller that registers it.
 | `server.callerCAs` | The authority of `MAGNTRE_TLS_CALLER_CA` |
 | The authority of `server.certificate` | `MAGNTRE_CORE_CA` |
 
-`certificateOnly` and `separate` are the marks on `lock` that `serve --help` asks for. They limit who can be
+`certificateOnly` and `separate` are the marks on `ledger.lock` that `serve --help` asks for. They limit who can be
 granted it. They do not protect it from whoever holds the ledger's secret, who decides what each scope holds.
 
 [Reload the core](https://github.com/magntre/core/blob/40ba93dea8c8/docs/operator/README.md#reloading)
@@ -237,7 +237,9 @@ Ready: a usable key set of the platform core is held.
 The platform core accepted the registration of target ledger.
 ```
 
-The first says only that the ledger has the core's keys, and the second that the core knows its scopes.
+The first says only that the ledger has the core's keys, and the second that the core accepted the
+registration. The core accepts it even when its file lacks some of the scopes, and the log then says that it
+`ignores these scopes`.
 There is nothing else for a platform to probe. No other plugin can call the ledger yet: it serves no gRPC
 method.
 

@@ -1,11 +1,13 @@
+using System.Text.RegularExpressions;
+
 namespace Magntre.Ledger.Server.Tests;
 
-public sealed class LedgerScopesTests
+public sealed partial class LedgerScopesTests
 {
     [Fact]
     public void The_scopes_are_these_five_and_none_holds_a_method_yet() =>
         Assert.Equal(
-            ["read:", "post:", "accounts:", "ledgers:", "lock:"],
+            ["ledger.read:", "ledger.post:", "ledger.accounts:", "ledger.ledgers:", "ledger.lock:"],
             LedgerScopes.All.Select(scope => $"{scope.Name}:{string.Join(',', scope.Methods)}"));
 
     [Fact]
@@ -18,4 +20,17 @@ public sealed class LedgerScopesTests
 
         Assert.Contains(string.Join(", ", LedgerScopes.All.Select(scope => scope.Name)), HelpPages.Serve, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_help_of_serve_marks_lock_by_names_that_the_ledger_registers()
+    {
+        Assert.Contains("Mark ledger.lock there", HelpPages.Serve, StringComparison.Ordinal);
+        Assert.Contains("together with ledger.post", HelpPages.Serve, StringComparison.Ordinal);
+        Assert.All(
+            ScopeName().Matches(HelpPages.Serve),
+            match => Assert.Contains(match.Value, LedgerScopes.All.Select(scope => scope.Name)));
+    }
+
+    [GeneratedRegex(@"\bledger\.[a-z]+")]
+    private static partial Regex ScopeName();
 }

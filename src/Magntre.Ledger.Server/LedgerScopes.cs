@@ -6,10 +6,10 @@ internal static class LedgerScopes
 {
     public static readonly IReadOnlyList<TargetScope> All =
     [
-        new("read", []),
-        new("post", []),
-        new("accounts", []),
-        new("ledgers", []),
-        new("lock", []),
+        new("ledger.read", []),
+        new("ledger.post", []),
+        new("ledger.accounts", []),
+        new("ledger.ledgers", []),
+        new("ledger.lock", []),
     ];
 }

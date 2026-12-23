@@ -113,7 +113,7 @@ change:
    `Commit` in the project file or newer, and name that commit in the pull request.
 2. In a Docker volume, make the certificates and the configuration that the core's operator page
    describes: `issuer` is `core.example`, the server certificate names `core`, and its CA's
-   certificate is `server-ca.pem`. Its target is `ledger`, with the scopes of ADR 0030, registered by a
+   certificate is `server-ca.pem`. Its target is `ledger`, with the scopes of ADR 0032, registered by a
    caller that authenticates with a secret, written to `registrar.secret`.
 3. Run the image on a Docker network of its own, with the name `core` and port 8443.
 4. Save the program below as `TestResults/probe/probe.cs` (git ignores the folder), then publish it
@@ -145,7 +145,7 @@ if (!CallerSecret.TryParse(File.ReadAllText("/pki/registrar.secret"), out var se
     return 1;
 }
 
-var registry = new CoreRegistryClient("core", 8443, authorities, secret, "ledger", [new TargetScope("read", [])]);
+var registry = new CoreRegistryClient("core", 8443, authorities, secret, "ledger", [new TargetScope("ledger.read", [])]);
 var ignored = await registry.RegisterAsync(CancellationToken.None);
 Console.WriteLine($"registered, ignored scopes: {ignored.Count}");
 
