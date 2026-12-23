@@ -61,6 +61,19 @@ The commit and the two hashes are in the test project file. A change of the spec
 or of its vectors reaches this repository only when they are moved, together with the
 number of cases that the tests expect.
 
+## TLS rules
+
+.NET cannot set the TLS key exchange group, so `PlatformTls.Load()` gives it to OpenSSL at run
+time (ADR 0026). It reaches every TLS connection of the process, has to run before any of them,
+and the TLS profiles of the SDK refuse to be made without it.
+
+`tests/Magntre.Sdk.Tls.Tests` calls it from a module initializer. The token test project never
+calls it, and `UnrestrictedTlsTests` relies on that to show that no profile is made without it.
+A change of the group cannot be undone in a process, so tests with and without the load are in
+different projects. One test there applies a setting that allows a second group, to show that the
+check refuses it, so no other test in that project may depend on the group. Weaker peers are
+`openssl s_client` and `s_server` from the SDK image, which the setting does not reach.
+
 ## Database tests
 
 Tests are unit tests wherever that is possible. A test that connects to Postgres
@@ -266,5 +279,5 @@ Set in `Directory.Build.props` and `.editorconfig`, for every project:
   project at once.
 - **The NuGet cache** lives in the `nuget-cache` volume. Reset it with
   `docker compose -f compose.yaml down --volumes`.
-- **Image tags are not pinned by digest** (`sdk:11.0`, `buf:1.75`,
+- **Image tags are not pinned by digest** (`sdk:11.0`, `buf:1.76`,
   `postgres:19.0`).

@@ -89,6 +89,17 @@ public class VerifiedCallerTests
     }
 
     [Fact]
+    public void AnAuthorityThatThePeerSendsIsNotTrusted()
+    {
+        var stranger = TestCertificate.Root();
+
+        VerifiedCaller.Check(
+            stranger.Caller().Certificate, [Root.Certificate], out var refusal, [stranger.Certificate]);
+
+        Assert.Equal(CertificateRefusal.UntrustedChain, refusal);
+    }
+
+    [Fact]
     public void AMissingIssuerIsNotFetchedFromTheAddressTheCertificateNames()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);

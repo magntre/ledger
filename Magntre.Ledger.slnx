@@ -9,6 +9,7 @@
     <Project Path="tests/Magntre.Ledger.Tests/Magntre.Ledger.Tests.csproj" />
     <Project Path="tests/Magntre.Ledger.Persistence.Tests/Magntre.Ledger.Persistence.Tests.csproj" />
     <Project Path="tests/Magntre.Ledger.Server.Tests/Magntre.Ledger.Server.Tests.csproj" />
+    <Project Path="tests/Magntre.Sdk.Tls.Tests/Magntre.Sdk.Tls.Tests.csproj" />
     <Project Path="tests/Magntre.Sdk.Tokens.Tests/Magntre.Sdk.Tokens.Tests.csproj" />
   </Folder>
 </Solution>

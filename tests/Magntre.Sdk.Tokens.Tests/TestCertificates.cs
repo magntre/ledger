@@ -3,18 +3,33 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace Magntre.Sdk.Tokens.Tests;
 
-internal sealed record TestKey(X509SignatureGenerator Signing, HashAlgorithmName Hash)
+internal sealed record TestKey(
+    X509SignatureGenerator Signing,
+    HashAlgorithmName Hash,
+    Func<X509Certificate2, X509Certificate2> Attach)
 {
     public static TestKey MlDsa87() => MlDsa(MLDsaAlgorithm.MLDsa87);
 
     public static TestKey MlDsa65() => MlDsa(MLDsaAlgorithm.MLDsa65);
 
-    public static TestKey Ecdsa() =>
-        new(X509SignatureGenerator.CreateForECDsa(ECDsa.Create(ECCurve.NamedCurves.nistP384)), HashAlgorithmName.SHA384);
+    public static TestKey Ecdsa()
+    {
+        var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        return new(
+            X509SignatureGenerator.CreateForECDsa(key),
+            HashAlgorithmName.SHA384,
+            certificate => certificate.CopyWithPrivateKey(key));
+    }
 
 #pragma warning disable SYSLIB5006
-    private static TestKey MlDsa(MLDsaAlgorithm algorithm) =>
-        new(X509SignatureGenerator.CreateForMLDsa(MLDsa.GenerateKey(algorithm)), default);
+    private static TestKey MlDsa(MLDsaAlgorithm algorithm)
+    {
+        var key = MLDsa.GenerateKey(algorithm);
+        return new(
+            X509SignatureGenerator.CreateForMLDsa(key),
+            default,
+            certificate => certificate.CopyWithPrivateKey(key));
+    }
 #pragma warning restore SYSLIB5006
 }
 
@@ -36,6 +51,15 @@ internal sealed record TestCertificate(X509Certificate2 Certificate, TestKey Key
 
     public TestCertificate CallerShiftedByDays(int days) =>
         Create("caller", TestKey.MlDsa87(), this, [Usage(Client)], days);
+
+    public TestCertificate Listener(TestKey? key = null, string usage = Server, int shiftedByDays = 0)
+    {
+        var names = new SubjectAlternativeNameBuilder();
+        names.AddDnsName("localhost");
+        return Create("server", key ?? TestKey.MlDsa87(), this, [Usage(usage), names.Build()], shiftedByDays);
+    }
+
+    public X509Certificate2 WithPrivateKey() => Key.Attach(Certificate);
 
     public static X509BasicConstraintsExtension Authority() => new(true, false, 0, true);
 
