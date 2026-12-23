@@ -30,6 +30,9 @@ a new upstream build can make CI and a local run differ. The workflow has
 read-only permissions and no secrets, and `actions/checkout` is pinned to a
 commit in `ci.yml`. Change that pin deliberately.
 
+The check of the image (see The image) belongs in a job of its own. It calls Docker itself, not through `./dev`,
+and takes its images from the `Dockerfile` and `compose.yaml`.
+
 The test step passes `--timeout 2m`. The whole run is meant to finish within two
 minutes, so a test session still going at two minutes is hung. The step is
 aborted and fails there, or about 30 s later when a test ignores cancellation
@@ -46,6 +49,16 @@ CI has a time budget (see Database tests below), and every contributor waits
 for CI and for the test run on every change. A change that adds noticeable time
 to either (a database test, a wait or timeout a test runs into, a new step, a
 slower restore) says in its pull request why it is worth it.
+
+## The image
+
+`sh scripts/image.sh` builds the image from the `Dockerfile` and checks it (ADR 0031). It needs Docker on the
+host and runs nothing else there. It starts a PostgreSQL of the tag in `compose.yaml` with TLS, on a network
+with no way out, makes throwaway certificates with the `openssl` of the build stage's SDK image, runs `migrate`,
+`check` and `serve` from the image, and removes what it made. It reads the role and database statements from the
+image's own `migrate --help`.
+
+It belongs in CI as a job of its own, `image`, beside `build`. Dependabot moves the digests in the `Dockerfile`.
 
 ## Token test vectors
 
@@ -369,5 +382,5 @@ Set in `Directory.Build.props` and `.editorconfig`, for every project:
   project at once.
 - **The NuGet cache** lives in the `nuget-cache` volume. Reset it with
   `docker compose -f compose.yaml down --volumes`.
-- **Image tags are not pinned by digest** (`sdk:11.0`, `buf:1.76`,
-  `postgres:19.0`).
+- **The image tags in `compose.yaml` are not pinned by digest** (`sdk:11.0`, `buf:1.76`,
+  `postgres:19.0`). The base images in the `Dockerfile` are.

@@ -152,6 +152,10 @@ you would the password file. A certificate expires: renew it before its end date
 
 ## 6. Containers and secrets
 
+No image of the ledger is published: build it from a commit, as the
+[README](https://github.com/magntre/ledger#container-image) says. It runs as user 1654, so that user has to be
+able to read the files you mount.
+
 Mount the password file (or the key and certificate) as a secret, and point to it. A secret is a file
 in the container and not an environment variable, which is the reason to use one. Each container gets
 only its own role's secret.

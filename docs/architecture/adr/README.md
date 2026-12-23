@@ -55,3 +55,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0028](0028-an-incoming-call-is-checked-by-middleware-and-refusal-log-lines-are-limited.md): An incoming call is checked by middleware, and refusal log lines are limited
 - [0029](0029-serve-opens-one-tls-listener-after-the-start-up-check-with-fixed-limits.md): `serve` opens one TLS listener after the start-up check, with fixed limits
 - [0030](0030-the-ledger-registers-its-scopes-with-the-platform-core.md): The ledger registers its scopes with the platform core
+- [0031](0031-the-ledger-ships-as-source-with-a-dockerfile-and-its-image-is-checked-in-ci.md): The ledger ships as source with a Dockerfile, and its image is checked in CI
