@@ -91,6 +91,7 @@ The server executable documents its own commands:
 | `src/Magntre.Ledger` | The domain: money, entries and their rules, with no dependencies |
 | `src/Magntre.Ledger.Persistence` | PostgreSQL storage, migrations and tenant isolation |
 | `src/Magntre.Ledger.Server` | The executable: `migrate` and `check` |
+| `src/Magntre.Sdk.Tokens` | Verifies platform core tokens. No dependencies, nothing of the ledger's, and not used by the server yet |
 | `tests/` | Tests for each of the above |
 
 ## Contributing

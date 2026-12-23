@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <VectorsCommit>f57683b194bdceadf225876db29c503837a30cd3a90c582c24fd08e9efe831aa</VectorsCommit>
+    <VectorsSource>https://raw.githubusercontent.com/magntre/core/$(VectorsCommit)/docs/spec/vectors/</VectorsSource>
+    <VectorsDirectory>$(MSBuildProjectDirectory)/obj/vectors/$(VectorsCommit)/</VectorsDirectory>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" Version="[4.0.4]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Magntre.Sdk.Tokens\Magntre.Sdk.Tokens.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <TokenVector Include="token.json" Sha256="37fdf42b244ec8f7a0be5d453ce8c763e01939ab8a1f63d401d7a63cff887495" />
+    <TokenVector Include="openssl.json" Sha256="f6723e52be96d6215482738b5f223c93a3659a7af1916e14df1b8a7dd3834d17" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>VectorsDirectory</_Parameter1>
+      <_Parameter2>$(VectorsDirectory)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <Target Name="FetchTokenVectors" BeforeTargets="Build">
+    <DownloadFile Condition="!Exists('$(VectorsDirectory)%(TokenVector.Identity)')" SourceUrl="$(VectorsSource)%(TokenVector.Identity)" DestinationFolder="$(VectorsDirectory)" Retries="3" Timeout="20000" />
+    <VerifyFileHash File="$(VectorsDirectory)%(TokenVector.Identity)" Hash="%(TokenVector.Sha256)" />
+    <OnError ExecuteTargets="DiscardTokenVectors" />
+  </Target>
+
+  <Target Name="DiscardTokenVectors">
+    <Delete Files="@(TokenVector->'$(VectorsDirectory)%(Identity)')" />
+  </Target>
+
+</Project>

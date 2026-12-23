@@ -9,6 +9,10 @@ public class DomainDependencyTests
         Assert.Empty(Dependencies("src/Magntre.Ledger/packages.lock.json"));
 
     [Fact]
+    public void TheTokenVerifierHasNoPackageAndNoProjectDependency() =>
+        Assert.Empty(Dependencies("src/Magntre.Sdk.Tokens/packages.lock.json"));
+
+    [Fact]
     public void TheCheck_SeesThePackagesOfThePersistenceProject() =>
         Assert.Contains(
             Dependencies("src/Magntre.Ledger.Persistence/packages.lock.json"),
