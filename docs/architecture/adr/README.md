@@ -50,3 +50,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0023](0023-an-account-can-refuse-a-balance-below-zero.md): An account can refuse a balance below zero
 - [0024](0024-the-platform-core-is-a-separate-repository-and-the-ledger-is-its-first-plugin.md): The platform core is a separate repository, and the ledger is its first plugin
 - [0025](0025-the-ledger-follows-the-platform-cores-cnsa-2-0-token-and-connection-rules.md): The ledger follows the platform core's CNSA 2.0 token and connection rules
+- [0026](0026-the-tls-group-is-restricted-for-the-whole-process-by-openssl-configuration.md): The TLS group is restricted for the whole process by OpenSSL configuration
