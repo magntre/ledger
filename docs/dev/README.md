@@ -18,8 +18,8 @@ of date. A test run that finds no tests fails. Package licenses are recorded in
 `compose.yaml` with `docker compose run --rm`. Arguments and the exit code pass through
 unchanged. Requirements: Docker with the Compose plugin.
 
-`./dev buf lint` fails while the repository has no `.proto` files, so it is not
-part of CI yet.
+`buf` is not part of CI yet. The only `.proto` file here is a copy of the platform core's
+(see Calls to the platform core), which is linted in the core's repository.
 
 ## CI
 
@@ -73,6 +73,63 @@ A change of the group cannot be undone in a process, so tests with and without t
 different projects. One test there applies a setting that allows a second group, to show that the
 check refuses it, so no other test in that project may depend on the group. Weaker peers are
 `openssl s_client` and `s_server` from the SDK image, which the setting does not reach.
+
+## Calls to the platform core
+
+`src/Magntre.Sdk.Grpc/Protos/` holds copies of the core's proto files (ADR 0027). Do not edit them.
+To take a newer one, write it from a checkout of the core with `git show <commit>:<path>`, so that
+the bytes and the commit come from one place, and move `CoreProtoCommit` and its `Sha256` in the
+project file. The build fails when a copy does not match its hash.
+
+`tests/Magntre.Sdk.Grpc.Tests` answers the calls with a stand-in core of its own, so CI neither
+builds nor needs the real one. Run the key set fetch against the real core by hand when a copy moves,
+or when `CoreKeyClient` or the TLS rules change:
+
+1. Build the core's image with `docker build` from a checkout of `magntre/core` at `CoreProtoCommit`
+   or newer, and name that commit in the pull request.
+2. In a Docker volume, make the certificates and the configuration that the core's operator page
+   describes: `issuer` is `core.example`, the server certificate names `core`, and its CA's
+   certificate is `server-ca.pem`.
+3. Run the image on a Docker network of its own, with the name `core` and port 8443.
+4. Save the program below as `TestResults/probe/probe.cs` (git ignores the folder), then publish it
+   and run it on that network:
+
+       ./dev dotnet publish TestResults/probe/probe.cs -o TestResults/probe/out
+       docker run --rm --network <network> -v "$PWD/TestResults/probe/out":/probe:ro \
+           -v <volume>:/pki:ro mcr.microsoft.com/dotnet/sdk:11.0 dotnet /probe/probe.dll
+
+   The run has passed when it prints `ready: True`. Otherwise it prints why each fetch failed.
+5. Passed or not, remove the container, the volume and the network.
+
+```csharp
+#:project ../../src/Magntre.Sdk.Grpc/Magntre.Sdk.Grpc.csproj
+#:property PublishAot=false
+using System.Security.Cryptography.X509Certificates;
+using Magntre.Sdk.Grpc;
+using Magntre.Sdk.Tokens;
+
+if (!OperatingSystem.IsLinux())
+{
+    return 1;
+}
+
+PlatformTls.Load();
+var client = new CoreKeyClient("core", 8443, [X509CertificateLoader.LoadCertificateFromFile("/pki/server-ca.pem")]);
+var verifier = new RefreshingVerifier(
+    new TokenVerifier("core.example", "ledger", TimeProvider.System),
+    client.FetchAsync,
+    failure => Console.WriteLine(failure.Message));
+
+using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+var running = verifier.RunAsync(limit.Token);
+while (!verifier.IsReady && !limit.IsCancellationRequested)
+{
+    await Task.Delay(100);
+}
+
+Console.WriteLine($"ready: {verifier.IsReady}");
+return verifier.IsReady ? 0 : 1;
+```
 
 ## Database tests
 

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Grpc.AspNetCore.Server" Version="[2.85.0]" />
+    <PackageReference Include="Grpc.Tools" Version="[2.86.0]" PrivateAssets="all" />
+    <PackageReference Include="xunit.v3" Version="[4.0.4]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Magntre.Sdk.Grpc\Magntre.Sdk.Grpc.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Protobuf Include="..\..\src\Magntre.Sdk.Grpc\Protos\magntre\platform\v1\keys.proto" ProtoRoot="..\..\src\Magntre.Sdk.Grpc\Protos" GrpcServices="Server" Access="Internal" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Magntre.Sdk.Tokens.Tests\TestCertificates.cs" />
+    <Using Include="Magntre.Sdk.Tokens" />
+    <Using Include="Magntre.Sdk.Tokens.Tests" />
+    <Using Include="Xunit" />
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+</Project>

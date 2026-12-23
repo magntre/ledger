@@ -1,6 +1,6 @@
 # 0025: The ledger follows the platform core's CNSA 2.0 token and connection rules
 
-Status: accepted (2026-12-22), partly superseded by 0026 (the key exchange group of the database connection follows the rules too, and the restriction is in code, not in configuration of the image)
+Status: accepted (2026-12-22), partly superseded by 0026 (the key exchange group of the database connection follows the rules too, and the restriction is in code, not in configuration of the image), partly superseded by 0027 (the ledger can call a core built on Go 1.27.5)
 
 ## Context
 

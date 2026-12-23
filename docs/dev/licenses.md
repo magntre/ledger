@@ -35,6 +35,10 @@ package that brings them in.
 | `Microsoft.EntityFrameworkCore.Relational` | 11.0.1 | MIT | Named directly so that the persistence project and the projects that use it resolve the same version, which the Design package would otherwise raise for the first only |
 | `Microsoft.EntityFrameworkCore.Design` | 11.0.1 | MIT | Design-time only (`PrivateAssets="all"`): `dotnet ef` builds migrations from the model, see ADR 0007 |
 | `Npgsql.EntityFrameworkCore.PostgreSQL` | 11.0.0 | PostgreSQL | The EF Core provider for Postgres, see ADR 0005 |
+| `Grpc.Net.Client` | 2.85.0 | Apache-2.0 | The gRPC client of the SDK, see ADR 0027 |
+| `Google.Protobuf` | 3.37.1 | BSD-3-Clause | The messages of the proto files |
+| `Grpc.Tools` | 2.86.0 | Apache-2.0 | Build only (`PrivateAssets="all"`): generates code from the proto files, with a native `protoc` |
+| `Grpc.AspNetCore.Server` | 2.85.0 | Apache-2.0 | Tests only: the stand-in core of the SDK's gRPC tests |
 | `dotnet-ef` (tool, `.config/dotnet-tools.json`) | 11.0.1 | MIT | Scaffolds migrations, run only through `./dev`; its version matches the Design package |
 
 Transitive packages of `xunit.v3` (all checked in the `.nuspec`):
@@ -55,6 +59,12 @@ Transitive packages of the two database packages (all checked in the `.nuspec`):
 | `Microsoft.EntityFrameworkCore.Abstractions`, `Microsoft.EntityFrameworkCore.Analyzers` | 11.0.1 | MIT |
 | `Microsoft.Extensions.Caching.Memory`, `Microsoft.Extensions.DependencyInjection`, `Microsoft.Extensions.Logging` | 11.0.1 | MIT |
 | `Npgsql` | 11.0.0 | PostgreSQL |
+
+Transitive packages of the gRPC packages (all checked in the `.nuspec`):
+
+| Package | Version | License |
+|---|---|---|
+| `Grpc.Core.Api`, `Grpc.Net.Common` | 2.85.0 | Apache-2.0 |
 
 Transitive packages of `Microsoft.EntityFrameworkCore.Design`, which never reach the server or the other projects (all checked in the `.nuspec`):
 
