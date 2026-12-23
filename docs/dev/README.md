@@ -47,6 +47,20 @@ for CI and for the test run on every change. A change that adds noticeable time
 to either (a database test, a wait or timeout a test runs into, a new step, a
 slower restore) says in its pull request why it is worth it.
 
+## Token test vectors
+
+`Magntre.Sdk.Tokens` follows the token specification of `magntre/core`, and its tests run
+every case of the vectors published there. They are not committed here: they are full of
+test tokens, which the maintainer's check for secrets before a commit refuses. Building
+`Magntre.Sdk.Tokens.Tests` downloads them from GitHub into `obj/vectors/<commit>/` and
+checks their SHA-256 on every build. A file that does not match is deleted and the build
+fails, so the next build fetches it again. So a first build, which includes every CI run,
+needs `raw.githubusercontent.com` as well as nuget.org. The download is about 1.2 MB.
+
+The commit and the two hashes are in the test project file. A change of the specification
+or of its vectors reaches this repository only when they are moved, together with the
+number of cases that the tests expect.
+
 ## Database tests
 
 Tests are unit tests wherever that is possible. A test that connects to Postgres
