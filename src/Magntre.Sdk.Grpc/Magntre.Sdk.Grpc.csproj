@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <CoreProtoCommit>5e4c8c69a9b59da25e06aad5dad0555c05c63a79a8f030ff3ffb10987c5de761</CoreProtoCommit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="[3.37.1]" />
+    <PackageReference Include="Grpc.Net.Client" Version="[2.85.0]" />
+    <PackageReference Include="Grpc.Tools" Version="[2.86.0]" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Magntre.Sdk.Tokens\Magntre.Sdk.Tokens.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <CoreProto Include="Protos\magntre\platform\v1\keys.proto" Sha256="1d70c25d8b4fcd075b0021f93732d194a36d89b79807106d8fd979ba64cd5465" />
+    <Protobuf Include="@(CoreProto)" ProtoRoot="Protos" GrpcServices="Client" Access="Internal" />
+  </ItemGroup>
+
+  <Target Name="VerifyCoreProtos" BeforeTargets="BeforeBuild;Protobuf_BeforeCompile">
+    <VerifyFileHash File="%(CoreProto.FullPath)" Hash="%(CoreProto.Sha256)" />
+  </Target>
+
+</Project>
