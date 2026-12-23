@@ -33,7 +33,7 @@ public sealed class CommandLineTests
         Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>>? check = null)
     {
         var error = new StringWriter();
-        var code = await CommandLine.RunAsync(args, environment, new StringWriter(), error, migrate, check ?? NoCheck, TestContext.Current.CancellationToken);
+        var code = await CommandLine.RunAsync(args, environment, null, new StringWriter(), error, migrate, check ?? NoCheck, TestContext.Current.CancellationToken);
         return (code, error.ToString());
     }
 
@@ -180,6 +180,7 @@ public sealed class CommandLineTests
         await CommandLine.RunAsync(
             ["migrate"],
             Environment(),
+            null,
             new StringWriter(),
             new StringWriter(),
             (_, token) =>
@@ -332,6 +333,34 @@ public sealed class CommandLineTests
         await RunAsync(["check"], ServerEnvironment(), NoMigration, Checking(SchemaLockOutcome.Passed, seen: request => seen = request));
 
         Assert.Contains("SSL Mode=VerifyFull", seen!.ConnectionString, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("migrate")]
+    [InlineData("check")]
+    public async Task A_failed_tls_load_refuses_the_command_before_it_runs(string command)
+    {
+        var environment = command == "migrate" ? Environment() : ServerEnvironment();
+        var error = new StringWriter();
+
+        var code = await CommandLine.RunAsync([command], environment, "the refusal", new StringWriter(), error, NoMigration, NoCheck, TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, code);
+        Assert.Equal("the refusal" + System.Environment.NewLine, error.ToString());
+    }
+
+    [Theory]
+    [InlineData("--help")]
+    [InlineData("migrate", "--help")]
+    [InlineData("check", "--help")]
+    public async Task A_failed_tls_load_leaves_help_working(params string[] args)
+    {
+        var error = new StringWriter();
+
+        var code = await CommandLine.RunAsync(args, ServerEnvironment(), "the refusal", new StringWriter(), error, NoMigration, NoCheck, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, code);
+        Assert.Equal("", error.ToString());
     }
 
     [Fact]

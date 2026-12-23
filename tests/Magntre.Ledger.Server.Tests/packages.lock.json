@@ -208,8 +208,12 @@
       "magntre.ledger.server": {
         "type": "Project",
         "dependencies": {
-          "Magntre.Ledger.Persistence": "[1.0.0, )"
+          "Magntre.Ledger.Persistence": "[1.0.0, )",
+          "Magntre.Sdk.Tokens": "[1.0.0, )"
         }
+      },
+      "magntre.sdk.tokens": {
+        "type": "Project"
       }
     }
   }

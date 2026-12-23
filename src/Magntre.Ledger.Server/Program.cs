@@ -37,6 +37,7 @@ var environment = Environment.GetEnvironmentVariables()
 return await CommandLine.RunAsync(
     args,
     environment,
+    TlsStartup.Refusal,
     output: Console.Out,
     error: Console.Error,
     (request, token) => SchemaMigrator.MigrateAsync(request, logger, token),

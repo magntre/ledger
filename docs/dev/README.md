@@ -74,6 +74,12 @@ different projects. One test there applies a setting that allows a second group,
 check refuses it, so no other test in that project may depend on the group. Weaker peers are
 `openssl s_client` and `s_server` from the SDK image, which the setting does not reach.
 
+`Magntre.Ledger.Server` calls it from a module initializer too (`TlsStartup`), so its test process
+is restricted as soon as a test touches the server. `DatabaseTlsTests` runs `check` against a
+loopback listener and reads the groups in the ClientHello, with no Postgres. When the load fails,
+`migrate` and `check` are refused before they connect. `ServerProcessTests` shows that for the
+built program, run as a process with an OpenSSL configuration that leaves it no cipher.
+
 ## Calls to the platform core
 
 `src/Magntre.Sdk.Grpc/Protos/` holds copies of the core's proto files (ADR 0027). Do not edit them.
