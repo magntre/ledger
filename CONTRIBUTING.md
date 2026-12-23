@@ -1,7 +1,8 @@
 # Contributing
 
 Thank you for your interest in the Magntre ledger. It is in
-[early development](README.md), so much is still moving.
+[early development](README.md), so much is still moving. Everyone taking part
+follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Before you start
 
