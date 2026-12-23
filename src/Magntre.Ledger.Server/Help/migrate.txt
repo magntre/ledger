@@ -2,6 +2,10 @@ usage: Magntre.Ledger.Server migrate
 
 Applies the pending schema migrations as the migration role and exits.
 
+TLS to PostgreSQL offers one key exchange group, MLKEM1024. The PostgreSQL server needs OpenSSL
+3.5 or later and MLKEM1024 in its ssl_groups setting, which the default does not include. This
+program needs OpenSSL 3.5 or later too, and stops with exit code 3 when it cannot apply the rule.
+
 setup, once, by a PostgreSQL administrator. The command creates neither the roles nor the
 database. PostgreSQL {{postgres-major}} is the only supported version. Replace <database> with the
 name, which is case-sensitive and must be the same in the connection string:
@@ -39,6 +43,9 @@ environment:
 Ctrl-C, SIGTERM or SIGHUP stops cleanly. A second one ends the process at once with the system's
 signal status, and the server may keep running the current statement until it finishes or the
 statement timeout stops it.
+
+Before an upgrade, while the old instances still run, make sure that ssl_groups lists MLKEM1024
+(add it and reload PostgreSQL) and that your backup tool still connects.
 
 upgrade, in this order: stop the old instances, back up the database, run migrate, start the new
 instances. There is no downgrade. Going back means fixing forward, or restoring the backup, which

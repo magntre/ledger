@@ -21,6 +21,7 @@ public sealed partial class HelpTests
         var code = await CommandLine.RunAsync(
             args,
             environment,
+            null,
             output,
             error,
             (_, _) => throw new InvalidOperationException("migrate must not run"),
@@ -37,6 +38,7 @@ public sealed partial class HelpTests
         CommandLine.RunAsync(
             [command],
             environment,
+            null,
             new StringWriter(),
             new StringWriter(),
             (_, _) => Task.FromResult(new MigrationResult(migrated, "message")),
@@ -196,12 +198,23 @@ public sealed partial class HelpTests
         Assert.Contains("Any other non-blank value is refused", page, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("migrate")]
+    [InlineData("check")]
+    public void The_pages_name_the_group_the_database_must_accept(string command)
+    {
+        var page = command == "migrate" ? HelpPages.Migrate : HelpPages.Check;
+
+        Assert.Contains("MLKEM1024", page, StringComparison.Ordinal);
+        Assert.Contains("ssl_groups", page, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_migrate_page_says_what_the_migration_role_must_not_have_and_the_order_of_an_upgrade()
     {
         var flat = Whitespace().Replace(HelpPages.Migrate, " ");
 
-        foreach (var phrase in new[] { "superuser", "BYPASSRLS", "CREATEROLE", "REPLICATION", "different credentials", "stop the old instances, back up the database, run migrate, start the new instances" })
+        foreach (var phrase in new[] { "superuser", "BYPASSRLS", "CREATEROLE", "REPLICATION", "different credentials", "Before an upgrade, while the old instances still run", "stop the old instances, back up the database, run migrate, start the new instances" })
         {
             Assert.Contains(phrase, flat, StringComparison.Ordinal);
         }

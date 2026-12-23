@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Magntre.Ledger.Persistence\Magntre.Ledger.Persistence.csproj" />
+    <ProjectReference Include="..\Magntre.Sdk.Tokens\Magntre.Sdk.Tokens.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -10,6 +11,9 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Magntre.Ledger.Server.Tests" />
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 
 </Project>

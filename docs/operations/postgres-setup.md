@@ -18,6 +18,8 @@ the only supported version.
 - The connection uses TLS, and the ledger checks the server's certificate and host name. This is what
   it does when the connection string leaves `SSL Mode` out (`SSL Mode=VerifyFull`).
 - No password is ever in a connection string. The ledger refuses a string that has one.
+- The TLS key exchange group is MLKEM1024, and the ledger offers no other. PostgreSQL has to list it in
+  `ssl_groups`, and both the database server and the ledger's machine need OpenSSL 3.5 or later.
 
 Leave `SSL Mode` out of the connection string, or set it to `VerifyFull`. The ledger refuses every other
 value, including plaintext, and stops with exit code 2.
@@ -32,7 +34,14 @@ ssl = on
 ssl_cert_file = '/etc/postgresql/tls/server.crt'
 ssl_key_file = '/etc/postgresql/tls/server.key'
 password_encryption = 'scram-sha-256'
+ssl_groups = 'MLKEM1024:X25519:prime256v1'
 ```
+
+The default `ssl_groups` of PostgreSQL 19, `X25519:prime256v1`, has no group that the ledger offers, so
+the handshake fails until MLKEM1024 is added. On a server that is already running, add it and reload
+before you upgrade the ledger. The two other groups are for other clients of the same server. If every
+client offers MLKEM1024, list it alone, and the server refuses any other group. `psql` in the PostgreSQL
+19.0 image does not offer it as installed, so check `psql` and backup tools before you do that.
 
 If the authority is private, give the clients its certificate with `Root Certificate=<file>` in the
 connection string (below). If the certificate's names do not include the host name, the connection
@@ -172,6 +181,8 @@ Kubernetes, mount the secret as a volume and set `PGPASSFILE` to the path in the
 
 | Message | Cause |
 | --- | --- |
+| `ssl/tls alert handshake failure` | The server's `ssl_groups` does not list MLKEM1024. |
+| `the TLS rules could not be applied` | The machine that runs the command is not Linux or has no OpenSSL 3.5 or later. The rest of the line says what failed. |
 | `The remote certificate was rejected` | The certificate authority is not trusted (add `Root Certificate`), or the host name is not in the certificate's names. |
 | `28P01 password authentication failed` | The password in the file is wrong, or the role has no password. |
 | `No password has been provided but the backend requires one` | No line of the password file matches the host, port, database and role. |

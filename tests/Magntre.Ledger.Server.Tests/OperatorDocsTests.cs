@@ -46,6 +46,14 @@ public sealed class OperatorDocsTests
     }
 
     [Fact]
+    public void The_guide_names_the_group_the_database_must_accept()
+    {
+        var guide = File.ReadAllText(Path.Combine(OperationsFolder(), OperatorDocs.SetupPage + ".md"));
+
+        Assert.Contains("ssl_groups = 'MLKEM1024", guide, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_link_may_climb_to_another_folder_of_the_pages_but_not_out_of_them()
     {
         var files = new SortedSet<string>(["other.md", "sub/page.md"], StringComparer.Ordinal);

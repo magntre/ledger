@@ -4,6 +4,9 @@ The server's start-up check, run on its own. It confirms that the server's role 
 that the migrations in the database are exactly the ones in this build, and that row-level
 security and the tenant policy are in place on every table. It changes nothing.
 
+TLS to PostgreSQL offers one key exchange group, MLKEM1024, so the PostgreSQL server needs it in
+its ssl_groups setting, and OpenSSL 3.5 or later, as this program does.
+
 The server role must own nothing and must not be a superuser or have BYPASSRLS, CREATEROLE or
 REPLICATION. It must not be a member of such a role or of the migration role. How it authenticates
 is described at {{docs-url}}

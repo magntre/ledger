@@ -12,7 +12,7 @@ internal static class ExitCodes
         new(
             CommandLine.Refused,
             [
-                "refused: the role, or a migration history that does not fit this build",
+                "refused: the TLS rules, the role, or a migration history that does not fit this build",
                 "(ahead of it, or a pending migration that sorts before an applied one)",
             ]),
         new(CommandLine.Busy, ["another migrate is running"]),

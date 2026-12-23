@@ -14,6 +14,7 @@ internal static class CommandLine
     public static async Task<int> RunAsync(
         string[] args,
         IReadOnlyDictionary<string, string?> environment,
+        string? tlsRefusal,
         TextWriter output,
         TextWriter error,
         Func<MigrationRequest, CancellationToken, Task<MigrationResult>> migrate,
@@ -42,6 +43,12 @@ internal static class CommandLine
         {
             error.WriteLine(HelpPages.Usage);
             return Usage;
+        }
+
+        if (tlsRefusal is not null)
+        {
+            error.WriteLine(tlsRefusal);
+            return Refused;
         }
 
         return await command.Run();
