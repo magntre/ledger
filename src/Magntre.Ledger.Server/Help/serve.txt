@@ -8,11 +8,22 @@ It starts in this order and stops at the first step that fails:
   1. it applies the TLS rules and refuses any {{migrator-prefix}}* variable that is set and not blank;
   2. it reads its environment and its files;
   3. it makes the start-up check of the database, the same as check;
-  4. it listens, and fetches the core's key set. A core that is down does not stop the start.
+  4. it listens, then fetches the core's key set and registers with the core. A core that is down
+     does not stop the start.
 
 While the server holds no key set it refuses every call as KEY_SET_UNAVAILABLE: until the first
 fetch, and again when it has not fetched one for 10 minutes. A refused call has the gRPC status
 and, in magntre-token-reason, the reason that the core's token specification gives.
+
+It registers with the core as the target named by {{target-name}}, at start and about every
+30 seconds, with these scopes: {{scopes}}.
+None holds a method yet. The core's configuration must list the target with these scopes and name
+the caller whose secret the server holds as the one that registers it. Mark lock there as for
+certificate callers only and as not to be held together with post. Until a registration is accepted
+the core mints no token for the ledger. A refused or failed registration is logged when it starts or
+its status changes, then every 5 minutes while it lasts, and does not stop the server. Whoever holds
+the secret decides what each scope holds: protect it. The core's operator page describes that
+configuration, and how to make a secret and replace it; the server reads its file at start.
 
 It listens on one port, for TLS 1.3 only, with the key exchange group MLKEM1024 and ML-DSA-87
 certificates, and checks a token on every request. A caller may present a certificate, and a token
@@ -36,10 +47,13 @@ environment, all required but the last. Files are PEM:
       host and port of the platform core, such as core.example:8443
   {{core-ca}}
       file with the certificate authority of the core's server certificate
+  {{core-secret-file}}
+      file with the secret that the server authenticates to the core with. Its group and others
+      must have no permission on it.
   {{core-issuer}}
       the issuer that the core puts in its tokens
   {{target-name}}
-      the name the core has for this ledger, which a token must be for
+      the name the core has for this ledger, which a token must be for and which it registers
   {{insecure-variable}}
       optional, for the database connection, as for check
 

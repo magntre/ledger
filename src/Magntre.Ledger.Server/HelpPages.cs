@@ -43,6 +43,8 @@ internal static partial class HelpPages
         ["caller-ca"] = ServeSettings.CallerCaVariable,
         ["core-address"] = ServeSettings.CoreAddressVariable,
         ["core-ca"] = ServeSettings.CoreCaVariable,
+        ["core-secret-file"] = ServeSettings.CoreSecretFileVariable,
+        ["scopes"] = string.Join(", ", LedgerScopes.All.Select(scope => scope.Name)),
         ["core-issuer"] = ServeSettings.CoreIssuerVariable,
         ["target-name"] = ServeSettings.TargetNameVariable,
         ["max-connections"] = Number(ServeHost.MaxConnections),

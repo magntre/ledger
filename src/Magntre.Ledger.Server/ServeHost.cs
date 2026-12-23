@@ -20,6 +20,7 @@ internal static class ServeHost
     public static WebApplication Build(
         ServeSettings settings,
         Func<CancellationToken, Task<string>> fetchKeys,
+        Func<CancellationToken, Task<IReadOnlyList<string>>> register,
         Action<ILoggingBuilder> logging)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
@@ -27,6 +28,7 @@ internal static class ServeHost
         builder.Services.AddSingleton<IHostLifetime, StoppedByCaller>();
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = DrainTimeout);
         builder.Services.AddPlatformTokens(settings.Verifier, fetchKeys);
+        builder.Services.AddPlatformRegistration(settings.TargetName, register);
         builder.WebHost.UseKestrelCore().ConfigureKestrel(kestrel =>
         {
             kestrel.AddServerHeader = false;

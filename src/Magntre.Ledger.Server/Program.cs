@@ -36,5 +36,5 @@ return await CommandLine.RunAsync(
     (request, token) => SchemaMigrator.MigrateAsync(request, logger, token),
     (request, token) => SchemaLock.CheckAsync(request, checkLogger, token),
     (settings, token) => ServeHost.RunAsync(
-        ServeHost.Build(settings, settings.Core.FetchAsync, ConsoleLogging.Configure), settings, Console.Error, token),
+        ServeHost.Build(settings, settings.Core.FetchAsync, settings.Registry.RegisterAsync, ConsoleLogging.Configure), settings, Console.Error, token),
     cancellation.Token);

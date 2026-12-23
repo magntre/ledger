@@ -14,8 +14,8 @@ other tokens.
 > [!IMPORTANT]
 > **Early development, not ready for use.** There is no release and no network
 > API yet. The ledger rules and their storage are built and tested, and the
-> server listens and checks tokens; the gRPC service that exposes the ledger is
-> not built.
+> server listens, checks tokens and registers with the platform core; the gRPC
+> service that exposes the ledger is not built.
 
 ## Features
 

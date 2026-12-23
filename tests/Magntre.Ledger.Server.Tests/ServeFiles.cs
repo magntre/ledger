@@ -1,3 +1,4 @@
+using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Magntre.Ledger.Persistence;
@@ -18,6 +19,7 @@ internal sealed class ServeFiles : IDisposable
             [ServeSettings.CallerCaVariable] = Certificates("caller-ca.pem", CallerAuthority.Certificate),
             [ServeSettings.CoreCaVariable] = Certificates("core-ca.pem", TestCertificate.Root().Certificate),
             [ServeSettings.CoreAddressVariable] = "core.example:8443",
+            [ServeSettings.CoreSecretFileVariable] = Private("registrar.secret", Secret),
             [ServeSettings.CoreIssuerVariable] = "issuer",
             [ServeSettings.TargetNameVariable] = "audience",
         };
@@ -29,6 +31,8 @@ internal sealed class ServeFiles : IDisposable
     public TestCertificate CallerAuthority { get; } = TestCertificate.Root();
 
     public Dictionary<string, string?> Environment { get; }
+
+    public string Secret { get; } = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
 
     public string Write(string name, string text)
     {
@@ -52,8 +56,13 @@ internal sealed class ServeFiles : IDisposable
     {
 #pragma warning disable SYSLIB5006
         using var key = certificate.WithPrivateKey().GetMLDsaPrivateKey()!;
-        var path = Write(name, key.ExportPkcs8PrivateKeyPem());
+        return Private(name, key.ExportPkcs8PrivateKeyPem());
 #pragma warning restore SYSLIB5006
+    }
+
+    public string Private(string name, string text)
+    {
+        var path = Write(name, text);
         File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         return path;
     }

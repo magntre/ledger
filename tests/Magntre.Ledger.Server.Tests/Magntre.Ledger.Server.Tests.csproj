@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Grpc.Tools" Version="[2.86.0]" PrivateAssets="all" />
     <PackageReference Include="xunit.v3" Version="[4.0.4]" />
   </ItemGroup>
 
@@ -14,7 +15,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Protobuf Include="..\..\src\Magntre.Sdk.Grpc\Protos\magntre\platform\v1\keys.proto" ProtoRoot="..\..\src\Magntre.Sdk.Grpc\Protos" GrpcServices="Server" Access="Internal" />
+    <Protobuf Include="..\..\src\Magntre.Sdk.Grpc\Protos\magntre\platform\v1\registry.proto" ProtoRoot="..\..\src\Magntre.Sdk.Grpc\Protos" GrpcServices="Server" Access="Internal" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="..\Magntre.Sdk.AspNetCore.Tests\CapturedLog.cs" />
+    <Compile Include="..\Magntre.Sdk.Grpc.Tests\StandInCore.cs" />
     <Compile Include="..\Magntre.Sdk.Tokens.Tests\Signer.cs" />
     <Compile Include="..\Magntre.Sdk.Tokens.Tests\TestCertificates.cs" />
     <Using Include="Magntre.Sdk.Tokens" />
