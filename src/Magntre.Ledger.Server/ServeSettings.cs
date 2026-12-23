@@ -20,7 +20,8 @@ internal sealed record ServeSettings(
     string CoreAddress,
     string Issuer,
     string TargetName,
-    DateTime CertificateEnds)
+    DateTime CertificateEnds,
+    IReadOnlyList<LoadedCertificate> Certificates)
 {
     public const string ListenVariable = "MAGNTRE_LISTEN";
     public const string CertificateVariable = "MAGNTRE_TLS_CERTIFICATE";
@@ -103,16 +104,17 @@ internal sealed record ServeSettings(
             throw Misconfigured($"{rejected} must be 1 to 128 printable ASCII characters without spaces.");
         }
 
-        var serverAuthorities = Authorities(ServerCaVariable, Value(ServerCaVariable));
-        var callerAuthorities = Authorities(CallerCaVariable, Value(CallerCaVariable));
-        var coreAuthorities = Authorities(CoreCaVariable, Value(CoreCaVariable));
+        var loaded = new List<LoadedCertificate>();
+        var serverAuthorities = Authorities(ServerCaVariable, Value(ServerCaVariable), loaded);
+        var callerAuthorities = Authorities(CallerCaVariable, Value(CallerCaVariable), loaded);
+        var coreAuthorities = Authorities(CoreCaVariable, Value(CoreCaVariable), loaded);
         RequireSeparate(
             (ServerCaVariable, serverAuthorities),
             (CallerCaVariable, callerAuthorities),
             (CoreCaVariable, coreAuthorities));
 
         var serverPem = Read(CertificateVariable, Value(CertificateVariable));
-        var chain = Certificates(CertificateVariable, serverPem);
+        var chain = ReadCertificates(CertificateVariable, serverPem, loaded);
         var certificate = WithKey(serverPem, Value(KeyVariable));
         TlsServerProfile tls;
         try
@@ -137,7 +139,8 @@ internal sealed record ServeSettings(
             coreAddress,
             issuer,
             targetName,
-            certificate.NotAfter.ToUniversalTime());
+            certificate.NotAfter.ToUniversalTime(),
+            loaded);
     }
 
     private static IPEndPoint ParseListen(string value) =>
@@ -188,14 +191,17 @@ internal sealed record ServeSettings(
             : throw Misconfigured($"{CoreSecretFileVariable} must hold a secret as the core's operator page makes one: 43 characters of base64url, with at most one newline after them.");
     }
 
-    private static X509Certificate2Collection Authorities(string variable, string path) =>
-        Certificates(variable, Read(
+    private static X509Certificate2Collection Authorities(string variable, string path, List<LoadedCertificate> loaded) =>
+        ReadCertificates(
             variable,
-            path,
-            WritableByOthers,
-            () => Refused("certificate", $"the file of {variable} can be written by its group or others, who could add an authority to it. Remove that permission (chmod go-w).")));
+            Read(
+                variable,
+                path,
+                WritableByOthers,
+                () => Refused("certificate", $"the file of {variable} can be written by its group or others, who could add an authority to it. Remove that permission (chmod go-w).")),
+            loaded);
 
-    private static X509Certificate2Collection Certificates(string variable, string pem)
+    private static X509Certificate2Collection ReadCertificates(string variable, string pem, List<LoadedCertificate> loaded)
     {
         var certificates = new X509Certificate2Collection();
         try
@@ -207,9 +213,14 @@ internal sealed record ServeSettings(
             throw Misconfigured($"{variable} cannot be read: {failure.Message}");
         }
 
-        return certificates.Count > 0
-            ? certificates
-            : throw Misconfigured($"{variable} holds no PEM certificate.");
+        if (certificates.Count == 0)
+        {
+            throw Misconfigured($"{variable} holds no PEM certificate.");
+        }
+
+        loaded.AddRange(certificates.Select(certificate =>
+            new LoadedCertificate(variable, certificate.Subject, certificate.NotAfter.ToUniversalTime())));
+        return certificates;
     }
 
     private static string Read(string variable, string path, UnixFileMode forbidden = UnixFileMode.None, Func<Rejection>? refusal = null)

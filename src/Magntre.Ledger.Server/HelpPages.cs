@@ -54,7 +54,7 @@ internal static partial class HelpPages
         ["idle-seconds"] = Number((int)ServeHost.IdleTimeout.TotalSeconds),
         ["headers-seconds"] = Number((int)ServeHost.HeadersTimeout.TotalSeconds),
         ["handshake-seconds"] = Number((int)PlatformTlsListener.HandshakeTimeout.TotalSeconds),
-        ["warning-days"] = Number(CommandLine.CertificateWarning.Days),
+        ["warning-days"] = Number(CertificateExpiryCheck.WarnWithin.Days),
         ["drain-seconds"] = Number((int)ServeHost.DrainTimeout.TotalSeconds),
         ["exit-codes"] = ExitCodes.Table(ExitCodes.Serve),
     });

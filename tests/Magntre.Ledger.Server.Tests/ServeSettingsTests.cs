@@ -1,3 +1,4 @@
+using System.Security.Cryptography.X509Certificates;
 using Magntre.Ledger.Persistence;
 using Magntre.Platform.V1;
 using Magntre.Sdk.Grpc.Tests;
@@ -285,4 +286,33 @@ public sealed class ServeSettingsTests : IDisposable
 
         Refused(3, "refused (certificate)", ServeSettings.CertificateVariable, reason);
     }
+
+    [Fact]
+    public void Every_certificate_of_every_file_is_kept_for_the_expiry_check()
+    {
+        var issuer = files.ServerAuthority.Intermediate();
+        var server = issuer.Listener(endsInDays: 7);
+        files.Serve(server, issuer);
+        var otherCallers = TestCertificate.Root();
+        files.Environment[ServeSettings.CallerCaVariable] = files.Certificates(
+            "callers.pem", files.CallerAuthority.Certificate, otherCallers.Certificate);
+        var core = TestCertificate.Root();
+        files.Environment[ServeSettings.CoreCaVariable] = files.Certificates("core.pem", core.Certificate);
+
+        var settings = files.Load();
+
+        Assert.Equal(
+            [
+                Loaded(ServeSettings.ServerCaVariable, files.ServerAuthority.Certificate),
+                Loaded(ServeSettings.CallerCaVariable, files.CallerAuthority.Certificate),
+                Loaded(ServeSettings.CallerCaVariable, otherCallers.Certificate),
+                Loaded(ServeSettings.CoreCaVariable, core.Certificate),
+                Loaded(ServeSettings.CertificateVariable, server.Certificate),
+                Loaded(ServeSettings.CertificateVariable, issuer.Certificate),
+            ],
+            settings.Certificates);
+    }
+
+    private static LoadedCertificate Loaded(string variable, X509Certificate2 certificate) =>
+        new(variable, certificate.Subject, certificate.NotAfter.ToUniversalTime());
 }

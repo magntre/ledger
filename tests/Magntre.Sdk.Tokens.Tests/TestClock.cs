@@ -28,6 +28,14 @@ internal sealed class TestClock(DateTimeOffset now) : TimeProvider
         return timer;
     }
 
+    public TimeSpan UntilNextTimer()
+    {
+        lock (gate)
+        {
+            return TimeSpan.FromTicks(armed.Min(timer => timer.Due) - timestamp);
+        }
+    }
+
     public Task<long> Asleep()
     {
         lock (gate)

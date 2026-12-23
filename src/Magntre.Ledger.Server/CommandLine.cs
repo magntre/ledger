@@ -1,4 +1,3 @@
-using System.Globalization;
 using Magntre.Ledger.Persistence;
 
 namespace Magntre.Ledger.Server;
@@ -11,8 +10,6 @@ internal static class CommandLine
     public const int Refused = 3;
     public const int Busy = 4;
     public const int Unchecked = 5;
-
-    public static readonly TimeSpan CertificateWarning = TimeSpan.FromDays(30);
 
     public static async Task<int> RunAsync(
         string[] args,
@@ -151,11 +148,6 @@ internal static class CommandLine
         if (!settings.Database.VerifiesServer)
         {
             error.WriteLine(InsecureOverride.Warning);
-        }
-
-        if (settings.CertificateEnds - DateTime.UtcNow < CertificateWarning)
-        {
-            error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"warning: the server certificate ends {settings.CertificateEnds:u}, in less than {CertificateWarning.Days} days."));
         }
 
         var checkedCode = await CheckDatabaseAsync(settings.Database, error, check, cancellationToken);

@@ -136,6 +136,20 @@ public sealed class ServeHostTests : IDisposable
     }
 
     [Fact]
+    public async Task A_started_server_warns_about_a_certificate_that_ends_soon()
+    {
+        files.Serve(files.ServerAuthority.Listener(endsInDays: 29));
+        await using var application = Build(files.Load());
+        await application.StartAsync(TestContext.Current.CancellationToken);
+
+        await Until(() => log.Lines.Any(line => line.Category == typeof(CertificateExpiryCheck).FullName));
+
+        var line = Assert.Single(log.Lines, line => line.Category == typeof(CertificateExpiryCheck).FullName);
+        Assert.Equal(LogLevel.Warning, line.Level);
+        Assert.Contains(ServeSettings.CertificateVariable, line.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_limits_are_the_ones_the_help_states()
     {
         await using var application = Build(files.Load());

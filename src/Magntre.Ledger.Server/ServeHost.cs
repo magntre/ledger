@@ -29,6 +29,10 @@ internal static class ServeHost
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = DrainTimeout);
         builder.Services.AddPlatformTokens(settings.Verifier, fetchKeys);
         builder.Services.AddPlatformRegistration(settings.TargetName, register);
+        builder.Services.AddHostedService(provider => new CertificateExpiryCheck(
+            settings.Certificates,
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILogger<CertificateExpiryCheck>>()));
         builder.WebHost.UseKestrelCore().ConfigureKestrel(kestrel =>
         {
             kestrel.AddServerHeader = false;
