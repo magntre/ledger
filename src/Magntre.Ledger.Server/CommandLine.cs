@@ -1,3 +1,4 @@
+using System.Globalization;
 using Magntre.Ledger.Persistence;
 
 namespace Magntre.Ledger.Server;
@@ -11,6 +12,8 @@ internal static class CommandLine
     public const int Busy = 4;
     public const int Unchecked = 5;
 
+    public static readonly TimeSpan CertificateWarning = TimeSpan.FromDays(30);
+
     public static async Task<int> RunAsync(
         string[] args,
         IReadOnlyDictionary<string, string?> environment,
@@ -19,12 +22,14 @@ internal static class CommandLine
         TextWriter error,
         Func<MigrationRequest, CancellationToken, Task<MigrationResult>> migrate,
         Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>> check,
+        Func<ServeSettings, CancellationToken, Task<int>> serve,
         CancellationToken cancellationToken)
     {
         var commands = new Dictionary<string, Command>(StringComparer.Ordinal)
         {
             ["migrate"] = new(() => HelpPages.Migrate, () => MigrateAsync(environment, error, migrate, cancellationToken)),
             ["check"] = new(() => HelpPages.Check, () => CheckAsync(environment, error, check, cancellationToken)),
+            ["serve"] = new(() => HelpPages.Serve, () => ServeAsync(environment, error, check, serve, cancellationToken)),
         };
 
         if (args is ["help" or "--help" or "-h"])
@@ -99,14 +104,8 @@ internal static class CommandLine
         Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>> check,
         CancellationToken cancellationToken)
     {
-        var migrationVariables = environment
-            .Where(entry => entry.Key.StartsWith(MigrationRequest.VariablePrefix, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(entry.Value))
-            .Select(entry => entry.Key)
-            .Order(StringComparer.Ordinal)
-            .ToList();
-        if (migrationVariables.Count > 0)
+        if (HoldsMigrationVariables(environment, error))
         {
-            error.WriteLine($"refused (environment): migration variables are set in this environment ({string.Join(", ", migrationVariables)}). The server never holds the migration credential: remove these variables from the server's environment.");
             return Refused;
         }
 
@@ -122,6 +121,69 @@ internal static class CommandLine
             error.WriteLine(InsecureOverride.Warning);
         }
 
+        return await CheckDatabaseAsync(request, error, check, cancellationToken);
+    }
+
+    private static async Task<int> ServeAsync(
+        IReadOnlyDictionary<string, string?> environment,
+        TextWriter error,
+        Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>> check,
+        Func<ServeSettings, CancellationToken, Task<int>> serve,
+        CancellationToken cancellationToken)
+    {
+        if (HoldsMigrationVariables(environment, error))
+        {
+            return Refused;
+        }
+
+        if (!InsecureOverride.TryRead(environment, out var allowInsecure, out var problem))
+        {
+            error.WriteLine(problem);
+            return Usage;
+        }
+
+        if (!ServeSettings.TryLoad(environment, allowInsecure, out var settings, out var code, out problem))
+        {
+            error.WriteLine(problem);
+            return code;
+        }
+
+        if (!settings.Database.VerifiesServer)
+        {
+            error.WriteLine(InsecureOverride.Warning);
+        }
+
+        if (settings.CertificateEnds - DateTime.UtcNow < CertificateWarning)
+        {
+            error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"warning: the server certificate ends {settings.CertificateEnds:u}, in less than {CertificateWarning.Days} days."));
+        }
+
+        var checkedCode = await CheckDatabaseAsync(settings.Database, error, check, cancellationToken);
+        return checkedCode == Done ? await serve(settings, cancellationToken) : checkedCode;
+    }
+
+    private static bool HoldsMigrationVariables(IReadOnlyDictionary<string, string?> environment, TextWriter error)
+    {
+        var migrationVariables = environment
+            .Where(entry => entry.Key.StartsWith(MigrationRequest.VariablePrefix, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(entry.Value))
+            .Select(entry => entry.Key)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        if (migrationVariables.Count == 0)
+        {
+            return false;
+        }
+
+        error.WriteLine($"refused (environment): migration variables are set in this environment ({string.Join(", ", migrationVariables)}). The server never holds the migration credential: remove these variables from the server's environment.");
+        return true;
+    }
+
+    private static async Task<int> CheckDatabaseAsync(
+        SchemaLockRequest request,
+        TextWriter error,
+        Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>> check,
+        CancellationToken cancellationToken)
+    {
         var result = await check(request, cancellationToken);
         if (result.Outcome != SchemaLockOutcome.Passed)
         {

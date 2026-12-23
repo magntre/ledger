@@ -13,8 +13,9 @@ other tokens.
 
 > [!IMPORTANT]
 > **Early development, not ready for use.** There is no release and no network
-> API yet. The ledger rules and their storage are built and tested; the gRPC
-> service that exposes them is not.
+> API yet. The ledger rules and their storage are built and tested, and the
+> server listens and checks tokens; the gRPC service that exposes the ledger is
+> not built.
 
 ## Features
 
@@ -90,10 +91,10 @@ The server executable documents its own commands:
 | --- | --- |
 | `src/Magntre.Ledger` | The domain: money, entries and their rules, with no dependencies |
 | `src/Magntre.Ledger.Persistence` | PostgreSQL storage, migrations and tenant isolation |
-| `src/Magntre.Ledger.Server` | The executable: `migrate` and `check` |
-| `src/Magntre.Sdk.Tokens` | Verifies platform core tokens, keeps the core's key set fresh and holds the platform's TLS rules. No dependencies and nothing of the ledger's. The server uses only its TLS rules so far |
-| `src/Magntre.Sdk.Grpc` | Fetches the platform core's key set over gRPC. Not used by the server yet |
-| `src/Magntre.Sdk.AspNetCore` | Refuses a call without a valid platform core token, for an ASP.NET Core host. Not used by the server yet |
+| `src/Magntre.Ledger.Server` | The executable: `serve`, `migrate` and `check` |
+| `src/Magntre.Sdk.Tokens` | Verifies platform core tokens, keeps the core's key set fresh and holds the platform's TLS rules. No dependencies and nothing of the ledger's |
+| `src/Magntre.Sdk.Grpc` | Fetches the platform core's key set over gRPC |
+| `src/Magntre.Sdk.AspNetCore` | Refuses a call without a valid platform core token, for an ASP.NET Core host |
 | `tests/` | Tests for each of the above |
 
 ## Contributing

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Magntre.Ledger.Persistence;
+using Magntre.Sdk.AspNetCore;
 
 namespace Magntre.Ledger.Server;
 
@@ -29,6 +30,34 @@ internal static partial class HelpPages
         ["docs-url"] = OperatorDocs.SetupUrl,
         ["exit-codes"] = ExitCodes.Table(ExitCodes.Check),
     });
+
+    public static string Serve => Render("serve", new Dictionary<string, string>
+    {
+        ["insecure-variable"] = InsecureOverride.Variable,
+        ["server-connection"] = SchemaLockRequest.ConnectionVariable,
+        ["migrator-prefix"] = MigrationRequest.VariablePrefix,
+        ["listen"] = ServeSettings.ListenVariable,
+        ["certificate"] = ServeSettings.CertificateVariable,
+        ["key"] = ServeSettings.KeyVariable,
+        ["server-ca"] = ServeSettings.ServerCaVariable,
+        ["caller-ca"] = ServeSettings.CallerCaVariable,
+        ["core-address"] = ServeSettings.CoreAddressVariable,
+        ["core-ca"] = ServeSettings.CoreCaVariable,
+        ["core-issuer"] = ServeSettings.CoreIssuerVariable,
+        ["target-name"] = ServeSettings.TargetNameVariable,
+        ["max-connections"] = Number(ServeHost.MaxConnections),
+        ["max-streams"] = Number(ServeHost.MaxStreamsPerConnection),
+        ["max-header-kib"] = Number(ServeHost.MaxHeaderBytes / 1024),
+        ["max-body-kib"] = Number(ServeHost.MaxBodyBytes / 1024),
+        ["idle-seconds"] = Number((int)ServeHost.IdleTimeout.TotalSeconds),
+        ["headers-seconds"] = Number((int)ServeHost.HeadersTimeout.TotalSeconds),
+        ["handshake-seconds"] = Number((int)PlatformTlsListener.HandshakeTimeout.TotalSeconds),
+        ["warning-days"] = Number(CommandLine.CertificateWarning.Days),
+        ["drain-seconds"] = Number((int)ServeHost.DrainTimeout.TotalSeconds),
+        ["exit-codes"] = ExitCodes.Table(ExitCodes.Serve),
+    });
+
+    private static string Number(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static string SetupStatements() =>
         string.Join('\n', OperatorSetup.Statements("<database>").Select(statement => $"    {statement};"));

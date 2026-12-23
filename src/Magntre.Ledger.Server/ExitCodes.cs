@@ -36,6 +36,20 @@ internal static class ExitCodes
             ]),
     ];
 
+    public static readonly IReadOnlyList<ExitCodeRow> Serve =
+    [
+        new(CommandLine.Done, ["stopped by Ctrl-C, SIGTERM or SIGHUP"]),
+        new(CommandLine.Failed, ["failed: the port could not be listened on, or the server stopped on its own"]),
+        new(CommandLine.Usage, ["bad usage or configuration, a file that cannot be read included"]),
+        new(
+            CommandLine.Refused,
+            [
+                "refused: the TLS rules, a certificate or the key, or what check refuses; each",
+                "refusal of check and of a file is one line \"refused (...): ...\"",
+            ]),
+        new(CommandLine.Unchecked, ["the start-up check could not be completed, or was interrupted"]),
+    ];
+
     public static string Table(IReadOnlyList<ExitCodeRow> rows)
     {
         var table = new StringBuilder();

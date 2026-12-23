@@ -105,6 +105,18 @@ public sealed class ServeSettingsTests : IDisposable
         Refused(3, "refused (key)", "mode 600 or 400");
     }
 
+    [Theory]
+    [InlineData(ServeSettings.ServerCaVariable, UnixFileMode.GroupWrite)]
+    [InlineData(ServeSettings.CallerCaVariable, UnixFileMode.OtherWrite)]
+    [InlineData(ServeSettings.CoreCaVariable, UnixFileMode.GroupWrite)]
+    public void An_authority_file_that_others_can_write_is_refused(string variable, UnixFileMode extra)
+    {
+        var path = files.Environment[variable]!;
+        File.SetUnixFileMode(path, File.GetUnixFileMode(path) | extra);
+
+        Refused(3, "refused (certificate)", variable, "chmod go-w");
+    }
+
     [Fact]
     public void A_key_behind_a_link_is_judged_by_the_file_it_leads_to()
     {

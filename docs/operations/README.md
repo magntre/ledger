@@ -6,6 +6,7 @@ reference for the commands, so it works offline:
 
 ```
 Magntre.Ledger.Server --help
+Magntre.Ledger.Server serve --help
 Magntre.Ledger.Server migrate --help
 Magntre.Ledger.Server check --help
 ```

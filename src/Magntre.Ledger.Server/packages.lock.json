@@ -7,6 +7,14 @@
         "resolved": "3.37.1",
         "contentHash": "VqdUbXoLypd3ujQCN4Z06LOlBDMUQT76pLHUhyZDBUdhFRbKUiNljmHyWWUx9MYCLAeenTVoe+mP2jaqnaUsbQ=="
       },
+      "Grpc.AspNetCore.Server": {
+        "type": "Transitive",
+        "resolved": "2.85.0",
+        "contentHash": "0ECGrMKizFFYCqgHP7SMcOmC0z3eCIRekExrgp9rPj6Lner+0ZyCTjiArJ6h5vfBV7W13D1ypPY2uwyTkBbnMg==",
+        "dependencies": {
+          "Grpc.Net.Common": "2.85.0"
+        }
+      },
       "Grpc.Core.Api": {
         "type": "Transitive",
         "resolved": "2.85.0",
@@ -80,6 +88,13 @@
           "Microsoft.EntityFrameworkCore": "[11.0.1, 11.0.1]",
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.1, 11.0.1]",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, 11.0.0]"
+        }
+      },
+      "magntre.sdk.aspnetcore": {
+        "type": "Project",
+        "dependencies": {
+          "Grpc.AspNetCore.Server": "[2.85.0, 2.85.0]",
+          "Magntre.Sdk.Tokens": "[1.0.0, )"
         }
       },
       "magntre.sdk.grpc": {

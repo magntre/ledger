@@ -1,4 +1,5 @@
-usage: Magntre.Ledger.Server migrate
+usage: Magntre.Ledger.Server serve
+       Magntre.Ledger.Server migrate
        Magntre.Ledger.Server check
        Magntre.Ledger.Server --help
 
