@@ -38,7 +38,7 @@ package that brings them in.
 | `Grpc.Net.Client` | 2.85.0 | Apache-2.0 | The gRPC client of the SDK, see ADR 0027 |
 | `Google.Protobuf` | 3.37.1 | BSD-3-Clause | The messages of the proto files |
 | `Grpc.Tools` | 2.86.0 | Apache-2.0 | Build only (`PrivateAssets="all"`): generates code from the proto files, with a native `protoc` |
-| `Grpc.AspNetCore.Server` | 2.85.0 | Apache-2.0 | Tests only: the stand-in core of the SDK's gRPC tests |
+| `Grpc.AspNetCore.Server` | 2.85.0 | Apache-2.0 | The gRPC server side of the SDK (ADR 0028), and the stand-in core of its client tests |
 | `dotnet-ef` (tool, `.config/dotnet-tools.json`) | 11.0.1 | MIT | Scaffolds migrations, run only through `./dev`; its version matches the Design package |
 
 Transitive packages of `xunit.v3` (all checked in the `.nuspec`):

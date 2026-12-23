@@ -1,6 +1,6 @@
 # 0024: The platform core is a separate repository, and the ledger is its first plugin
 
-Status: accepted (2026-12-22), partly superseded by 0025 (the certificate thumbprint)
+Status: accepted (2026-12-22), partly superseded by 0025 (the certificate thumbprint), partly superseded by 0028 (refusal log lines are limited)
 
 ## Context
 

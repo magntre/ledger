@@ -3,6 +3,7 @@
     <Project Path="src/Magntre.Ledger/Magntre.Ledger.csproj" />
     <Project Path="src/Magntre.Ledger.Persistence/Magntre.Ledger.Persistence.csproj" />
     <Project Path="src/Magntre.Ledger.Server/Magntre.Ledger.Server.csproj" />
+    <Project Path="src/Magntre.Sdk.AspNetCore/Magntre.Sdk.AspNetCore.csproj" />
     <Project Path="src/Magntre.Sdk.Grpc/Magntre.Sdk.Grpc.csproj" />
     <Project Path="src/Magntre.Sdk.Tokens/Magntre.Sdk.Tokens.csproj" />
   </Folder>
@@ -10,6 +11,7 @@
     <Project Path="tests/Magntre.Ledger.Tests/Magntre.Ledger.Tests.csproj" />
     <Project Path="tests/Magntre.Ledger.Persistence.Tests/Magntre.Ledger.Persistence.Tests.csproj" />
     <Project Path="tests/Magntre.Ledger.Server.Tests/Magntre.Ledger.Server.Tests.csproj" />
+    <Project Path="tests/Magntre.Sdk.AspNetCore.Tests/Magntre.Sdk.AspNetCore.Tests.csproj" />
     <Project Path="tests/Magntre.Sdk.Grpc.Tests/Magntre.Sdk.Grpc.Tests.csproj" />
     <Project Path="tests/Magntre.Sdk.Tls.Tests/Magntre.Sdk.Tls.Tests.csproj" />
     <Project Path="tests/Magntre.Sdk.Tokens.Tests/Magntre.Sdk.Tokens.Tests.csproj" />

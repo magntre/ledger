@@ -1,0 +1,45 @@
+using Microsoft.Extensions.Logging;
+
+namespace Magntre.Sdk.AspNetCore;
+
+internal static partial class TokenLog
+{
+    [LoggerMessage(
+        EventId = 1,
+        Level = LogLevel.Warning,
+        Message = "Refused a call to {Method}: {Reason}. Lines left out before this one: {LeftOut}")]
+    public static partial void Refused(ILogger logger, string reason, string method, long leftOut);
+
+    [LoggerMessage(
+        EventId = 2,
+        Level = LogLevel.Warning,
+        Message = "Refused a call to {Method}: {Reason}, sub {Subject}, jti {TokenId}. "
+            + "Lines left out before this one: {LeftOut}")]
+    public static partial void RefusedSigned(
+        ILogger logger, string reason, string method, string? subject, string? tokenId, long leftOut);
+
+    [LoggerMessage(
+        EventId = 3,
+        Level = LogLevel.Warning,
+        Message = "Refused a call to {Method}: {Reason}, sub {Subject}, jti {TokenId}, iat {IssuedAt}, "
+            + "exp {Expires}. Lines left out before this one: {LeftOut}")]
+    public static partial void RefusedForTime(
+        ILogger logger,
+        string reason,
+        string method,
+        string? subject,
+        string? tokenId,
+        long issuedAt,
+        long expires,
+        long leftOut);
+
+    [LoggerMessage(
+        EventId = 4,
+        Level = LogLevel.Error,
+        Message = "A request arrived on a listener without UsePlatformTls and was not served. "
+            + "Lines left out before this one: {LeftOut}")]
+    public static partial void NotPlatformTls(ILogger logger, long leftOut);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "The key set fetch failed: {Cause}")]
+    public static partial void KeyFetchFailed(ILogger logger, string cause);
+}

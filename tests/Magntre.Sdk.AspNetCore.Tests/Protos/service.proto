@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package test;
+
+option csharp_namespace = "Magntre.Sdk.AspNetCore.Tests.Protos";
+
+service Service {
+  rpc Call(Request) returns (Reply);
+  rpc Chat(stream Request) returns (stream Reply);
+}
+
+message Request {}
+
+message Reply {
+  string tenant = 1;
+}

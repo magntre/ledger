@@ -52,3 +52,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0025](0025-the-ledger-follows-the-platform-cores-cnsa-2-0-token-and-connection-rules.md): The ledger follows the platform core's CNSA 2.0 token and connection rules
 - [0026](0026-the-tls-group-is-restricted-for-the-whole-process-by-openssl-configuration.md): The TLS group is restricted for the whole process by OpenSSL configuration
 - [0027](0027-the-sdk-calls-the-platform-core-with-grpc-dotnet-from-a-project-of-its-own.md): The SDK calls the platform core with grpc-dotnet, from a project of its own
+- [0028](0028-an-incoming-call-is-checked-by-middleware-and-refusal-log-lines-are-limited.md): An incoming call is checked by middleware, and refusal log lines are limited
