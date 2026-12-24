@@ -1,6 +1,6 @@
 # 0033: A ledger is created over gRPC
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24), partly superseded by 0034 (the limits on calls and connections will be settings)
 
 ## Context
 

@@ -58,3 +58,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0031](0031-the-ledger-ships-as-source-with-a-dockerfile-and-its-image-is-checked-in-ci.md): The ledger ships as source with a Dockerfile, and its image is checked in CI
 - [0032](0032-the-ledgers-contract-stands-apart-from-its-code-and-its-scopes-carry-its-name.md): The ledger's contract stands apart from its code, and its scopes carry its name
 - [0033](0033-a-ledger-is-created-over-grpc.md): A ledger is created over gRPC
+- [0034](0034-the-limits-on-calls-and-database-connections-will-be-settings.md): The limits on calls and database connections will be settings
