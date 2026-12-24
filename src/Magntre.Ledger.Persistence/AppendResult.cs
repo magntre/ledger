@@ -13,3 +13,7 @@ public sealed record Busy : AppendResult;
 public sealed record PeriodLocked(DateOnly LockedThrough) : AppendResult;
 
 public sealed record Overdrawn(AccountId Account, CurrencyCode Currency) : AppendResult;
+
+public sealed record AppendNoSuchLedger : AppendResult;
+
+public sealed record AppendNoSuchAccount : AppendResult;

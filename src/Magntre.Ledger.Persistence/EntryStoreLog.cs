@@ -21,4 +21,10 @@ internal static partial class EntryStoreLog
 
     [LoggerMessage(EventId = 26, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} was refused because it takes an account with a balance rule below zero")]
     public static partial void Overdrawn(ILogger logger, Guid tenant, Guid ledger);
+
+    [LoggerMessage(EventId = 27, Level = LogLevel.Warning, Message = "Append in tenant {Tenant} named ledger {Ledger}, which does not exist")]
+    public static partial void NoSuchLedger(ILogger logger, Guid tenant, Guid ledger);
+
+    [LoggerMessage(EventId = 28, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} named an account that the ledger does not have")]
+    public static partial void NoSuchAccount(ILogger logger, Guid tenant, Guid ledger);
 }

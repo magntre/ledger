@@ -1,6 +1,4 @@
 using System.Buffers.Binary;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Magntre.Ledger.Persistence.Tests;
 
@@ -80,18 +78,17 @@ public class EntryStoreTests(ClonedDatabase database) : IClassFixture<ClonedData
             ("credited", credited));
         var usd = CurrencyCode.Parse("USD");
         await using var context = database.Context(TestCluster.ServerRole, new TenantId(tenant));
-        var store = EntryStores.Create(context, new FixedTimeProvider(Now));
+        var logger = new CapturingLogger();
+        var store = EntryStores.Create(context, new FixedTimeProvider(Now), logger: logger);
         EntryLine[] Lines(Guid account) =>
         [
             new EntryLine(new AccountId(account), new Money(5, usd), Side.Debit),
             new EntryLine(new AccountId(credited), new Money(5, usd), Side.Credit),
         ];
 
-        var failure = await Assert.ThrowsAsync<DbUpdateException>(() =>
-            store.AppendAsync(new LedgerId(ledger), new ExternalId("failed"), Posted, Lines(Guid.NewGuid()), cancel));
-        var cause = Assert.IsType<PostgresException>(failure.InnerException);
-        Assert.Equal("23503", cause.SqlState);
-        Assert.Equal("FK_lines_accounts_tenant_id_ledger_id_account_id", cause.ConstraintName);
+        var failed = await store.AppendAsync(new LedgerId(ledger), new ExternalId("failed"), Posted, Lines(Guid.NewGuid()), cancel);
+        Assert.Equal(new AppendNoSuchAccount(), failed);
+        Assert.Equal([28], logger.EventIds);
         await store.AppendAsync(new LedgerId(ledger), new ExternalId("kept"), Posted, Lines(debited), cancel);
 
         var stored = await database.ColumnAsync($"SELECT external_id FROM entries WHERE tenant_id = '{tenant}'");
