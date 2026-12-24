@@ -1,9 +1,9 @@
 namespace Magntre.Ledger.Server;
 
-internal static class CallTenant
+internal static class CanonicalUuid
 {
-    public static TenantId? Read(string text) =>
+    public static Guid? Read(string text) =>
         Guid.TryParseExact(text, "D", out var value) && value != Guid.Empty && value.ToString() == text
-            ? new TenantId(value)
+            ? value
             : null;
 }
