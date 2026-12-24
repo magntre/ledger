@@ -1,6 +1,6 @@
 namespace Magntre.Sdk.AspNetCore;
 
-internal sealed class LineLimit(TimeProvider time)
+public sealed class LineLimit(TimeProvider time)
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(1);
 

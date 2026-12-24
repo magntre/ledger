@@ -17,6 +17,10 @@ with its hyphens, such as `3f2b1c4a-9d8e-4f7a-b6c5-1a2b3c4d5e6f`, and not all ze
 
 A request message is at most 64 KiB, counted after decompression. Set a deadline on every call.
 
+Each server of this repository runs at most 40 calls at once, 20 of one caller (the token's `sub`) and 10 of one
+tenant, which all plugins of the tenant share (ADR 0033). It queues none: a call over a limit is refused at once.
+Another implementation may set other limits.
+
 ## Keys
 
 A create carries a key that the caller chooses, `external_id`: 1 to 128 characters from ASCII letters, digits
@@ -54,12 +58,13 @@ plugin created it. The answer is the same in both cases.
 | `UNAUTHENTICATED` | the token is refused; `magntre-token-reason` says why | gets a new token |
 | `PERMISSION_DENIED` | the token does not list the method, or its tenant is not a UUID as above | does not send it again |
 | `ABORTED` | it waited too long for another call with the same key | sends it again after a short wait |
-| `RESOURCE_EXHAUSTED` | the message is over 64 KiB, or, from a later version, the ledger has too many calls at once | does not send a message that large again; otherwise sends it again after a short wait |
+| `RESOURCE_EXHAUSTED` | the message is over 64 KiB, or the ledger has too many calls at once | does not send a message that large again; otherwise sends it again, waiting longer each time |
 | `UNAVAILABLE` | the ledger or its database cannot answer now | sends it again, waiting longer each time |
 | `INTERNAL` | a fault in the ledger, which its log records | may send it again, and reports it |
 
-Waits have a random part, so that callers do not return together. After `ABORTED`, `UNAVAILABLE`, `INTERNAL`,
-a deadline or no answer at all, the call may or may not have happened: sending the same key again is safe.
+Waits have a random part, so that callers do not return together. A call answered `RESOURCE_EXHAUSTED` did not
+happen. After `ABORTED`, `UNAVAILABLE`, `INTERNAL`, a deadline or no answer at all, the call may or may not have
+happened: sending the same key again is safe.
 
 ## Another implementation
 

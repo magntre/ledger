@@ -16,7 +16,7 @@ public sealed class OperatorDocsTests
 
     private static readonly SortedSet<string> Siblings = new(["page.md", "other.md", "picture.png"], StringComparer.Ordinal);
 
-    private static string OperationsFolder()
+    internal static string OperationsFolder()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Magntre.Ledger.slnx")))

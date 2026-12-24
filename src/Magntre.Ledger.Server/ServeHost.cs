@@ -36,10 +36,12 @@ internal static class ServeHost
         builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(Pooled(settings.Database.ConnectionString)));
         builder.Services.AddSingleton(provider =>
             LedgerDbContext.CreateOptions(provider.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton<CallLimits>();
         builder.Services.AddGrpc(options =>
         {
             options.MaxReceiveMessageSize = MaxMessageBytes;
             options.Interceptors.Add<CallFailures>();
+            options.Interceptors.Add<CallLimits>();
         });
         builder.Services.AddHostedService(provider => new CertificateExpiryCheck(
             settings.Certificates,

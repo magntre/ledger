@@ -36,6 +36,9 @@ internal sealed class LedgerClient : IAsyncDisposable
 
     public string? SentEncoding => wire.Encoding;
 
+    public T Service<T>()
+        where T : notnull => application.Services.GetRequiredService<T>();
+
     public static async Task<LedgerClient> StartAsync(ServeFiles files, ServeSettings settings, CapturedLog log)
     {
         var signer = new Signer();

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Grpc.AspNetCore.Server;
+using Grpc.Core;
 using Magntre.Sdk.AspNetCore;
 using Magntre.Sdk.AspNetCore.Tests;
 using Microsoft.AspNetCore.Builder;
@@ -136,10 +137,14 @@ public sealed class ServeHostTests : IDisposable
 
         var served = ((IEndpointRouteBuilder)application).DataSources
             .SelectMany(source => source.Endpoints)
-            .Select(endpoint => endpoint.Metadata.GetMetadata<GrpcMethodMetadata>()?.Method.FullName)
-            .OfType<string>();
+            .Select(endpoint => endpoint.Metadata.GetMetadata<GrpcMethodMetadata>()?.Method)
+            .OfType<IMethod>()
+            .ToList();
 
-        Assert.Equal(served.Order(), LedgerScopes.All.SelectMany(scope => scope.Methods).Order());
+        Assert.Equal(
+            served.Select(method => method.FullName).Order(),
+            LedgerScopes.All.SelectMany(scope => scope.Methods).Order());
+        Assert.All(served, method => Assert.Equal(MethodType.Unary, method.Type));
     }
 
     [Fact]
