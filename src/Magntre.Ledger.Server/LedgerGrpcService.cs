@@ -11,6 +11,7 @@ internal sealed partial class LedgerGrpcService(
     DbContextOptions<LedgerDbContext> database,
     TimeProvider time,
     ILogger<LedgerStore> ledgerLogger,
+    ILogger<AccountStore> accountLogger,
     ILogger<LedgerGrpcService> logger) : LedgerService.LedgerServiceBase
 {
     private static readonly AppendSettings Timeouts = new();

@@ -11,6 +11,7 @@ namespace Magntre.Ledger.Server.Tests;
 internal sealed class LedgerClient : IAsyncDisposable
 {
     private const string Create = "/magntre.ledger.v1.LedgerService/CreateLedger";
+    private const string CreateAccount = "/magntre.ledger.v1.LedgerService/CreateAccount";
 
     private readonly Signer signer;
     private readonly WebApplication application;
@@ -67,6 +68,15 @@ internal sealed class LedgerClient : IAsyncDisposable
             headers,
             cancellationToken: TestContext.Current.CancellationToken));
         return response.LedgerId;
+    }
+
+    public async Task<string> CreateAccountAsync(string tenant, string ledger, string key, V1.BalanceRule rule)
+    {
+        var response = await CallAsync(tenant, CreateAccount, compress: false, (client, headers) => client.CreateAccountAsync(
+            new CreateAccountRequest { LedgerId = ledger, ExternalId = key, BalanceRule = rule },
+            headers,
+            cancellationToken: TestContext.Current.CancellationToken));
+        return response.AccountId;
     }
 
     private async Task<TResponse> CallAsync<TResponse>(

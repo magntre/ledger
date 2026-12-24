@@ -1,6 +1,6 @@
 usage: Magntre.Ledger.Server serve
 
-Runs the ledger server. It serves one gRPC method yet, CreateLedger of
+Runs the ledger server. It serves two gRPC methods yet, CreateLedger and CreateAccount of
 magntre.ledger.v1.LedgerService. A call needs a token from the platform core whose tenant is a UUID
 in lower case. The ledger's contract for plugins is in docs/plugins/ of its repository.
 
@@ -20,16 +20,16 @@ fetch, and again when it has not fetched one for 10 minutes. A refused call has 
 and, in magntre-token-reason, the reason that the core's token specification gives. The log says whether
 the server is ready (it holds a key set it can use) a second after it starts, and at each change.
 
-It registers with the core as the target named by {{target-name}}, at start and about every
-30 seconds, with these scopes: {{scopes}}.
-ledger.ledgers holds CreateLedger, and the others hold no method yet. The core's configuration must
-list the target with these scopes and name the caller whose secret the server holds as the one that
-registers it. Mark ledger.lock there as for certificate callers only and as not to be held
-together with ledger.post. Until a registration is accepted the core mints no token for the ledger. A refused
-or failed registration is logged when it starts or its status changes, then every 5 minutes while it
-lasts, and does not stop the server. Whoever holds the secret decides what each scope holds: protect
-it. The core's operator page describes that configuration, and how to make a secret and replace it;
-the server reads its file at start.
+It registers with the core as the target named by {{target-name}}, at start and about every 30
+seconds, with these scopes: {{scopes}}. ledger.accounts holds CreateAccount, ledger.ledgers holds
+CreateLedger, and the others hold no method yet. The core's configuration must list the target with
+these scopes and name the caller whose secret the server holds as the one that registers it.
+Mark ledger.lock there as for certificate callers only and as not to be held together with ledger.post.
+Until a registration is accepted the core mints no token for the ledger. A refused or failed
+registration is logged when it starts or its status changes, then every 5 minutes while it lasts,
+and does not stop the server. Whoever holds the secret decides what each scope holds: protect it.
+The core's operator page describes that configuration, and how to make a secret and replace it; the
+server reads its file at start.
 
 It listens on one port, for TLS 1.3 only, with the key exchange group MLKEM1024 and ML-DSA-87
 certificates, and checks a token on every request. A caller may present a certificate, and a token

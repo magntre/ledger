@@ -24,11 +24,12 @@ Another implementation may set other limits.
 ## Keys
 
 A create carries a key that the caller chooses, `external_id`: 1 to 128 characters from ASCII letters, digits
-and `- _ . : /`, compared byte for byte, so case matters (ADR 0022). A key is permanent and unique in its
-tenant. Keep it until the call is answered, and send the same key to try again: a new key is a new thing.
+and `- _ . : /`, compared byte for byte, so case matters (ADR 0022). A key is permanent. A ledger's key is
+unique in its tenant, and an account's key is unique in its ledger. Keep a key until the call is answered, and
+send the same key to try again: a new key is a new thing.
 
-All plugins of a tenant share the keys of its ledgers. Start a key with the plugin's own name, such as
-`billing:main`, and put no personal data in it.
+All plugins of a tenant share the keys of its ledgers, and all that use a ledger share the keys of its
+accounts. Start a key with the plugin's own name, such as `billing:main`, and put no personal data in it.
 
 ## Scopes
 
@@ -38,7 +39,7 @@ A grant of a scope gives what the scope says. A method is in exactly one.
 |---|---|---|
 | `ledger.read` | every method that only reads | none yet |
 | `ledger.post` | appends and reversals | none yet |
-| `ledger.accounts` | creating accounts | none yet |
+| `ledger.accounts` | creating accounts | `LedgerService/CreateAccount` |
 | `ledger.ledgers` | creating ledgers | `LedgerService/CreateLedger` |
 | `ledger.lock` | locking a period, and nothing else | none yet |
 
@@ -50,6 +51,28 @@ Creates a ledger of the tenant under `external_id` and answers its `ledger_id`, 
 tenant already has a ledger with that key, it answers that ledger's ID and creates nothing, also when another
 plugin created it. The answer is the same in both cases.
 
+### `magntre.ledger.v1.LedgerService/CreateAccount`
+
+Creates an account in the ledger `ledger_id` under `external_id` and answers its `account_id`, a UUID in lower
+case. `ledger_id` is taken only as `CreateLedger` answers it: in lower case with its hyphens, and not all zeros.
+
+`balance_rule` is required and never changes:
+
+| `balance_rule` | In each currency, the account's | Such as |
+|---|---|---|
+| `BALANCE_RULE_NONE` | balance may be anything | an account in books |
+| `BALANCE_RULE_CREDITS_COVER_DEBITS` | credits are never less than its debits | a wallet that the ledger owes |
+| `BALANCE_RULE_DEBITS_COVER_CREDITS` | debits are never less than its credits | a holding of an asset |
+
+`BALANCE_RULE_UNSPECIFIED` and any other value are `INVALID_ARGUMENT`. A malformed field is answered before the
+ledger is looked up. The rule holds on the posting date of an entry and on every later date. There is no method
+that appends an entry yet.
+
+If the ledger already has an account with that key and the same rule, it answers that account's ID and creates
+nothing, also when another plugin created it. If the stored account has another rule, the answer is
+`ALREADY_EXISTS`, and the trailer `magntre-account-id` has that account's ID. It does not have the rule asked
+for, so create the account under another key.
+
 ## Statuses
 
 | Status | When | What the caller does |
@@ -57,6 +80,8 @@ plugin created it. The answer is the same in both cases.
 | `INVALID_ARGUMENT` | a field is malformed | fixes the request |
 | `UNAUTHENTICATED` | the token is refused; `magntre-token-reason` says why | gets a new token |
 | `PERMISSION_DENIED` | the token does not list the method, or its tenant is not a UUID as above | does not send it again |
+| `NOT_FOUND` | the tenant has no ledger with `ledger_id`, also when another tenant has one | does not send it again |
+| `ALREADY_EXISTS` | the key has an account with another `balance_rule` | creates the account under another key |
 | `ABORTED` | it waited too long for another call with the same key | sends it again after a short wait |
 | `RESOURCE_EXHAUSTED` | the message is over 64 KiB, or the ledger has too many calls at once | does not send a message that large again; otherwise sends it again, waiting longer each time |
 | `UNAVAILABLE` | the ledger or its database cannot answer now | sends it again, waiting longer each time |
