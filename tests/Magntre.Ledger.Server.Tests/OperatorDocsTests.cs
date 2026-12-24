@@ -80,9 +80,9 @@ public sealed class OperatorDocsTests
         var separate = Assert.Single(target.GetProperty("separate").EnumerateArray());
 
         Assert.Equal(LedgerScopes.All.Select(scope => scope.Name), Strings(target, "scopes"));
-        Assert.Equal(["lock"], Strings(target, "certificateOnly"));
-        Assert.Equal(["lock"], Strings(separate, "scopes"));
-        Assert.Equal(["post"], Strings(separate, "from"));
+        Assert.Equal(["ledger.lock"], Strings(target, "certificateOnly"));
+        Assert.Equal(["ledger.lock"], Strings(separate, "scopes"));
+        Assert.Equal(["ledger.post"], Strings(separate, "from"));
         Assert.Equal(caller.GetProperty("name").GetString(), target.GetProperty("registeredBy").GetString());
         Assert.Contains($"\nMAGNTRE_TARGET_NAME={target.GetProperty("name").GetString()}\n", guide, StringComparison.Ordinal);
     }

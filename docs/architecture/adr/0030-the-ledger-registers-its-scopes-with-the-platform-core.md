@@ -1,6 +1,6 @@
 # 0030: The ledger registers its scopes with the platform core
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23), partly superseded by 0032 (the scope names)
 
 ## Context
 
