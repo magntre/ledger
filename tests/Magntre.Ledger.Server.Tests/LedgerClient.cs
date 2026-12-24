@@ -1,0 +1,96 @@
+using Grpc.Core;
+using Grpc.Net.Client;
+using Magntre.Ledger.V1;
+using Magntre.Sdk.AspNetCore.Tests;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace Magntre.Ledger.Server.Tests;
+
+internal sealed class LedgerClient : IAsyncDisposable
+{
+    private const string Create = "/magntre.ledger.v1.LedgerService/CreateLedger";
+
+    private readonly Signer signer;
+    private readonly WebApplication application;
+    private readonly GrpcChannel channel;
+    private readonly WireRecorder wire;
+
+    private LedgerClient(ServeFiles files, Signer signer, WebApplication application)
+    {
+        this.signer = signer;
+        this.application = application;
+        wire = new WireRecorder(new SocketsHttpHandler
+        {
+            SslOptions = new TlsClientProfile([files.ServerAuthority.Certificate]).Options("localhost"),
+        });
+        channel = GrpcChannel.ForAddress(
+            $"https://localhost:{new Uri(application.Urls.Single()).Port}",
+            new GrpcChannelOptions
+            {
+                HttpHandler = wire,
+                DisposeHttpClient = true,
+            });
+    }
+
+    public string? SentEncoding => wire.Encoding;
+
+    public static async Task<LedgerClient> StartAsync(ServeFiles files, ServeSettings settings, CapturedLog log)
+    {
+        var signer = new Signer();
+        var application = ServeHost.Build(
+            settings,
+            _ => Task.FromResult($$"""{"keys":[{{signer.Jwk}}]}"""),
+            _ => Task.FromResult<IReadOnlyList<string>>([]),
+            builder => builder.AddProvider(log).SetMinimumLevel(LogLevel.Information).AddFilter("Microsoft.AspNetCore", LogLevel.Warning));
+        await application.StartAsync(TestContext.Current.CancellationToken);
+        var client = new LedgerClient(files, signer, application);
+        var verifier = client.application.Services.GetRequiredService<RefreshingVerifier>();
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(10));
+        while (!verifier.IsReady)
+        {
+            await Task.Delay(10, limit.Token);
+        }
+
+        return client;
+    }
+
+    public async Task<string> CreateAsync(string tenant, string key, bool compress = false, string listed = Create)
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var headers = new Metadata
+        {
+            { "authorization", signer.Authorization(Signer.Claims(now, now + 60, tenant: tenant, method: listed)) },
+        };
+        if (compress)
+        {
+            headers.Add("grpc-internal-encoding-request", "gzip");
+        }
+
+        var response = await new LedgerService.LedgerServiceClient(channel).CreateLedgerAsync(
+            new CreateLedgerRequest { ExternalId = key },
+            headers,
+            cancellationToken: TestContext.Current.CancellationToken);
+        return response.LedgerId;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        channel.Dispose();
+        await application.DisposeAsync();
+        signer.Dispose();
+    }
+
+    private sealed class WireRecorder(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        public string? Encoding { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Encoding = request.Headers.TryGetValues("grpc-encoding", out var values) ? values.Single() : null;
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
+}

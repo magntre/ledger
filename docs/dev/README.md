@@ -18,8 +18,9 @@ of date. A test run that finds no tests fails. Package licenses are recorded in
 `compose.yaml` with `docker compose run --rm`. Arguments and the exit code pass through
 unchanged. Requirements: Docker with the Compose plugin.
 
-`buf` is not part of CI yet. The only `.proto` file here is a copy of the platform core's
-(see Calls to the platform core), which is linted in the core's repository.
+`./dev buf lint` lints the ledger's contract in `proto/` with the rules of `buf.yaml`: run it after a change
+there. The copies of the platform core's `.proto` files (see Calls to the platform core) are linted in the
+core's repository.
 
 ## CI
 

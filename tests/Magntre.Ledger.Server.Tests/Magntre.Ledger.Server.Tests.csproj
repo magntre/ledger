@@ -20,6 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Magntre.Ledger.Persistence.Tests\ClonedDatabase.cs" />
+    <Compile Include="..\Magntre.Ledger.Persistence.Tests\TestCluster.cs" />
     <Compile Include="..\Magntre.Sdk.AspNetCore.Tests\CapturedLog.cs" />
     <Compile Include="..\Magntre.Sdk.Grpc.Tests\StandInCore.cs" />
     <Compile Include="..\Magntre.Sdk.Tokens.Tests\Signer.cs" />

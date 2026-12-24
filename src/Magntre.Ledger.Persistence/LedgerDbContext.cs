@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Globalization;
 using System.Numerics;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Magntre.Ledger.Persistence;
 
@@ -72,6 +73,12 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
     public static DbContextOptions<LedgerDbContext> CreateOptions(string connectionString) =>
         new DbContextOptionsBuilder<LedgerDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql.SetPostgresVersion(SupportedPostgresMajor, 0))
+            .AddInterceptors(Interceptor)
+            .Options;
+
+    public static DbContextOptions<LedgerDbContext> CreateOptions(NpgsqlDataSource dataSource) =>
+        new DbContextOptionsBuilder<LedgerDbContext>()
+            .UseNpgsql(dataSource, npgsql => npgsql.SetPostgresVersion(SupportedPostgresMajor, 0))
             .AddInterceptors(Interceptor)
             .Options;
 

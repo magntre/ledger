@@ -132,6 +132,10 @@ the target, and the caller that registers it.
 | `server.callerCAs` | The authority of `MAGNTRE_TLS_CALLER_CA` |
 | The authority of `server.certificate` | `MAGNTRE_CORE_CA` |
 
+A plugin that is to call the ledger is another caller there, with a grant of the target `ledger` for its
+tenants and for the scopes it needs, `ledger.ledgers` to create a ledger. Each tenant it is granted has to be a
+UUID in lower case, such as `3f2b1c4a-9d8e-4f7a-b6c5-1a2b3c4d5e6f`: the ledger refuses a call for any other.
+
 `certificateOnly` and `separate` are the marks on `ledger.lock` that `serve --help` asks for. They limit who can be
 granted it. They do not protect it from whoever holds the ledger's secret, who decides what each scope holds.
 
@@ -240,8 +244,8 @@ The platform core accepted the registration of target ledger.
 The first says only that the ledger has the core's keys, and the second that the core accepted the
 registration. The core accepts it even when its file lacks some of the scopes, and the log then says that it
 `ignores these scopes`.
-There is nothing else for a platform to probe. No other plugin can call the ledger yet: it serves no gRPC
-method.
+There is nothing else for a platform to probe. A plugin can create a ledger, and nothing else yet:
+[the contract](https://github.com/magntre/ledger/blob/main/docs/plugins/README.md) says how.
 
 | In the output | What to change |
 | --- | --- |

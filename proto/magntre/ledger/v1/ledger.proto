@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package magntre.ledger.v1;
+
+service LedgerService {
+  rpc CreateLedger(CreateLedgerRequest) returns (CreateLedgerResponse);
+}
+
+message CreateLedgerRequest {
+  string external_id = 1;
+}
+
+message CreateLedgerResponse {
+  string ledger_id = 1;
+}
