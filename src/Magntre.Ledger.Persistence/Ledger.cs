@@ -9,4 +9,6 @@ internal sealed class Ledger
     public required string ExternalId { get; init; }
 
     public required DateTimeOffset CreatedAt { get; init; }
+
+    public required string CreatedBy { get; init; }
 }

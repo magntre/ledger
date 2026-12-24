@@ -5,6 +5,7 @@ namespace Magntre.Ledger.Persistence;
 
 public sealed class PeriodLockStore(
     LedgerDbContext context,
+    CallerName caller,
     TimeProvider time,
     AppendSettings limits,
     ILogger<PeriodLockStore> logger)
@@ -77,6 +78,7 @@ public sealed class PeriodLockStore(
                     LedgerId = ledger,
                     ThroughDate = through,
                     CreatedAt = time.GetUtcNow(),
+                    CreatedBy = caller.Value,
                 });
                 await context.SaveChangesAsync(token);
                 return new Locked(through);

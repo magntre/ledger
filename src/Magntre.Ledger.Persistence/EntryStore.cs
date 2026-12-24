@@ -6,6 +6,7 @@ namespace Magntre.Ledger.Persistence;
 
 public sealed class EntryStore(
     LedgerDbContext context,
+    CallerName caller,
     TimeProvider time,
     EntrySettings settings,
     AppendSettings limits,
@@ -107,6 +108,7 @@ public sealed class EntryStore(
                     ExternalId = externalId.Value,
                     PostingDate = content.PostingDate,
                     CreatedAt = createdAt,
+                    CreatedBy = caller.Value,
                 });
                 context.Set<JournalLine>().AddRange(content.Lines.Select((line, position) => new JournalLine
                 {

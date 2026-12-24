@@ -21,6 +21,9 @@ Each server of this repository runs at most 40 calls at once, 20 of one caller (
 tenant, which all plugins of the tenant share (ADR 0033). It queues none: a call over a limit is refused at once.
 Another implementation may set other limits.
 
+A server of this repository stores the token's `sub` with every row that a call creates (ADR 0036), and no method
+returns it. A repeat by another caller is answered as any repeat.
+
 ## Keys
 
 A create carries a key that the caller chooses, `external_id`: 1 to 128 characters from ASCII letters, digits

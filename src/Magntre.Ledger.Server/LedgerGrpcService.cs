@@ -28,5 +28,7 @@ internal sealed partial class LedgerGrpcService(
         throw Refused(StatusCode.PermissionDenied, "The tenant of the token is not a tenant of a ledger.");
     }
 
+    private static CallerName CallerOf(ServerCallContext context) => new(context.TokenClaims().Subject);
+
     private static RpcException Refused(StatusCode status, string detail) => new(new Status(status, detail));
 }

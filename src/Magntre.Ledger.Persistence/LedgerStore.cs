@@ -5,6 +5,7 @@ namespace Magntre.Ledger.Persistence;
 
 public sealed class LedgerStore(
     LedgerDbContext context,
+    CallerName caller,
     TimeProvider time,
     AppendSettings limits,
     ILogger<LedgerStore> logger)
@@ -65,6 +66,7 @@ public sealed class LedgerStore(
                     Id = id,
                     ExternalId = key.Value,
                     CreatedAt = time.GetUtcNow(),
+                    CreatedBy = caller.Value,
                 });
                 await context.SaveChangesAsync(token);
                 return new LedgerCreated(new LedgerId(id));

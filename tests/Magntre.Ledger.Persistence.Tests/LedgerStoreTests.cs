@@ -136,7 +136,7 @@ public class LedgerStoreTests(ClonedDatabase database) : IClassFixture<ClonedDat
         var tenant = new TenantId(Guid.NewGuid());
         await using var context = database.Context(TestCluster.ServerRole, tenant);
         var ledger = Assert.IsType<LedgerCreated>(await LedgerStores.Create(context).CreateAsync(new ExternalId("main"), Cancel)).Id;
-        var accounts = new AccountStore(context, TimeProvider.System, new AppendSettings(), NullLogger<AccountStore>.Instance);
+        var accounts = new AccountStore(context, Callers.Plugin, TimeProvider.System, new AppendSettings(), NullLogger<AccountStore>.Instance);
 
         var account = await accounts.CreateAsync(ledger, new ExternalId("cash"), BalanceRule.None, Cancel);
 
@@ -179,7 +179,7 @@ public class LedgerStoreTests(ClonedDatabase database) : IClassFixture<ClonedDat
         await using var command = new NpgsqlCommand(
             """
             SELECT set_config('app.tenant_id', @tenant::text, true);
-            INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES (@tenant, @id, 'RACE', now());
+            INSERT INTO ledgers (tenant_id, id, external_id, created_at, created_by) VALUES (@tenant, @id, 'RACE', now(), 'seed');
             """,
             connection,
             transaction);

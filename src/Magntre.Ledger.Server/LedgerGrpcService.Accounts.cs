@@ -27,7 +27,7 @@ internal sealed partial class LedgerGrpcService
         }
 
         await using var accounts = new LedgerDbContext(database, tenant);
-        var store = new AccountStore(accounts, time, Timeouts, accountLogger);
+        var store = new AccountStore(accounts, CallerOf(context), time, Timeouts, accountLogger);
         return Answer(await store.CreateAsync(new LedgerId(ledger), key, rule, context.CancellationToken));
     }
 

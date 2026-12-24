@@ -32,8 +32,9 @@ public sealed class CreateAccountTests(ClonedDatabase database) : IClassFixture<
         Assert.Equal(created, conflict.Trailers.GetValue("magntre-account-id"));
         Assert.Equal(StatusCode.NotFound, foreign.StatusCode);
         Assert.Equal(
-            new[] { $"{first} {ledger} {created} billing:wallet 2" },
+            new[] { $"{first} {ledger} {created} billing:wallet 2 caller" },
             await database.ColumnAsync(
-                "SELECT format('%s %s %s %s %s', tenant_id, ledger_id, id, external_id, balance_rule) FROM accounts"));
+                "SELECT format('%s %s %s %s %s %s', tenant_id, ledger_id, id, external_id, balance_rule, created_by) FROM accounts"));
+        Assert.Equal(["caller"], await database.ColumnAsync("SELECT created_by FROM ledgers"));
     }
 }

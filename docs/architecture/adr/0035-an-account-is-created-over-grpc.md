@@ -1,6 +1,6 @@
 # 0035: An account is created over gRPC
 
-Status: accepted (2026-12-24)
+Status: accepted (2026-12-24), partly superseded by 0036 (an account records the caller that created it)
 
 ## Context
 

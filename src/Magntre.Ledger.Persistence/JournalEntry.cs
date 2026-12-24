@@ -13,4 +13,6 @@ internal sealed class JournalEntry
     public required DateOnly PostingDate { get; init; }
 
     public required DateTimeOffset CreatedAt { get; init; }
+
+    public required string CreatedBy { get; init; }
 }
