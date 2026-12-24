@@ -9,7 +9,7 @@ internal static class LedgerScopes
         new("ledger.read", []),
         new("ledger.post", []),
         new("ledger.accounts", []),
-        new("ledger.ledgers", []),
+        new("ledger.ledgers", ["/magntre.ledger.v1.LedgerService/CreateLedger"]),
         new("ledger.lock", []),
     ];
 }

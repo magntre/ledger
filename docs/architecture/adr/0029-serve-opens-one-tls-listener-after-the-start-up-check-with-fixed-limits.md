@@ -1,6 +1,6 @@
 # 0029: `serve` opens one TLS listener after the start-up check, with fixed limits
 
-Status: accepted (2026-12-23)
+Status: accepted (2026-12-23), partly superseded by 0033 (the body limit)
 
 ## Context
 

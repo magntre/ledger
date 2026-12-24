@@ -19,4 +19,24 @@ internal static partial class ServeLog
             + "Replace it and restart the server.")]
     public static partial void CertificateEnding(
         ILogger logger, string variable, int days, DateTime ends, string subject);
+
+    [LoggerMessage(
+        EventId = 3,
+        Level = LogLevel.Warning,
+        Message = "{Method} for tenant {Tenant} answered UNAVAILABLE. Failure: {Failure}. Trace {TraceId}.")]
+    public static partial void Unavailable(
+        ILogger logger, string method, string tenant, string failure, string? traceId);
+
+    [LoggerMessage(
+        EventId = 4,
+        Level = LogLevel.Error,
+        Message = "{Method} for tenant {Tenant} answered INTERNAL. Failure: {Failure}. Trace {TraceId}.{Stack}")]
+    public static partial void Failed(
+        ILogger logger, string method, string tenant, string failure, string? traceId, string? stack);
+
+    [LoggerMessage(
+        EventId = 5,
+        Level = LogLevel.Warning,
+        Message = "{Method} refused a token for tenant {Tenant}, which is not a UUID in lower case.")]
+    public static partial void TenantRefused(ILogger logger, string method, string tenant);
 }

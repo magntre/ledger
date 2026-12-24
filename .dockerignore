@@ -3,6 +3,7 @@
 !Directory.Build.props
 !global.json
 !LICENSE
+!proto
 !src
 **/bin
 **/obj

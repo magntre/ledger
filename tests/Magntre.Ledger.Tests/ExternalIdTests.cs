@@ -36,6 +36,25 @@ public class ExternalIdTests
         Assert.Equal(value, new ExternalId(value).Value);
 
     [Theory]
+    [MemberData(nameof(Valid))]
+    public void TryParse_AValidKey_GivesTheSameIdAsTheConstructor(string value)
+    {
+        Assert.True(ExternalId.TryParse(value, out var id));
+        Assert.Equal(new ExternalId(value), id);
+    }
+
+    [Theory]
+    [MemberData(nameof(Invalid))]
+    public void TryParse_AnInvalidKey_GivesNothing(string value)
+    {
+        Assert.False(ExternalId.TryParse(value, out var id));
+        Assert.Null(id);
+    }
+
+    [Fact]
+    public void TryParse_NoText_GivesNothing() => Assert.False(ExternalId.TryParse(null, out _));
+
+    [Theory]
     [MemberData(nameof(Invalid))]
     public void Constructor_EmptyTooLongOrOutsideTheAllowedCharacters_Throws(string value) =>
         Assert.Throws<ArgumentException>(() => new ExternalId(value));

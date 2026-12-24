@@ -62,7 +62,7 @@ Read the `README.md` in a folder before working in its area:
   money, the journal or tenancy, or before adding any feature.
 - `docs/architecture/`: architecture overview and ADRs. Before any design
   decision.
-- `docs/plugins/` (not written yet): the ledger's contract for plugins. Before
+- `docs/plugins/`: the ledger's contract for plugins. Before
   touching `/proto`.
 - `docs/operations/`: the operator pages published on the documentation site, and
   the address the help prints for them. Before changing a page, its name or the help.

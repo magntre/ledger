@@ -80,6 +80,7 @@ public sealed class TestCluster : IAsyncDisposable
                     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{role}') THEN
                         {OperatorSetup.CreateRole(role)};
                     END IF;
+                EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
                 END $$
                 """, cancel);
         }

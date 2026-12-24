@@ -1,9 +1,11 @@
+using Magntre.Ledger.Persistence;
 using Magntre.Sdk.AspNetCore;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Magntre.Ledger.Server;
 
@@ -12,7 +14,9 @@ internal static class ServeHost
     public const int MaxConnections = 256;
     public const int MaxStreamsPerConnection = 100;
     public const int MaxHeaderBytes = 16 * 1024;
-    public const int MaxBodyBytes = 64 * 1024;
+    public const int MaxMessageBytes = 64 * 1024;
+    public const int MaxDatabaseConnections = 50;
+    public static readonly TimeSpan DatabaseConnectionWait = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(130);
     public static readonly TimeSpan HeadersTimeout = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan DrainTimeout = TimeSpan.FromSeconds(5);
@@ -29,6 +33,14 @@ internal static class ServeHost
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = DrainTimeout);
         builder.Services.AddPlatformTokens(settings.Verifier, fetchKeys);
         builder.Services.AddPlatformRegistration(settings.TargetName, register);
+        builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(Pooled(settings.Database.ConnectionString)));
+        builder.Services.AddSingleton(provider =>
+            LedgerDbContext.CreateOptions(provider.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddGrpc(options =>
+        {
+            options.MaxReceiveMessageSize = MaxMessageBytes;
+            options.Interceptors.Add<CallFailures>();
+        });
         builder.Services.AddHostedService(provider => new CertificateExpiryCheck(
             settings.Certificates,
             provider.GetRequiredService<TimeProvider>(),
@@ -38,7 +50,7 @@ internal static class ServeHost
             kestrel.AddServerHeader = false;
             kestrel.Limits.MaxConcurrentConnections = MaxConnections;
             kestrel.Limits.MaxRequestHeadersTotalSize = MaxHeaderBytes;
-            kestrel.Limits.MaxRequestBodySize = MaxBodyBytes;
+            kestrel.Limits.MaxRequestBodySize = null;
             kestrel.Limits.KeepAliveTimeout = IdleTimeout;
             kestrel.Limits.RequestHeadersTimeout = HeadersTimeout;
             kestrel.Limits.Http2.MaxStreamsPerConnection = MaxStreamsPerConnection;
@@ -47,8 +59,17 @@ internal static class ServeHost
         });
         var application = builder.Build();
         application.UsePlatformTokens();
+        application.MapGrpcService<LedgerGrpcService>();
         return application;
     }
+
+    private static string Pooled(string connectionString) =>
+        new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            Pooling = true,
+            MaxPoolSize = MaxDatabaseConnections,
+            Timeout = (int)DatabaseConnectionWait.TotalSeconds,
+        }.ConnectionString;
 
     public static async Task<int> RunAsync(
         WebApplication application,

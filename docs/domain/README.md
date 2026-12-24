@@ -73,8 +73,8 @@ balance rule of an account is enforced by the database alone (ADR 0023).
   and nothing else yet: no name, since the ledger holds no personal data. The ledger does not
   store tenants; it only sees the tenant ID that its host passes in. The host takes it only from a
   verified token that the platform core minted, never from a field of a request, and verifying and
-  looking up credentials is the platform core's work (ADR 0005, ADR 0024). That host arrives with the
-  first gRPC service.
+  looking up credentials is the platform core's work (ADR 0005, ADR 0024). The server is that host,
+  and takes a tenant only as a UUID in lower case (ADR 0033).
 - A create carries a key, an external ID in the format of an entry's, unique per tenant.
   The same key in the same tenant returns the stored ledger's ID as a repeat and creates
   nothing. The same key in another tenant is a new ledger. A create that waits too long

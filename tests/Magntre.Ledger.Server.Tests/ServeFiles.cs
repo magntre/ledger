@@ -67,9 +67,9 @@ internal sealed class ServeFiles : IDisposable
         return path;
     }
 
-    public ServeSettings Load()
+    public ServeSettings Load(bool allowInsecure = false)
     {
-        Assert.True(ServeSettings.TryLoad(Environment, false, out var settings, out _, out var problem), problem);
+        Assert.True(ServeSettings.TryLoad(Environment, allowInsecure, out var settings, out _, out var problem), problem);
         return settings;
     }
 

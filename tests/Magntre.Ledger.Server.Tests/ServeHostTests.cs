@@ -1,13 +1,16 @@
 using System.Net;
 using System.Net.Sockets;
+using Grpc.AspNetCore.Server;
 using Magntre.Sdk.AspNetCore;
 using Magntre.Sdk.AspNetCore.Tests;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 namespace Magntre.Ledger.Server.Tests;
 
@@ -127,6 +130,19 @@ public sealed class ServeHostTests : IDisposable
     }
 
     [Fact]
+    public async Task Every_method_the_server_maps_is_in_one_scope()
+    {
+        await using var application = Build(files.Load());
+
+        var served = ((IEndpointRouteBuilder)application).DataSources
+            .SelectMany(source => source.Endpoints)
+            .Select(endpoint => endpoint.Metadata.GetMetadata<GrpcMethodMetadata>()?.Method.FullName)
+            .OfType<string>();
+
+        Assert.Equal(served.Order(), LedgerScopes.All.SelectMany(scope => scope.Methods).Order());
+    }
+
+    [Fact]
     public async Task The_server_registers_the_target_it_is_named_for()
     {
         await using var application = Build(files.Load());
@@ -157,7 +173,7 @@ public sealed class ServeHostTests : IDisposable
         var limits = application.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value.Limits;
 
         Assert.Equal(
-            (256, 100, 16384, 16384, 65536L, TimeSpan.FromSeconds(130), TimeSpan.FromSeconds(30)),
+            (256, 100, 16384, 16384, (long?)null, TimeSpan.FromSeconds(130), TimeSpan.FromSeconds(30)),
             (limits.MaxConcurrentConnections,
                 limits.Http2.MaxStreamsPerConnection,
                 limits.MaxRequestHeadersTotalSize,
@@ -165,6 +181,9 @@ public sealed class ServeHostTests : IDisposable
                 limits.MaxRequestBodySize,
                 limits.KeepAliveTimeout,
                 limits.RequestHeadersTimeout));
+        var pool = new NpgsqlConnectionStringBuilder(application.Services.GetRequiredService<NpgsqlDataSource>().ConnectionString);
+        Assert.Equal((true, 50, 2), (pool.Pooling, pool.MaxPoolSize, pool.Timeout));
+        Assert.Equal(65536, application.Services.GetRequiredService<IOptions<GrpcServiceOptions>>().Value.MaxReceiveMessageSize);
         Assert.Equal(TimeSpan.FromSeconds(5), application.Services.GetRequiredService<IOptions<HostOptions>>().Value.ShutdownTimeout);
         Assert.Equal(TimeSpan.FromSeconds(10), PlatformTlsListener.HandshakeTimeout);
         Assert.Equal("StoppedByCaller", application.Services.GetRequiredService<IHostLifetime>().GetType().Name);

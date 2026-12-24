@@ -12,10 +12,10 @@ count value exactly: books of account, wallets, payments, points, stablecoins an
 other tokens.
 
 > [!IMPORTANT]
-> **Early development, not ready for use.** There is no release and no network
-> API yet. The ledger rules and their storage are built and tested, and the
-> server listens, checks tokens and registers with the platform core; the gRPC
-> service that exposes the ledger is not built.
+> **Early development, not ready for use.** There is no release. The ledger
+> rules and their storage are built and tested, and the server listens, checks
+> tokens and registers with the platform core. Its gRPC API has one method yet,
+> creating a ledger.
 
 ## Features
 
@@ -43,7 +43,7 @@ The ledger is the first plugin of the Magntre platform. The
 identity, policy, the plugin registry and tokens. Plugins call each other
 directly, and the ledger is internal: end users never reach it.
 
-This is the design being built, not what runs today:
+This is the design being built. Only part of it runs today:
 
 ```mermaid
 flowchart LR
@@ -106,6 +106,7 @@ docker run --read-only --env-file ledger.env -v "$PWD/pki:/pki:ro" -p 127.0.0.1:
 | --- | --- |
 | Running and operating the ledger | [Documentation site](https://magntre.github.io/ledger/operations/) |
 | Ledger rules and invariants | [docs/domain/](docs/domain/README.md) |
+| The contract for plugins | [docs/plugins/](docs/plugins/README.md) |
 | Architecture decisions | [docs/architecture/adr/](docs/architecture/adr/README.md) |
 | Development, testing and CI | [docs/dev/](docs/dev/README.md) |
 | Dependencies and their licenses | [docs/dev/licenses.md](docs/dev/licenses.md) |
@@ -114,6 +115,7 @@ docker run --read-only --env-file ledger.env -v "$PWD/pki:/pki:ro" -p 127.0.0.1:
 
 | Path | Contents |
 | --- | --- |
+| `proto` | The ledger's gRPC contract |
 | `src/Magntre.Ledger` | The domain: money, entries and their rules, with no dependencies |
 | `src/Magntre.Ledger.Persistence` | PostgreSQL storage, migrations and tenant isolation |
 | `src/Magntre.Ledger.Server` | The executable: `serve`, `migrate` and `check` |

@@ -32,8 +32,9 @@ internal sealed class Signer : IDisposable
         return $"Bearer {signed}.{Base64Url.EncodeToString(key.SignData(Encoding.ASCII.GetBytes(signed)))}";
     }
 
-    public static string Claims(long issuedAt, long expires, string extra = "") =>
-        $$"""{"iss":"issuer","aud":"audience","sub":"caller","tenant":"tenant","methods":["{{Method}}"],"iat":{{issuedAt}},"exp":{{expires}},"jti":"id"{{extra}}}""";
+    public static string Claims(
+        long issuedAt, long expires, string extra = "", string tenant = "tenant", string method = Method) =>
+        $$"""{"iss":"issuer","aud":"audience","sub":"caller","tenant":"{{tenant}}","methods":["{{method}}"],"iat":{{issuedAt}},"exp":{{expires}},"jti":"id"{{extra}}}""";
 
     public void Dispose() => key.Dispose();
 

@@ -5,9 +5,15 @@ namespace Magntre.Ledger.Server.Tests;
 public sealed partial class LedgerScopesTests
 {
     [Fact]
-    public void The_scopes_are_these_five_and_none_holds_a_method_yet() =>
+    public void The_scopes_are_these_five_with_these_methods() =>
         Assert.Equal(
-            ["ledger.read:", "ledger.post:", "ledger.accounts:", "ledger.ledgers:", "ledger.lock:"],
+            [
+                "ledger.read:",
+                "ledger.post:",
+                "ledger.accounts:",
+                "ledger.ledgers:/magntre.ledger.v1.LedgerService/CreateLedger",
+                "ledger.lock:",
+            ],
             LedgerScopes.All.Select(scope => $"{scope.Name}:{string.Join(',', scope.Methods)}"));
 
     [Fact]
@@ -31,6 +37,6 @@ public sealed partial class LedgerScopesTests
             match => Assert.Contains(match.Value, LedgerScopes.All.Select(scope => scope.Name)));
     }
 
-    [GeneratedRegex(@"\bledger\.[a-z]+")]
+    [GeneratedRegex(@"(?<![\w.])ledger\.[a-z]+")]
     private static partial Regex ScopeName();
 }
