@@ -62,6 +62,19 @@ internal sealed class LedgerClient : IAsyncDisposable
 
     public async Task<string> CreateAsync(string tenant, string key, bool compress = false, string listed = Create)
     {
+        var response = await CallAsync(tenant, listed, compress, (client, headers) => client.CreateLedgerAsync(
+            new CreateLedgerRequest { ExternalId = key },
+            headers,
+            cancellationToken: TestContext.Current.CancellationToken));
+        return response.LedgerId;
+    }
+
+    private async Task<TResponse> CallAsync<TResponse>(
+        string tenant,
+        string listed,
+        bool compress,
+        Func<LedgerService.LedgerServiceClient, Metadata, AsyncUnaryCall<TResponse>> call)
+    {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var headers = new Metadata
         {
@@ -72,11 +85,7 @@ internal sealed class LedgerClient : IAsyncDisposable
             headers.Add("grpc-internal-encoding-request", "gzip");
         }
 
-        var response = await new LedgerService.LedgerServiceClient(channel).CreateLedgerAsync(
-            new CreateLedgerRequest { ExternalId = key },
-            headers,
-            cancellationToken: TestContext.Current.CancellationToken);
-        return response.LedgerId;
+        return await call(new LedgerService.LedgerServiceClient(channel), headers);
     }
 
     public async ValueTask DisposeAsync()
