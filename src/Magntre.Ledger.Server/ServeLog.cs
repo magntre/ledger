@@ -39,4 +39,19 @@ internal static partial class ServeLog
         Level = LogLevel.Warning,
         Message = "{Method} refused a token for tenant {Tenant}, which is not a UUID in lower case.")]
     public static partial void TenantRefused(ILogger logger, string method, string tenant);
+
+    [LoggerMessage(
+        EventId = 6,
+        Level = LogLevel.Warning,
+        Message = "Refused a call to {Method}: the {Limit} limit of {Calls} calls at once is reached, "
+            + "sub {Caller}, tenant {Tenant}. Trace {TraceId}. Lines left out before this one: {LeftOut}")]
+    public static partial void OverLimit(
+        ILogger logger,
+        string method,
+        string limit,
+        int calls,
+        string caller,
+        string tenant,
+        string? traceId,
+        long leftOut);
 }

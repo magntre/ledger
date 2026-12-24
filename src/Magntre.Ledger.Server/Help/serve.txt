@@ -81,6 +81,10 @@ Limits: {{max-connections}} connections, {{max-streams}} streams a connection, {
 {{max-message-kib}} KiB a request message, {{handshake-seconds}} seconds for the TLS handshake, {{headers-seconds}} seconds to send request
 headers and {{idle-seconds}} seconds idle.
 
+The server runs at most {{max-calls}} calls at once, {{max-caller-calls}} of one caller and {{max-tenant-calls}} of one tenant, and queues none. A
+call over one of these is RESOURCE_EXHAUSTED. The log takes at most one line a second for each of
+the three limits, saying how many it left out.
+
 Ctrl-C, SIGTERM or SIGHUP stops it, giving calls in progress {{drain-seconds}} seconds. A second one ends the
 process at once with the system's signal status.
 

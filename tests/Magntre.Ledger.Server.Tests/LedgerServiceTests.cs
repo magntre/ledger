@@ -54,6 +54,26 @@ public sealed class LedgerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task The_server_refuses_a_call_over_a_limit_and_serves_it_when_there_is_room()
+    {
+        files.Environment[SchemaLockRequest.ConnectionVariable] =
+            "Host=127.0.0.1;Port=1;Database=ledger;Username=magntre_server;SSL Mode=Disable";
+        await using var client = await LedgerClient.StartAsync(files, files.Load(allowInsecure: true), log);
+        var limits = client.Service<CallLimits>();
+        var held = Enumerable.Range(0, CallLimits.MaxCallsOfATenant)
+            .Select(_ => limits.Enter("other", Tenant, out var _))
+            .ToList();
+
+        var full = await Assert.ThrowsAsync<RpcException>(() => client.CreateAsync(Tenant, "billing:main"));
+        held.ForEach(slot => slot!.Dispose());
+        var served = await Assert.ThrowsAsync<RpcException>(() => client.CreateAsync(Tenant, "billing:main"));
+
+        Assert.Equal(StatusCode.ResourceExhausted, full.StatusCode);
+        Assert.Equal(StatusCode.Unavailable, served.StatusCode);
+        Assert.Single(log.Lines, line => line.Category == typeof(CallLimits).FullName);
+    }
+
+    [Fact]
     public void A_busy_create_is_aborted_and_a_repeat_answers_like_a_create()
     {
         var id = new LedgerId(Guid.Parse(Tenant));
