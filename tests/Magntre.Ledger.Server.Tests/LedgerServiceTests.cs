@@ -19,7 +19,7 @@ public sealed class LedgerServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_call_without_a_usable_tenant_or_key_or_database_says_which()
+    public async Task A_call_without_a_usable_tenant_or_field_or_database_says_which()
     {
         files.Environment[SchemaLockRequest.ConnectionVariable] =
             "Host=127.0.0.1;Port=1;Database=ledger;Username=magntre_server;SSL Mode=Disable";
@@ -35,6 +35,14 @@ public sealed class LedgerServiceTests : IDisposable
         var encoding = client.SentEncoding;
         var unlisted = await Assert.ThrowsAsync<RpcException>(
             () => client.CreateAsync(Tenant, "billing:main", listed: "/magntre.ledger.v1.LedgerService/Other"));
+        var tenantFirst = await Assert.ThrowsAsync<RpcException>(
+            () => client.CreateAccountAsync("acme", "main", "billing main", V1.BalanceRule.Unspecified));
+        var ledger = await Assert.ThrowsAsync<RpcException>(
+            () => client.CreateAccountAsync(Tenant, Tenant.ToUpperInvariant(), "billing:main", V1.BalanceRule.None));
+        var accountKey = await Assert.ThrowsAsync<RpcException>(
+            () => client.CreateAccountAsync(Tenant, Tenant, "billing main", V1.BalanceRule.None));
+        var rule = await Assert.ThrowsAsync<RpcException>(
+            () => client.CreateAccountAsync(Tenant, Tenant, "billing:main", V1.BalanceRule.Unspecified));
 
         Assert.Equal(StatusCode.ResourceExhausted, large.StatusCode);
         Assert.Equal(StatusCode.ResourceExhausted, packed.StatusCode);
@@ -43,8 +51,13 @@ public sealed class LedgerServiceTests : IDisposable
         Assert.Equal(StatusCode.PermissionDenied, tenant.StatusCode);
         Assert.Equal(StatusCode.InvalidArgument, key.StatusCode);
         Assert.Equal(StatusCode.Unavailable, database.StatusCode);
-        var refused = Assert.Single(log.Lines, line => line.Category == typeof(LedgerGrpcService).FullName);
-        Assert.Contains("for tenant acme, which is not a UUID", refused.Text, StringComparison.Ordinal);
+        Assert.Equal(StatusCode.PermissionDenied, tenantFirst.StatusCode);
+        Assert.Equal(
+            ["InvalidArgument ledger_id", "InvalidArgument external_id", "InvalidArgument balance_rule"],
+            new[] { ledger, accountKey, rule }.Select(failure => $"{failure.StatusCode} {failure.Status.Detail.Split(' ')[0]}"));
+        var refused = log.Lines.Where(line => line.Category == typeof(LedgerGrpcService).FullName).ToList();
+        Assert.Equal(2, refused.Count);
+        Assert.All(refused, line => Assert.Contains("for tenant acme, which is not a UUID", line.Text, StringComparison.Ordinal));
         var line = Assert.Single(log.Lines, line => line.Category == typeof(CallFailures).FullName);
         Assert.Equal(LogLevel.Warning, line.Level);
         Assert.Contains($"/magntre.ledger.v1.LedgerService/CreateLedger for tenant {Tenant} answered UNAVAILABLE. Failure: SocketException. Trace ", line.Text, StringComparison.Ordinal);
@@ -71,6 +84,28 @@ public sealed class LedgerServiceTests : IDisposable
         Assert.Equal(StatusCode.ResourceExhausted, full.StatusCode);
         Assert.Equal(StatusCode.Unavailable, served.StatusCode);
         Assert.Single(log.Lines, line => line.Category == typeof(CallLimits).FullName);
+    }
+
+    [Fact]
+    public void Each_balance_rule_of_the_contract_but_unspecified_is_one_of_the_ledgers() =>
+        Assert.Equal(
+            Enum.GetValues<Ledger.BalanceRule>().Cast<Ledger.BalanceRule?>().Prepend(null),
+            Enum.GetValues<V1.BalanceRule>().Select(LedgerGrpcService.RuleOf));
+
+    [Fact]
+    public void Each_answer_of_the_account_store_has_its_status()
+    {
+        var id = new AccountId(Guid.Parse(Tenant));
+
+        Assert.Equal(Tenant, LedgerGrpcService.Answer(new AccountCreated(id)).AccountId);
+        Assert.Equal(Tenant, LedgerGrpcService.Answer(new AccountReplayed(id)).AccountId);
+        var conflict = Assert.Throws<RpcException>(() => LedgerGrpcService.Answer(new AccountConflict(id)));
+        Assert.Equal(StatusCode.AlreadyExists, conflict.StatusCode);
+        Assert.Equal(Tenant, conflict.Trailers.GetValue("magntre-account-id"));
+        var missing = Assert.Throws<RpcException>(() => LedgerGrpcService.Answer(new NoSuchLedger()));
+        Assert.Equal(StatusCode.NotFound, missing.StatusCode);
+        var busy = Assert.Throws<RpcException>(() => LedgerGrpcService.Answer(new AccountBusy()));
+        Assert.Equal(StatusCode.Aborted, busy.StatusCode);
     }
 
     [Fact]

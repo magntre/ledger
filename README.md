@@ -14,8 +14,8 @@ other tokens.
 > [!IMPORTANT]
 > **Early development, not ready for use.** There is no release. The ledger
 > rules and their storage are built and tested, and the server listens, checks
-> tokens and registers with the platform core. Its gRPC API has one method yet,
-> creating a ledger.
+> tokens and registers with the platform core. Its gRPC API has two methods yet,
+> creating a ledger and creating an account.
 
 ## Features
 

@@ -4,6 +4,7 @@ package magntre.ledger.v1;
 
 service LedgerService {
   rpc CreateLedger(CreateLedgerRequest) returns (CreateLedgerResponse);
+  rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
 }
 
 message CreateLedgerRequest {
@@ -12,4 +13,21 @@ message CreateLedgerRequest {
 
 message CreateLedgerResponse {
   string ledger_id = 1;
+}
+
+message CreateAccountRequest {
+  string ledger_id = 1;
+  string external_id = 2;
+  BalanceRule balance_rule = 3;
+}
+
+message CreateAccountResponse {
+  string account_id = 1;
+}
+
+enum BalanceRule {
+  BALANCE_RULE_UNSPECIFIED = 0;
+  BALANCE_RULE_NONE = 1;
+  BALANCE_RULE_CREDITS_COVER_DEBITS = 2;
+  BALANCE_RULE_DEBITS_COVER_CREDITS = 3;
 }

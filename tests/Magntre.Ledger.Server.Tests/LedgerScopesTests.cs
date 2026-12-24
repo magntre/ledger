@@ -10,11 +10,23 @@ public sealed partial class LedgerScopesTests
             [
                 "ledger.read:",
                 "ledger.post:",
-                "ledger.accounts:",
+                "ledger.accounts:/magntre.ledger.v1.LedgerService/CreateAccount",
                 "ledger.ledgers:/magntre.ledger.v1.LedgerService/CreateLedger",
                 "ledger.lock:",
             ],
-            LedgerScopes.All.Select(scope => $"{scope.Name}:{string.Join(',', scope.Methods)}"));
+            LedgerScopes.All.Select(scope => Line(scope.Name, scope.Methods)));
+
+    [Fact]
+    public void The_contract_page_lists_each_scope_with_its_methods()
+    {
+        var page = File.ReadAllText(Path.Combine(OperatorDocsTests.OperationsFolder(), "..", "plugins", "README.md"));
+
+        var rows = ScopeRow().Matches(page).Select(row => Line(
+            row.Groups[1].Value,
+            MethodName().Matches(row.Groups[2].Value).Select(method => $"/magntre.ledger.v1.{method.Groups[1].Value}")));
+
+        Assert.Equal(LedgerScopes.All.Select(scope => Line(scope.Name, scope.Methods)), rows);
+    }
 
     [Fact]
     public void The_help_of_serve_names_every_variable_and_every_scope()
@@ -37,6 +49,14 @@ public sealed partial class LedgerScopesTests
             match => Assert.Contains(match.Value, LedgerScopes.All.Select(scope => scope.Name)));
     }
 
+    private static string Line(string scope, IEnumerable<string> methods) => $"{scope}:{string.Join(',', methods)}";
+
     [GeneratedRegex(@"(?<![\w.])ledger\.[a-z]+")]
     private static partial Regex ScopeName();
+
+    [GeneratedRegex(@"^\| `(ledger\.[a-z]+)` \|[^|\n]*\| ([^|\n]*) \|", RegexOptions.Multiline)]
+    private static partial Regex ScopeRow();
+
+    [GeneratedRegex("`(LedgerService/[A-Za-z]+)`")]
+    private static partial Regex MethodName();
 }
