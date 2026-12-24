@@ -3,6 +3,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Magntre.Ledger.Persistence.Tests;
 
+internal static class Callers
+{
+    public static readonly CallerName Plugin = new("plugin");
+}
+
 internal static class EntryStores
 {
     public static EntryStore Create(
@@ -10,8 +15,9 @@ internal static class EntryStores
         TimeProvider time,
         EntrySettings? entry = null,
         AppendSettings? append = null,
-        ILogger<EntryStore>? logger = null) =>
-        new(context, time, entry ?? new EntrySettings(), append ?? new AppendSettings(), logger ?? NullLogger<EntryStore>.Instance);
+        ILogger<EntryStore>? logger = null,
+        CallerName? caller = null) =>
+        new(context, caller ?? Callers.Plugin, time, entry ?? new EntrySettings(), append ?? new AppendSettings(), logger ?? NullLogger<EntryStore>.Instance);
 }
 
 internal static class LedgerStores
@@ -21,7 +27,7 @@ internal static class LedgerStores
         TimeProvider? time = null,
         AppendSettings? limits = null,
         ILogger<LedgerStore>? logger = null) =>
-        new(context, time ?? TimeProvider.System, limits ?? new AppendSettings(), logger ?? NullLogger<LedgerStore>.Instance);
+        new(context, Callers.Plugin, time ?? TimeProvider.System, limits ?? new AppendSettings(), logger ?? NullLogger<LedgerStore>.Instance);
 }
 
 internal sealed class CapturingLogger : ILogger<EntryStore>, ILogger<AccountStore>, ILogger<LedgerStore>, ILogger<PeriodLockStore>, ILogger<BalanceStore>

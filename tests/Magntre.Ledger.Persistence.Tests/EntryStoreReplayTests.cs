@@ -19,9 +19,14 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         await using var context = Context(books);
         var original = Assert.IsType<Appended>(await Store(context, First).AppendAsync(books.Ledger, key, Posted, books.Lines(), Cancel));
 
-        var repeat = await Store(context, Later, logger).AppendAsync(books.Ledger, key, Posted, books.Lines(), Cancel);
+        var other = EntryStores.Create(context, new FixedTimeProvider(Later), logger: logger, caller: new CallerName("other"));
+
+        var repeat = await other.AppendAsync(books.Ledger, key, Posted, books.Lines(), Cancel);
 
         Assert.Equal(new Replayed(original.Entry), repeat);
+        Assert.Equal(
+            ["plugin"],
+            await database.ColumnAsync($"SELECT created_by FROM entries WHERE ledger_id = '{books.Ledger.Value}'"));
         Assert.Equal([21], logger.EventIds);
         var message = Assert.Single(logger.Messages);
         Assert.Contains(books.Tenant.Value.ToString(), message);
@@ -241,8 +246,8 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         var books = new Books(tenant ?? new TenantId(Guid.NewGuid()), new LedgerId(Guid.NewGuid()), Guid.NewGuid(), Guid.NewGuid());
         await database.ExecuteAsync(
             """
-            INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES (@tenant, @ledger, gen_random_uuid()::text, now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at) VALUES (@tenant, @ledger, @debited, 'debited', 1, now()), (@tenant, @ledger, @credited, 'credited', 1, now());
+            INSERT INTO ledgers (tenant_id, id, external_id, created_at, created_by) VALUES (@tenant, @ledger, gen_random_uuid()::text, now(), 'seed');
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at, created_by) VALUES (@tenant, @ledger, @debited, 'debited', 1, now(), 'seed'), (@tenant, @ledger, @credited, 'credited', 1, now(), 'seed');
             """,
             TestCluster.MigratorRole,
             books.Tenant,
@@ -292,8 +297,8 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         await using var command = new NpgsqlCommand(
             """
             SELECT set_config('app.tenant_id', @tenant::text, true);
-            INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at)
-            VALUES (@tenant, @ledger, @id, 'RACE', '2026-12-18', now());
+            INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, created_by)
+            VALUES (@tenant, @ledger, @id, 'RACE', '2026-12-18', now(), 'seed');
             INSERT INTO lines (tenant_id, ledger_id, entry_id, position, account_id, amount, currency, side)
             VALUES (@tenant, @ledger, @id, 0, @debited, @amount, 'USD', 1), (@tenant, @ledger, @id, 1, @credited, @amount, 'USD', 2);
             """,

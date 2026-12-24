@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace Magntre.Ledger.Persistence.Tests;
@@ -393,7 +394,7 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     public async Task UnsetPostingDate_IsRejected()
     {
         var seed = await SeedAsync();
-        var sql = $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{Guid.NewGuid()}', 'a', '0001-01-01', now())";
+        var sql = $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, created_by) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{Guid.NewGuid()}', 'a', '0001-01-01', now(), 'seed')";
 
         var outcome = await RunAsync(TestCluster.MigratorRole, seed.Tenant, commit: false, sql);
 
@@ -476,6 +477,37 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         }
 
         static bool TypeAccepts(string key) => Record.Exception(() => new ExternalId(key)) is null;
+    }
+
+    [Fact]
+    public async Task CreatedByChecks_AcceptExactlyTheNamesThatTheTypeAccepts()
+    {
+        string[] listed = ["billing", "!~", "", "a b", new string('x', CallerName.MaxLength), new string('x', CallerName.MaxLength + 1)];
+        var everyCharacterInEveryPlace = Enumerable.Range(1, 127).Select(code => (char)code)
+            .Concat(['\u00E9', '\u0660', '\uFF41'])
+            .SelectMany(character => new[] { $"{character}ab", $"a{character}b", $"ab{character}" });
+        var names = listed.Concat(everyCharacterInEveryPlace).Distinct().ToArray();
+        var literals = string.Join(", ", names.Select(name => $"'{name.Replace("'", "''", StringComparison.Ordinal)}'"));
+        var expected = names.Where(TypeAccepts).Order(StringComparer.Ordinal).ToList();
+        await using var context = new LedgerDbContext(LedgerDbContext.CreateOptions("Host=unused"), tenant: null);
+        var tables = context.Model.GetEntityTypes()
+            .Where(entity => entity.FindProperty("CreatedBy") is not null)
+            .Select(entity => entity.GetTableName())
+            .ToList();
+
+        Assert.NotEmpty(tables);
+        foreach (var table in tables)
+        {
+            var check = (await database.ColumnAsync(
+                $"SELECT pg_get_expr(conbin, conrelid) FROM pg_constraint WHERE conname = 'ck_{table}_created_by' AND conrelid = '{table}'::regclass AND convalidated")).Single();
+
+            var accepted = await database.ColumnAsync(
+                $"SELECT created_by FROM unnest(ARRAY[{literals}]::text[]) AS probe(created_by) WHERE {check} ORDER BY created_by COLLATE \"C\"");
+
+            Assert.Equal(expected, accepted);
+        }
+
+        static bool TypeAccepts(string name) => Record.Exception(() => new CallerName(name)) is null;
     }
 
     [Fact]
@@ -707,16 +739,16 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
     }
 
     private static string Entry(Seed seed, Guid id, string externalId, string table = "entries") =>
-        $"INSERT INTO {table} (tenant_id, ledger_id, id, external_id, posting_date, created_at) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', '{externalId}', '2026-12-19', now())";
+        $"INSERT INTO {table} (tenant_id, ledger_id, id, external_id, posting_date, created_at, created_by) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', '{externalId}', '2026-12-19', now(), 'seed')";
 
     private static string EntryStampedAs(Seed seed, Guid id, string externalId, string transactionIdSql) =>
-        $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, transaction_id) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', '{externalId}', '2026-12-19', now(), {transactionIdSql})";
+        $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, transaction_id, created_by) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', '{externalId}', '2026-12-19', now(), {transactionIdSql}, 'seed')";
 
     private static string AccountWithKeyBytes(Seed seed, Guid id, string key) =>
-        $"INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), 1, now())";
+        $"INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at, created_by) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), 1, now(), 'seed')";
 
     private static string LedgerWithKeyBytes(Guid tenant, Guid id, string key) =>
-        $"INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES ('{tenant}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), now())";
+        $"INSERT INTO ledgers (tenant_id, id, external_id, created_at, created_by) VALUES ('{tenant}', '{id}', convert_from('\\x{Convert.ToHexString(Encoding.UTF8.GetBytes(key))}'::bytea, 'UTF8'), now(), 'seed')";
 
     private static string Line(Seed seed, Guid entry, int position, Guid account, BigInteger amount, string currency, int side, string table = "lines", bool withDate = false) =>
         $"INSERT INTO {table} (tenant_id, ledger_id, entry_id, position, account_id, amount, currency, side{(withDate ? ", posting_date" : "")}) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{entry}', {position}, '{account}', {amount}, '{currency}', {side}{(withDate ? ", '2026-12-19'" : "")})";
@@ -776,15 +808,15 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         var seed = new Seed(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         await using var connection = await database.OpenAsync();
         await using var command = new NpgsqlCommand($"""
-            INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES
-                ('{seed.Tenant}', '{seed.Ledger}', 'ledger', now()),
-                ('{seed.Tenant}', '{seed.OtherLedger}', 'other-ledger', now()),
-                ('{seed.ForeignTenant}', '{seed.ForeignLedger}', 'foreign-ledger', now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at) VALUES
-                ('{seed.Tenant}', '{seed.Ledger}', '{seed.Account}', 'account', 1, now()),
-                ('{seed.Tenant}', '{seed.Ledger}', '{seed.OtherAccount}', 'other-account', 1, now()),
-                ('{seed.Tenant}', '{seed.OtherLedger}', '{seed.AccountInOtherLedger}', 'account-in-other-ledger', 1, now()),
-                ('{seed.ForeignTenant}', '{seed.ForeignLedger}', '{seed.ForeignAccount}', 'foreign-account', 1, now());
+            INSERT INTO ledgers (tenant_id, id, external_id, created_at, created_by) VALUES
+                ('{seed.Tenant}', '{seed.Ledger}', 'ledger', now(), 'seed'),
+                ('{seed.Tenant}', '{seed.OtherLedger}', 'other-ledger', now(), 'seed'),
+                ('{seed.ForeignTenant}', '{seed.ForeignLedger}', 'foreign-ledger', now(), 'seed');
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at, created_by) VALUES
+                ('{seed.Tenant}', '{seed.Ledger}', '{seed.Account}', 'account', 1, now(), 'seed'),
+                ('{seed.Tenant}', '{seed.Ledger}', '{seed.OtherAccount}', 'other-account', 1, now(), 'seed'),
+                ('{seed.Tenant}', '{seed.OtherLedger}', '{seed.AccountInOtherLedger}', 'account-in-other-ledger', 1, now(), 'seed'),
+                ('{seed.ForeignTenant}', '{seed.ForeignLedger}', '{seed.ForeignAccount}', 'foreign-account', 1, now(), 'seed');
             """, connection);
         await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         return seed;

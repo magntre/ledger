@@ -15,7 +15,7 @@ public class TenantTransactionTests(ClonedDatabase database) : IClassFixture<Clo
         await Assert.ThrowsAsync<InvalidOperationException>(() => context.InTenantTransactionAsync<int>(
             async token =>
             {
-                context.Set<Ledger>().Add(new Ledger { TenantId = tenant.Value, Id = ledgerId, ExternalId = "ledger", CreatedAt = DateTimeOffset.UnixEpoch });
+                context.Set<Ledger>().Add(new Ledger { TenantId = tenant.Value, Id = ledgerId, ExternalId = "ledger", CreatedAt = DateTimeOffset.UnixEpoch, CreatedBy = Callers.Plugin.Value });
                 await context.SaveChangesAsync(token);
                 throw new InvalidOperationException();
             },

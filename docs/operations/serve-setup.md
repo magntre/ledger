@@ -137,6 +137,10 @@ and for the scopes it needs, `ledger.ledgers` to create a ledger and `ledger.acc
 Each tenant it is granted has to be a UUID in lower case, such as `3f2b1c4a-9d8e-4f7a-b6c5-1a2b3c4d5e6f`: the
 ledger refuses a call for any other.
 
+The ledger writes a caller's `name` into every ledger, account, entry and period lock that the caller creates,
+and neither an entry nor a lock can be changed. Name a caller after its program, never a person, and never give
+the name of a removed caller to another program.
+
 `certificateOnly` and `separate` are the marks on `ledger.lock` that `serve --help` asks for. They limit who can be
 granted it. They do not protect it from whoever holds the ledger's secret, who decides what each scope holds.
 

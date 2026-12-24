@@ -17,6 +17,9 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
     private static readonly string BalanceRuleCheck =
         $"balance_rule IN ({string.Join(", ", Enum.GetValues<BalanceRule>().Select(rule => ((short)rule).ToString(CultureInfo.InvariantCulture)))})";
 
+    private static readonly string CreatedByCheck =
+        string.Create(CultureInfo.InvariantCulture, $"char_length(created_by) <= {CallerName.MaxLength} AND created_by ~ '^[!-~]+$'");
+
     internal static readonly string LineAmountCheck =
         string.Create(CultureInfo.InvariantCulture, $"amount > 0 AND amount <= {Int128.MaxValue}");
 
@@ -95,6 +98,7 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
             ledger.ToTable("ledgers", table =>
             {
                 table.HasCheckConstraint("ck_ledgers_external_id", ExternalIdCheck);
+                table.HasCheckConstraint("ck_ledgers_created_by", CreatedByCheck);
             });
             ledger.HasKey(row => new { row.TenantId, row.Id });
             ledger.Property(row => row.TenantId).HasColumnName("tenant_id");
@@ -104,6 +108,7 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
                 .IsUnique()
                 .HasDatabaseName("ux_ledgers_external_id");
             ledger.Property(row => row.CreatedAt).HasColumnName("created_at");
+            ledger.Property(row => row.CreatedBy).HasColumnName("created_by").UseCollation("C");
             ledger.HasQueryFilter(row => row.TenantId == RequiredTenant.Value);
         });
 
@@ -113,6 +118,7 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
             {
                 table.HasCheckConstraint("ck_accounts_external_id", ExternalIdCheck);
                 table.HasCheckConstraint("ck_accounts_balance_rule", BalanceRuleCheck);
+                table.HasCheckConstraint("ck_accounts_created_by", CreatedByCheck);
             });
             account.HasKey(row => new { row.TenantId, row.LedgerId, row.Id });
             account.Property(row => row.TenantId).HasColumnName("tenant_id");
@@ -121,6 +127,7 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
             account.Property(row => row.ExternalId).HasColumnName("external_id").UseCollation("C");
             account.Property(row => row.BalanceRule).HasColumnName("balance_rule").HasConversion<short>();
             account.Property(row => row.CreatedAt).HasColumnName("created_at");
+            account.Property(row => row.CreatedBy).HasColumnName("created_by").UseCollation("C");
             account.HasIndex(row => new { row.TenantId, row.LedgerId, row.ExternalId })
                 .IsUnique()
                 .HasDatabaseName("ux_accounts_external_id");
@@ -137,6 +144,7 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
             {
                 table.HasCheckConstraint("ck_entries_external_id", ExternalIdCheck);
                 table.HasCheckConstraint("ck_entries_posting_date", "posting_date <> '0001-01-01'");
+                table.HasCheckConstraint("ck_entries_created_by", CreatedByCheck);
             });
             entry.HasKey(row => new { row.TenantId, row.LedgerId, row.Id });
             entry.Property(row => row.TenantId).HasColumnName("tenant_id");
@@ -145,6 +153,7 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
             entry.Property(row => row.ExternalId).HasColumnName("external_id").UseCollation("C");
             entry.Property(row => row.PostingDate).HasColumnName("posting_date");
             entry.Property(row => row.CreatedAt).HasColumnName("created_at");
+            entry.Property(row => row.CreatedBy).HasColumnName("created_by").UseCollation("C");
             entry.Property<ulong>("TransactionId")
                 .HasColumnName("transaction_id")
                 .HasColumnType("xid8")
@@ -165,12 +174,14 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
             ledgerLock.ToTable("ledger_locks", table =>
             {
                 table.HasCheckConstraint("ck_ledger_locks_through_date", "through_date <> '0001-01-01'");
+                table.HasCheckConstraint("ck_ledger_locks_created_by", CreatedByCheck);
             });
             ledgerLock.HasKey(row => new { row.TenantId, row.LedgerId, row.ThroughDate });
             ledgerLock.Property(row => row.TenantId).HasColumnName("tenant_id");
             ledgerLock.Property(row => row.LedgerId).HasColumnName("ledger_id");
             ledgerLock.Property(row => row.ThroughDate).HasColumnName("through_date");
             ledgerLock.Property(row => row.CreatedAt).HasColumnName("created_at");
+            ledgerLock.Property(row => row.CreatedBy).HasColumnName("created_by").UseCollation("C");
             ledgerLock.HasOne<Ledger>().WithMany()
                 .HasForeignKey(row => new { row.TenantId, row.LedgerId })
                 .HasPrincipalKey(ledger => new { ledger.TenantId, ledger.Id })

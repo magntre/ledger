@@ -116,6 +116,13 @@ balance rule of an account is enforced by the database alone (ADR 0023).
   token's list of methods (ADR 0024), which does not exist yet, so a lock must not be offered to a caller
   that also posts entries.
 
+## Who created a row
+
+- A ledger, an account, an entry and a lock each record the name of the caller that created it, which the host
+  takes from the verified token (ADR 0036). It is required, 1 to 128 visible ASCII characters, and never changes.
+- The name is a plugin's or a machine client's, never an end user's. A plugin keeps who used it, itself.
+- A repeat by another caller is still a repeat, and the row keeps its first caller.
+
 ## Balance
 
 - The balance of one account on a date is the debit total and the credit total of its lines with a

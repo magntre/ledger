@@ -26,6 +26,20 @@ public class ModelTests
     }
 
     [Fact]
+    public void EveryEntityButALine_RequiresTheCallerThatCreatedIt()
+    {
+        using var context = NewContext();
+
+        var unrecorded = context.Model.GetEntityTypes()
+            .Where(entity => entity.ClrType != typeof(JournalLine))
+            .Where(entity => entity.FindProperty("CreatedBy") is not { IsNullable: false })
+            .Select(entity => entity.Name)
+            .ToList();
+
+        Assert.Empty(unrecorded);
+    }
+
+    [Fact]
     public void Model_HasNoChangesThatNoMigrationCovers()
     {
         using var context = NewContext();

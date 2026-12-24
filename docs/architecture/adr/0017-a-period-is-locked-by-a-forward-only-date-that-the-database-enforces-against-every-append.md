@@ -1,6 +1,6 @@
 # 0017: A period is locked by a forward-only date that the database enforces against every append
 
-Status: accepted (2026-12-22)
+Status: accepted (2026-12-22), partly superseded by 0036 (a lock records the caller that made it)
 
 ## Context
 

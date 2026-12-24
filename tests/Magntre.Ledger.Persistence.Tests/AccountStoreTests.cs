@@ -209,13 +209,13 @@ public class AccountStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
         DateTimeOffset now,
         CapturingLogger? logger = null,
         AppendSettings? limits = null) =>
-        new(context, new FixedTimeProvider(now), limits ?? new AppendSettings(), (ILogger<AccountStore>?)logger ?? NullLogger<AccountStore>.Instance);
+        new(context, Callers.Plugin, new FixedTimeProvider(now), limits ?? new AppendSettings(), (ILogger<AccountStore>?)logger ?? NullLogger<AccountStore>.Instance);
 
     private async Task<Books> BooksAsync(TenantId? tenant = null, LedgerId? ledger = null)
     {
         var books = new Books(tenant ?? new TenantId(Guid.NewGuid()), ledger ?? new LedgerId(Guid.NewGuid()));
         await database.ExecuteAsync(
-            "INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES (@tenant, @ledger, gen_random_uuid()::text, now())",
+            "INSERT INTO ledgers (tenant_id, id, external_id, created_at, created_by) VALUES (@tenant, @ledger, gen_random_uuid()::text, now(), 'seed')",
             TestCluster.MigratorRole,
             books.Tenant,
             ("tenant", books.Tenant.Value),
@@ -269,8 +269,8 @@ public class AccountStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
         await using var command = new NpgsqlCommand(
             """
             SELECT set_config('app.tenant_id', @tenant::text, true);
-            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at)
-            VALUES (@tenant, @ledger, @id, 'RACE', @rule, now());
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at, created_by)
+            VALUES (@tenant, @ledger, @id, 'RACE', @rule, now(), 'seed');
             """,
             connection,
             transaction);

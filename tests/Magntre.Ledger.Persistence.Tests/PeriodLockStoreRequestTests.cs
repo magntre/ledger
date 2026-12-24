@@ -39,6 +39,7 @@ public class PeriodLockStoreRequestTests
     private static PeriodLockStore Store(DateTimeOffset now) =>
         new(
             new LedgerDbContext(LedgerDbContext.CreateOptions("Host=unused"), new TenantId(Guid.NewGuid())),
+            Callers.Plugin,
             new FixedTimeProvider(now),
             new AppendSettings(),
             NullLogger<PeriodLockStore>.Instance);

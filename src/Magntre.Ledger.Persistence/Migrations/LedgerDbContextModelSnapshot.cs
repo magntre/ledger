@@ -17,7 +17,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221234353_CheckAccountBalanceRules";
+    public override string LastMigrationId => "20261224033421_RecordCreatedBy";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -50,6 +50,12 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("created_by")
+                    .UseCollation("C");
+
                 b.Property<string>("ExternalId")
                     .IsRequired()
                     .HasColumnType("text")
@@ -65,6 +71,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("accounts", t =>
                     {
                         t.HasCheckConstraint("ck_accounts_balance_rule", "balance_rule IN (1, 2, 3)");
+
+                        t.HasCheckConstraint("ck_accounts_created_by", "char_length(created_by) <= 128 AND created_by ~ '^[!-~]+$'");
 
                         t.HasCheckConstraint("ck_accounts_external_id", "char_length(external_id) <= 128 AND external_id ~ '^[A-Za-z0-9_.:/-]+$'");
                     });
@@ -87,6 +95,12 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("created_by")
+                    .UseCollation("C");
 
                 b.Property<string>("ExternalId")
                     .IsRequired()
@@ -112,6 +126,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("entries", t =>
                     {
+                        t.HasCheckConstraint("ck_entries_created_by", "char_length(created_by) <= 128 AND created_by ~ '^[!-~]+$'");
+
                         t.HasCheckConstraint("ck_entries_external_id", "char_length(external_id) <= 128 AND external_id ~ '^[A-Za-z0-9_.:/-]+$'");
 
                         t.HasCheckConstraint("ck_entries_posting_date", "posting_date <> '0001-01-01'");
@@ -191,6 +207,12 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("created_by")
+                    .UseCollation("C");
+
                 b.Property<string>("ExternalId")
                     .IsRequired()
                     .HasColumnType("text")
@@ -205,6 +227,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("ledgers", t =>
                     {
+                        t.HasCheckConstraint("ck_ledgers_created_by", "char_length(created_by) <= 128 AND created_by ~ '^[!-~]+$'");
+
                         t.HasCheckConstraint("ck_ledgers_external_id", "char_length(external_id) <= 128 AND external_id ~ '^[A-Za-z0-9_.:/-]+$'");
                     });
             });
@@ -227,10 +251,18 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("CreatedBy")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("created_by")
+                    .UseCollation("C");
+
                 b.HasKey("TenantId", "LedgerId", "ThroughDate");
 
                 b.ToTable("ledger_locks", t =>
                     {
+                        t.HasCheckConstraint("ck_ledger_locks_created_by", "char_length(created_by) <= 128 AND created_by ~ '^[!-~]+$'");
+
                         t.HasCheckConstraint("ck_ledger_locks_through_date", "through_date <> '0001-01-01'");
                     });
             });

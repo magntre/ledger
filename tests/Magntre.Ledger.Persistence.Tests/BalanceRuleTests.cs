@@ -313,12 +313,12 @@ public class BalanceRuleTests(ClonedDatabase database) : IClassFixture<ClonedDat
     private Task<long> InsertBooksAsync(Books books) =>
         database.ExecuteAsync(
             """
-            INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES (@tenant, @ledger, gen_random_uuid()::text, now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at) VALUES
-                (@tenant, @ledger, @wallet, 'wallet', 2, now()),
-                (@tenant, @ledger, @holding, 'holding', 3, now()),
-                (@tenant, @ledger, @clearing, 'clearing', 1, now()),
-                (@tenant, @ledger, @other, 'other', 1, now());
+            INSERT INTO ledgers (tenant_id, id, external_id, created_at, created_by) VALUES (@tenant, @ledger, gen_random_uuid()::text, now(), 'seed');
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at, created_by) VALUES
+                (@tenant, @ledger, @wallet, 'wallet', 2, now(), 'seed'),
+                (@tenant, @ledger, @holding, 'holding', 3, now(), 'seed'),
+                (@tenant, @ledger, @clearing, 'clearing', 1, now(), 'seed'),
+                (@tenant, @ledger, @other, 'other', 1, now(), 'seed');
             """,
             TestCluster.MigratorRole,
             books.Tenant,
@@ -349,8 +349,8 @@ public class BalanceRuleTests(ClonedDatabase database) : IClassFixture<ClonedDat
         await using var command = new NpgsqlCommand(
             """
             SELECT set_config('app.tenant_id', @tenant::text, true);
-            INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at)
-            VALUES (@tenant, @ledger, @id, @key, '2026-12-10', now());
+            INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, created_by)
+            VALUES (@tenant, @ledger, @id, @key, '2026-12-10', now(), 'seed');
             INSERT INTO lines (tenant_id, ledger_id, entry_id, position, account_id, amount, currency, side)
             VALUES (@tenant, @ledger, @id, 0, @wallet, @amount, 'USD', 1), (@tenant, @ledger, @id, 1, @clearing, @amount, 'USD', 2);
             """,

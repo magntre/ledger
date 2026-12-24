@@ -75,7 +75,7 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
         foreach (var through in new[] { "2026-12-10", "2026-12-15" })
         {
             await database.ExecuteAsync(
-                $"INSERT INTO ledger_locks (tenant_id, ledger_id, through_date, created_at) VALUES (@tenant, @ledger, '{through}', now())",
+                $"INSERT INTO ledger_locks (tenant_id, ledger_id, through_date, created_at, created_by) VALUES (@tenant, @ledger, '{through}', now(), 'seed')",
                 TestCluster.ServerRole,
                 books.Tenant,
                 ("tenant", books.Tenant.Value),
@@ -228,8 +228,8 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
         var books = new Books(tenant ?? new TenantId(Guid.NewGuid()), ledger ?? new LedgerId(Guid.NewGuid()), cash ?? Guid.NewGuid(), Guid.NewGuid());
         await database.ExecuteAsync(
             """
-            INSERT INTO ledgers (tenant_id, id, external_id, created_at) VALUES (@tenant, @ledger, gen_random_uuid()::text, now());
-            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at) VALUES (@tenant, @ledger, @cash, 'cash', 1, now()), (@tenant, @ledger, @sales, 'sales', 1, now());
+            INSERT INTO ledgers (tenant_id, id, external_id, created_at, created_by) VALUES (@tenant, @ledger, gen_random_uuid()::text, now(), 'seed');
+            INSERT INTO accounts (tenant_id, ledger_id, id, external_id, balance_rule, created_at, created_by) VALUES (@tenant, @ledger, @cash, 'cash', 1, now(), 'seed'), (@tenant, @ledger, @sales, 'sales', 1, now(), 'seed');
             """,
             TestCluster.MigratorRole,
             books.Tenant,

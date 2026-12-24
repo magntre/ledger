@@ -29,6 +29,7 @@ public class AccountStoreRequestTests
     private static AccountStore Store() =>
         new(
             new LedgerDbContext(LedgerDbContext.CreateOptions("Host=unused"), new TenantId(Guid.NewGuid())),
+            Callers.Plugin,
             TimeProvider.System,
             new AppendSettings(),
             NullLogger<AccountStore>.Instance);

@@ -13,4 +13,6 @@ internal sealed class Account
     public required BalanceRule BalanceRule { get; init; }
 
     public required DateTimeOffset CreatedAt { get; init; }
+
+    public required string CreatedBy { get; init; }
 }
