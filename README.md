@@ -116,7 +116,7 @@ docker run --read-only --env-file ledger.env -v "$PWD/pki:/pki:ro" -p 127.0.0.1:
 
 | Path | Contents |
 | --- | --- |
-| `proto` | The ledger's gRPC contract |
+| `proto` | The ledger's gRPC contract, copied from [`magntre/contract-ledger`](https://github.com/magntre/contract-ledger) |
 | `src/Magntre.Ledger` | The domain: money, entries and their rules, with no dependencies |
 | `src/Magntre.Ledger.Persistence` | PostgreSQL storage, migrations and tenant isolation |
 | `src/Magntre.Ledger.Server` | The executable: `serve`, `migrate`, `check` and `status` |
@@ -124,6 +124,11 @@ docker run --read-only --env-file ledger.env -v "$PWD/pki:/pki:ro" -p 127.0.0.1:
 | `src/Magntre.Sdk.Grpc` | Fetches the platform core's key set over gRPC |
 | `src/Magntre.Sdk.AspNetCore` | Refuses a call without a valid platform core token, for an ASP.NET Core host |
 | `tests/` | Tests for each of the above |
+
+## Versions
+
+How the contract in `proto/` and `docs/plugins/` may change is under
+[Versions](https://github.com/magntre/contract-ledger#versions) in its repository.
 
 ## Contributing
 

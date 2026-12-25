@@ -23,9 +23,10 @@ that fits only bookkeeping. This adds no feature to the list.
 - Every row carries `tenant_id`; isolation is enforced by EF global query
   filters and Postgres row-level security. The tenant comes only from a
   verified token, never from a field of a request.
-- The ledger's `/proto` is a public contract consumed by the SDK and all
-  plugins. No breaking change without an ADR. The platform core's contract is
-  in its own repository.
+- The ledger's contract is consumed by the SDK and all plugins. It is kept in
+  `magntre/contract-ledger`; `/proto` and `docs/plugins/` are copies of it, never
+  edited here (`docs/dev/`). No breaking change without an ADR. The platform
+  core's contract is in its own repository.
 
 Journal append-only, balancing, period locking and idempotency are
 enforced in code and in the database: see `docs/domain/` before touching
@@ -62,8 +63,8 @@ Read the `README.md` in a folder before working in its area:
   money, the journal or tenancy, or before adding any feature.
 - `docs/architecture/`: architecture overview and ADRs. Before any design
   decision.
-- `docs/plugins/`: the ledger's contract for plugins. Before
-  touching `/proto`.
+- `docs/plugins/`: the copy of the ledger's contract for plugins. Before
+  changing what a caller can observe.
 - `docs/operations/`: the operator pages published on the documentation site, and
   the address the help prints for them. Before changing a page, its name or the help.
 - `docs/dev/`: toolchain, dependencies and licenses, CI, testing. Before

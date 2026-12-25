@@ -72,3 +72,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0045](0045-status-asks-the-running-server-for-its-certificate.md): `status` asks the running server for its certificate
 - [0046](0046-a-reversing-entry-names-the-entry-it-reverses.md): A reversing entry names the entry it reverses
 - [0047](0047-how-a-release-is-made-and-checked.md): How a release is made, and what checks its compatibility
+- [0048](0048-the-contract-is-kept-in-its-own-repository.md): The ledger's contract is kept in its own repository

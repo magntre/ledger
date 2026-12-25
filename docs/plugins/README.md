@@ -1,9 +1,9 @@
 # The ledger's contract
 
-What a plugin that calls the ledger can rely on. The contract is the `.proto` files in [`/proto`](../../proto),
-package `magntre.ledger.v1`, and this page (ADR 0032). The files depend on nothing of the ledger's code: a
-caller, or another implementation of the contract, copies the folder at a commit. Before 0.1 the contract can
-change in any way (ADR 0006).
+What a plugin that calls a ledger can rely on, and what a server of this contract does. The contract is the
+`.proto` files in [`/proto`](../../proto), package `magntre.ledger.v1`, and this page. They depend on the code of
+no implementation: a caller or an implementation copies both at one commit. How the contract may change is
+under [Versions](../../README.md#versions).
 
 ## Calling
 
@@ -15,27 +15,25 @@ and [API](https://github.com/magntre/core/blob/main/docs/spec/api.md).
 The call is made for the tenant of the token, never for a field of the request. It must be a UUID in lower case
 with its hyphens, such as `3f2b1c4a-9d8e-4f7a-b6c5-1a2b3c4d5e6f`, and not all zeros.
 
-A server of this repository enforces no dimension of a restricted token. One that passes every other check of the
-token is refused with `PERMISSION_DENIED`, and `magntre-token-reason` says `RESTRICTION_NOT_ENFORCED`.
+This contract names no dimension of a restricted token. A server that enforces none refuses one that passes every
+other check of the token with `PERMISSION_DENIED`, and `magntre-token-reason` says `RESTRICTION_NOT_ENFORCED`.
 
 A request message is at most 64 KiB, counted after decompression. Set a deadline on every call.
 
-By default a server of this repository runs at most 40 calls at once, 20 of one caller (the token's `sub`) and 10 of
-one tenant, which all plugins of the tenant share (ADR 0033). An operator can set other limits (ADR 0034), and so
-may another implementation. A server queues no call: one over a limit is refused at once.
+A server may limit how many calls run at once: in all, of one caller (the token's `sub`) and of one tenant,
+which all plugins of the tenant share. It queues no call: one over a limit is refused at once.
 
-A server of this repository stores the token's `sub` with every row that a call creates (ADR 0036), and no method
-returns it. A repeat by another caller is answered as any repeat.
+A repeat by another caller than the one that made the first call is answered as any repeat.
 
 ## Keys
 
 A create and an append carry a key that the caller chooses, `external_id`: 1 to 128 characters from ASCII letters, digits
-and `- _ . : /`, compared byte for byte, so case matters (ADR 0022). A key is permanent. A ledger's key is
+and `- _ . : /`, compared byte for byte, so case matters. A key is permanent. A ledger's key is
 unique in its tenant, and an account's key and an entry's key are each unique in their ledger. Send the same key to try again: a new key
 is a new thing.
 
 Keep the key and the content of every create and append, also after it is answered, for as long as the backups of
-the ledger go back, and ask the operator how long that is (ADR 0043). Content is what it takes to send the same
+the ledger go back, and ask the operator how long that is. Content is what it takes to send the same
 call again: for an account its ledger and balance rule, for an entry its ledger, posting date and lines in their
 order. Keep the order of the appends too, to send them again in it. A ledger or account that was lost is made
 again with a new ID, which takes the place of the old one in what is sent after. A plugin that made it gives both
@@ -60,10 +58,10 @@ A grant of a scope gives what the scope says. A method is in exactly one.
 
 A caller granted `ledger.post` for a tenant can move money in every account of every ledger of that tenant,
 within their balance rules, and can use any entry key of those ledgers, also one that another plugin meant to
-use. A grant cannot be limited to ledgers or keys yet (ADR 0037).
+use. A grant cannot be limited to ledgers or keys yet.
 
 A caller granted `ledger.read` for a tenant can read every ledger and account of that tenant, whichever plugin
-made them, and every line of every account (ADR 0038, ADR 0040).
+made them, and every line of every account.
 
 ## Methods
 
@@ -108,7 +106,7 @@ case. The entry is stored whole or not at all, and is never changed afterwards.
 | `reverses_entry_id` | empty, or the `entry_id` of an entry of the ledger that this entry reverses in full (see [Reversing an entry](#reversing-an-entry)) |
 | `side` | `SIDE_DEBIT` or `SIDE_CREDIT` |
 | `amount` | minor units as a decimal number: digits only, no sign, space or leading zero, above zero and at most 170141183460469231731687303715884105727 |
-| `currency` | 1 to 16 characters: `A` to `Z` and digits, starting with a letter, with a single `.`, `-` or `_` between them (ADR 0020) |
+| `currency` | 1 to 16 characters: `A` to `Z` and digits, starting with a letter, with a single `.`, `-` or `_` between them |
 
 In each currency the debits equal the credits, and each side's total is at most the largest amount. The request
 limit of 64 KiB and the line limit both apply, whichever is reached first: 600 lines fit whatever their
@@ -139,8 +137,8 @@ answers `UNAVAILABLE` each time it is sent.
 #### Reversing an entry
 
 An entry is never changed or removed. To undo one, append a new entry whose `reverses_entry_id` is its `entry_id`
-and whose lines are its lines with debit and credit swapped: each as many times as in that entry, in any order
-(ADR 0046). The posting date is in an open period and not before that of the entry it reverses. Every other rule
+and whose lines are its lines with debit and credit swapped: each as many times as in that entry, in any order.
+The posting date is in an open period and not before that of the entry it reverses. Every other rule
 of an append applies.
 
 The entry to reverse may be in a locked period, and the reversal is then dated after the lock. In a ledger locked
@@ -257,7 +255,7 @@ A lock set during a walk does not make its later pages `final`: start a new list
 
 Ask until `next_page_token` is empty: a page can hold fewer lines than asked, or none. Do not read or change a
 token. It is good for the same `ledger_id`, `account_id`, `from` and `to`, and `page_size` may change from page
-to page. A token of another list, or of another release of the ledger, can be refused: start again without it.
+to page. A token of another list, or of another release of the server, can be refused: start again without it.
 
 Each page is read at its own moment. If `final` is true, the pages together are every line of the period, and
 they will not change. Otherwise an entry appended during the walk may be in a later page, or, if it sorts before
