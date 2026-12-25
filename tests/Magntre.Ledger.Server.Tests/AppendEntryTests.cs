@@ -94,6 +94,12 @@ public sealed partial class AppendEntryTests
             Refusal(new Overdrawn(new AccountId(Guid.Parse(Id)), CurrencyCode.Parse("NZD"))));
         Assert.Equal("NotFound magntre-refusal=NO_SUCH_LEDGER", Refusal(new AppendNoSuchLedger()));
         Assert.Equal("NotFound magntre-refusal=NO_SUCH_ACCOUNT", Refusal(new AppendNoSuchAccount()));
+        Assert.Equal("NotFound magntre-refusal=NO_SUCH_ENTRY", Refusal(new NoSuchReversedEntry()));
+        Assert.Equal(
+            $"FailedPrecondition magntre-refusal=ALREADY_REVERSED magntre-reversed-by-entry-id={Id}",
+            Refusal(new AlreadyReversed(new EntryId(Guid.Parse(Id)))));
+        Assert.Equal("InvalidArgument magntre-refusal=LINES_DO_NOT_MIRROR", Refusal(new LinesDoNotMirror()));
+        Assert.Equal("InvalidArgument magntre-refusal=DATE_BEFORE_REVERSED_ENTRY", Refusal(new DateBeforeReversedEntry()));
     }
 
     [Theory]

@@ -58,6 +58,19 @@ public sealed class AppendEntryCallTests(ClonedDatabase database) : IClassFixtur
             new[] { $"0 {cash} 250 NZD", $"1 {sales} 250 NZD" },
             await database.ColumnAsync(
                 "SELECT format('%s %s %s %s', position, account_id, amount, currency) FROM lines ORDER BY position"));
+
+        var reversing = Entry(ledger, sales, cash, "250");
+        reversing.ExternalId = "billing:undo-1";
+        reversing.ReversesEntryId = "nonsense";
+        var malformed = await Assert.ThrowsAsync<RpcException>(() => client.AppendAsync(first, reversing));
+        reversing.ReversesEntryId = appended;
+        var reversal = await client.AppendAsync(first, reversing);
+        var reversed = await client.EntryAsync(first, new GetEntryRequest { LedgerId = ledger, EntryId = appended });
+        var reverser = await client.EntryAsync(first, new GetEntryRequest { LedgerId = ledger, EntryId = reversal });
+
+        Assert.Equal(StatusCode.InvalidArgument, malformed.StatusCode);
+        Assert.Equal(("", reversal), (reversed.ReversesEntryId, reversed.ReversedByEntryId));
+        Assert.Equal((appended, ""), (reverser.ReversesEntryId, reverser.ReversedByEntryId));
     }
 
     private static AppendEntryRequest Entry(string ledger, string debited, string credited, string amount) => new()

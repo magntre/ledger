@@ -10,7 +10,7 @@ internal static partial class EntryStoreLog
     [LoggerMessage(EventId = 22, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} conflicts with entry {Entry}")]
     public static partial void Conflicted(ILogger logger, Guid tenant, Guid ledger, Guid entry);
 
-    [LoggerMessage(EventId = 23, Level = LogLevel.Information, Message = "Append in tenant {Tenant}, ledger {Ledger} met a concurrent append of the same external ID and reads again")]
+    [LoggerMessage(EventId = 23, Level = LogLevel.Information, Message = "Append in tenant {Tenant}, ledger {Ledger} met a concurrent append of the same external ID or reversal of the same entry and reads again")]
     public static partial void RetriedAfterRace(ILogger logger, Guid tenant, Guid ledger);
 
     [LoggerMessage(EventId = 24, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} gave up waiting for a lock after {LockTimeoutMilliseconds} ms")]
@@ -27,4 +27,7 @@ internal static partial class EntryStoreLog
 
     [LoggerMessage(EventId = 28, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} named an account that the ledger does not have")]
     public static partial void NoSuchAccount(ILogger logger, Guid tenant, Guid ledger);
+
+    [LoggerMessage(EventId = 29, Level = LogLevel.Warning, Message = "Append in tenant {Tenant}, ledger {Ledger} was refused as a reversal")]
+    public static partial void ReversalRefused(ILogger logger, Guid tenant, Guid ledger);
 }

@@ -34,6 +34,8 @@ internal sealed partial class LedgerGrpcService
             EntryId = entry.Id.ToString(),
             ExternalId = entry.ExternalId.Value,
             PostingDate = TextOf(entry.PostingDate),
+            ReversesEntryId = entry.Reverses?.ToString() ?? "",
+            ReversedByEntryId = entry.ReversedBy?.ToString() ?? "",
         };
         response.Lines.AddRange(entry.Lines.Select(line => new V1.EntryLine
         {

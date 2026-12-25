@@ -44,6 +44,7 @@ message AppendEntryRequest {
   string external_id = 2;
   string posting_date = 3;
   repeated EntryLine lines = 4;
+  string reverses_entry_id = 5;
 }
 
 message EntryLine {
@@ -91,6 +92,8 @@ message GetEntryResponse {
   string external_id = 2;
   string posting_date = 3;
   repeated EntryLine lines = 4;
+  string reverses_entry_id = 5;
+  string reversed_by_entry_id = 6;
 }
 
 message ListAccountsRequest {

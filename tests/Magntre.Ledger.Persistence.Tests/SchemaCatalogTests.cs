@@ -38,7 +38,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
             ORDER BY 1
             """);
 
-        Assert.Equal(["check_account_balance_rules", "check_entry_balanced", "check_lock_moves_forward", "check_period_is_open", "reject_journal_change", "stamp_entry_transaction", "stamp_line_from_entry"], functions);
+        Assert.Equal(["check_account_balance_rules", "check_entry_balanced", "check_lock_moves_forward", "check_period_is_open", "check_reversal", "reject_journal_change", "stamp_entry_transaction", "stamp_line_from_entry"], functions);
         Assert.Equal(functions, pinned);
     }
 
@@ -51,6 +51,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
                 "entries.entry_balanced",
                 "entries.entry_keeps_balance_rules",
                 "entries.entry_period_is_open",
+                "entries.entry_reversal_is_mirror",
                 "entries.entry_transaction_id",
                 "ledger_locks.ledger_lock_moves_forward",
                 "ledger_locks.ledger_locks_no_change",
@@ -72,6 +73,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
             [
                 "ux_accounts_external_id:tenant_id,ledger_id,external_id",
                 "ux_entries_external_id:tenant_id,ledger_id,external_id",
+                "ux_entries_reverses_entry_id:tenant_id,ledger_id,reverses_entry_id",
                 "ux_ledgers_external_id:tenant_id,external_id",
             ],
             await database.ColumnAsync("""

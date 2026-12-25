@@ -38,6 +38,25 @@ public class PeriodLockTests(ClonedDatabase database) : IClassFixture<ClonedData
     }
 
     [Fact]
+    public async Task Reversal_OfAnEntryInALockedPeriod_IsStoredWhenDatedAfterTheLock()
+    {
+        var books = await BooksAsync();
+        var original = Assert.IsType<Appended>(await AppendAsync(books, "original", Through.AddDays(-1))).Entry;
+        await LockAsync(books, Through);
+        await using var context = Context(books);
+        var store = EntryStores.Create(context, new FixedTimeProvider(Now));
+        EntryLine[] mirrored = [.. books.Lines().Select(line => new EntryLine(line.Account, line.Money, line.Side == Side.Debit ? Side.Credit : Side.Debit))];
+
+        var notAMirror = await store.AppendAsync(books.Ledger, new ExternalId("undo"), Through, books.Lines(), original.Id, Cancel);
+        var locked = await store.AppendAsync(books.Ledger, new ExternalId("undo"), Through, mirrored, original.Id, Cancel);
+        var open = await store.AppendAsync(books.Ledger, new ExternalId("undo"), Through.AddDays(1), mirrored, original.Id, Cancel);
+
+        Assert.Equal(new LinesDoNotMirror(), notAMirror);
+        Assert.Equal(new PeriodLocked(Through), locked);
+        Assert.IsType<Appended>(open);
+    }
+
+    [Fact]
     public async Task Append_ToALedgerWithNoLock_IsStoredWhateverItsDate()
     {
         var books = await BooksAsync();

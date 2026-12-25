@@ -12,11 +12,20 @@ public sealed class EntryStore(
     AppendSettings limits,
     ILogger<EntryStore> logger)
 {
+    public Task<AppendResult> AppendAsync(
+        LedgerId ledger,
+        ExternalId externalId,
+        DateOnly postingDate,
+        IReadOnlyCollection<EntryLine> lines,
+        CancellationToken cancellationToken) =>
+        AppendAsync(ledger, externalId, postingDate, lines, reverses: null, cancellationToken);
+
     public async Task<AppendResult> AppendAsync(
         LedgerId ledger,
         ExternalId externalId,
         DateOnly postingDate,
         IReadOnlyCollection<EntryLine> lines,
+        EntryId? reverses,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ledger);
@@ -29,15 +38,19 @@ public sealed class EntryStore(
         }
 
         var entry = new Entry(lines, new EntrySettings { MaxLines = Math.Max(settings.MaxLines, lines.Count) });
-        var content = new EntryContent(postingDate, entry.Lines);
+        var content = new EntryContent(postingDate, entry.Lines, reverses);
         var tenant = context.RequiredTenant.Value;
 
         try
         {
+            void Raced() => EntryStoreLog.RetriedAfterRace(logger, tenant, ledger.Value);
             var result = await KeyRace.RetryOnceAsync(
-                () => ReadOrAppendRereadingOnRefusalAsync(tenant, ledger.Value, externalId, content, cancellationToken),
+                () => KeyRace.RetryOnceAsync(
+                    () => ReadOrAppendRereadingOnRefusalAsync(tenant, ledger.Value, externalId, content, cancellationToken),
+                    AppendFailure.ReversalIndex,
+                    Raced),
                 AppendFailure.EntryKeyIndex,
-                () => EntryStoreLog.RetriedAfterRace(logger, tenant, ledger.Value));
+                Raced);
             Report(tenant, ledger.Value, result);
             return result;
         }
@@ -108,6 +121,11 @@ public sealed class EntryStore(
                     throw new EntryRejectedException(EntryRejectionReason.TooManyLines);
                 }
 
+                if (content.Reverses is { } reversed && await RefusedReversalAsync(tenant, ledger, reversed.Value, content, token) is { } refusal)
+                {
+                    return refusal;
+                }
+
                 var createdAt = WholeMilliseconds(time.GetUtcNow());
                 var id = Guid.CreateVersion7(createdAt);
                 context.Set<JournalEntry>().Add(new JournalEntry
@@ -119,6 +137,7 @@ public sealed class EntryStore(
                     PostingDate = content.PostingDate,
                     CreatedAt = createdAt,
                     CreatedBy = caller.Value,
+                    ReversesEntryId = content.Reverses?.Value,
                 });
                 context.Set<JournalLine>().AddRange(content.Lines.Select((line, position) => new JournalLine
                 {
@@ -154,13 +173,61 @@ public sealed class EntryStore(
         var lines = await rows.OrderBy(row => row.Position).ToListAsync(cancellationToken);
         var storedContent = new EntryContent(
             stored.PostingDate,
-            [.. lines.Select(row => new EntryLine(
-                new AccountId(row.AccountId),
-                new Money(row.Amount, CurrencyCode.Parse(row.Currency)),
-                row.Side))]);
+            [.. lines.Select(LineOf)],
+            stored.ReversesEntryId is { } reverses ? new EntryId(reverses) : null);
 
         return content.Equals(storedContent) ? new Replayed(original) : new Conflict(original);
     }
+
+    private async Task<AppendResult?> RefusedReversalAsync(
+        Guid tenant,
+        Guid ledger,
+        Guid reversed,
+        EntryContent content,
+        CancellationToken cancellationToken)
+    {
+        var entries = context.Set<JournalEntry>().AsNoTracking().Where(row => row.LedgerId == ledger);
+        var reversedDate = await entries
+            .Where(row => row.Id == reversed)
+            .Select(row => (DateOnly?)row.PostingDate)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (reversedDate is null)
+        {
+            if (await context.Set<Ledger>().AsNoTracking().AnyAsync(row => row.Id == ledger, cancellationToken))
+            {
+                return new NoSuchReversedEntry();
+            }
+
+            EntryStoreLog.NoSuchLedger(logger, tenant, ledger);
+            return new AppendNoSuchLedger();
+        }
+
+        var reversedBy = await entries
+            .Where(row => row.ReversesEntryId == reversed)
+            .Select(row => (Guid?)row.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (reversedBy is { } by)
+        {
+            return new AlreadyReversed(new EntryId(by));
+        }
+
+        var lines = await context.Set<JournalLine>()
+            .AsNoTracking()
+            .Where(row => row.LedgerId == ledger && row.EntryId == reversed)
+            .ToListAsync(cancellationToken);
+
+        if (!Reversal.Mirrors(content.Lines, [.. lines.Select(LineOf)]))
+        {
+            return new LinesDoNotMirror();
+        }
+
+        return content.PostingDate < reversedDate ? new DateBeforeReversedEntry() : null;
+    }
+
+    private static EntryLine LineOf(JournalLine row) =>
+        new(new AccountId(row.AccountId), new Money(row.Amount, CurrencyCode.Parse(row.Currency)), row.Side);
 
     private void Report(Guid tenant, Guid ledger, AppendResult result)
     {
@@ -171,6 +238,9 @@ public sealed class EntryStore(
                 break;
             case Conflict conflict:
                 EntryStoreLog.Conflicted(logger, tenant, ledger, conflict.Entry.Id.Value);
+                break;
+            case NoSuchReversedEntry or AlreadyReversed or LinesDoNotMirror or DateBeforeReversedEntry:
+                EntryStoreLog.ReversalRefused(logger, tenant, ledger);
                 break;
         }
     }

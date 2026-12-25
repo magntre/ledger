@@ -27,6 +27,69 @@ public class JournalRulesTests(ClonedDatabase database) : IClassFixture<ClonedDa
         Assert.Null(outcome.Error);
     }
 
+    [Theory]
+    [InlineData("2026-12-19", 2, 100, null)]
+    [InlineData("2026-12-19", 1, 100, "reversal_mirrors_reversed")]
+    [InlineData("2026-12-19", 2, 99, "reversal_mirrors_reversed")]
+    [InlineData("2026-12-18", 2, 100, "reversal_not_before_reversed")]
+    public async Task ReversingEntry_CommitsOnlyAsAMirrorNotDatedEarlier(string posted, int sideOfFirstAccount, int amount, string? refusedBy)
+    {
+        var seed = await SeedAsync();
+        var (entry, reversal) = (Guid.NewGuid(), Guid.NewGuid());
+        var reversing = $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, created_by, reverses_entry_id) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{reversal}', 'b', '{posted}', now(), 'seed', '{entry}')";
+
+        var outcome = await RunAsync(
+            TestCluster.ServerRole,
+            seed.Tenant,
+            commit: true,
+            Entry(seed, entry, "a"),
+            Line(seed, entry, 0, seed.Account, 100, "USD", 1),
+            Line(seed, entry, 1, seed.OtherAccount, 100, "USD", 2),
+            reversing,
+            Line(seed, reversal, 0, seed.Account, amount, "USD", sideOfFirstAccount),
+            Line(seed, reversal, 1, seed.OtherAccount, amount, "USD", 3 - sideOfFirstAccount));
+
+        Assert.Equal(refusedBy, outcome.Error?.ConstraintName);
+    }
+
+    [Fact]
+    public async Task ReversingEntry_ThatJoinsTwoLinesOfTheReversedOneIntoOne_IsRejected()
+    {
+        var seed = await SeedAsync();
+        var (entry, reversal) = (Guid.NewGuid(), Guid.NewGuid());
+
+        var outcome = await RunAsync(
+            TestCluster.ServerRole,
+            seed.Tenant,
+            commit: true,
+            Entry(seed, entry, "a"),
+            Line(seed, entry, 0, seed.Account, 50, "USD", 1),
+            Line(seed, entry, 1, seed.Account, 50, "USD", 1),
+            Line(seed, entry, 2, seed.OtherAccount, 100, "USD", 2),
+            $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, created_by, reverses_entry_id) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{reversal}', 'b', '2026-12-19', now(), 'seed', '{entry}')",
+            Line(seed, reversal, 0, seed.Account, 100, "USD", 2),
+            Line(seed, reversal, 1, seed.OtherAccount, 100, "USD", 1));
+
+        Assert.Equal("reversal_mirrors_reversed", outcome.Error?.ConstraintName);
+    }
+
+    [Theory]
+    [InlineData(true, "ck_entries_reverses_another")]
+    [InlineData(false, "FK_entries_entries_tenant_id_ledger_id_reverses_entry_id")]
+    public async Task EntryNamingItselfOrNoEntryAsReversed_IsRejected(bool itself, string refusedBy)
+    {
+        var seed = await SeedAsync();
+        var entry = Guid.NewGuid();
+
+        var outcome = await RunAsync(
+            TestCluster.ServerRole,
+            seed.Tenant,
+            commit: true,
+            $"INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, created_by, reverses_entry_id) VALUES ('{seed.Tenant}', '{seed.Ledger}', '{entry}', 'a', '2026-12-19', now(), 'seed', '{(itself ? entry : Guid.NewGuid())}')");
+
+        Assert.Equal(refusedBy, outcome.Error?.ConstraintName);
+    }
+
     [Fact]
     public async Task TwoEntriesInOneTransaction_AreBalancedOneByOne()
     {

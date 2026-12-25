@@ -14,6 +14,8 @@ internal static class SchemaLockJudgement
 
     private const string BalanceRuleMigration = "20261221234353_CheckAccountBalanceRules";
 
+    private const string ReversalMigration = "20261225043002_ReverseEntries";
+
     private sealed record ExpectedTable(string Name, string Migration);
 
     private static readonly ExpectedTable[] ExpectedTables =
@@ -185,6 +187,16 @@ internal static class SchemaLockJudgement
             Deferred: true,
             Events: "INSERT",
             SourceHash: "c438ab194a9b205ffb71a83f2bf394a702555428e064f62c20b6a1cf897087e0"),
+        new(
+            Migration: ReversalMigration,
+            Table: "entries",
+            Name: "entry_reversal_is_mirror",
+            Function: "check_reversal",
+            Before: false,
+            ForEachRow: true,
+            Deferred: true,
+            Events: "INSERT",
+            SourceHash: "d17a8e3e3c3700e6152fae6e8562b24830c9f392afa8abc6cdc5aa958562a829"),
         new(
             Migration: JournalMigration,
             Table: "entries",

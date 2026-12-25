@@ -19,6 +19,7 @@ public class EntryContentTests
         ["another amount"] = ("Money.Amount", Content(Posted, Debit(amount: 6), Credit())),
         ["another currency"] = ("Money.Currency", Content(Posted, Debit(currency: Eur), Credit())),
         ["another side"] = ("EntryLine.Side", Content(Posted, Credit(A), Credit())),
+        ["a reversed entry"] = ("EntryContent.Reverses", Content(Posted, Debit(), Credit()) with { Reverses = new EntryId(A.Value) }),
     };
 
     public static TheoryData<string> ChangeNames => new(Changes.Keys);
@@ -58,7 +59,7 @@ public class EntryContentTests
     private static EntryLine Credit(AccountId? account = null, long amount = 5, CurrencyCode? currency = null) =>
         new(account ?? B, new Money(amount, currency ?? Usd), Side.Credit);
 
-    private static EntryContent Content(DateOnly date, params EntryLine[] lines) => new(date, [.. lines]);
+    private static EntryContent Content(DateOnly date, params EntryLine[] lines) => new(date, [.. lines], null);
 
     private static EntryContent Original() => Content(Posted, Debit(), Credit());
 }
