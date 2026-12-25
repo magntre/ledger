@@ -14,6 +14,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="released-migrations.sha256" LogicalName="released-migrations.sha256" />
+    <EmbeddedResource Include="..\..\src\Magntre.Ledger.Persistence\Migrations\*.cs" Exclude="..\..\src\Magntre.Ledger.Persistence\Migrations\*ModelSnapshot.cs" LogicalName="migrations/%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 
