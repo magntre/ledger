@@ -12,7 +12,7 @@ count value exactly: books of account, wallets, payments, points, stablecoins an
 other tokens.
 
 > [!IMPORTANT]
-> **Early development, not ready for use.** There is no release. The ledger
+> **Early development, not ready for use.** There is no [release](docs/releases.md). The ledger
 > rules and their storage are built and tested, and the server listens, checks
 > tokens and registers with the platform core. Its gRPC API has nine methods yet:
 > creating a ledger, creating an account, appending an entry, reading an entry, reading a balance, reading a trial balance, listing accounts, listing
