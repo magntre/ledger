@@ -20,6 +20,7 @@ internal static class CommandLine
         Func<MigrationRequest, CancellationToken, Task<MigrationResult>> migrate,
         Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>> check,
         Func<ServeSettings, CancellationToken, Task<int>> serve,
+        Func<StatusRequest, CancellationToken, Task<StatusResult>> status,
         CancellationToken cancellationToken)
     {
         var commands = new Dictionary<string, Command>(StringComparer.Ordinal)
@@ -27,6 +28,7 @@ internal static class CommandLine
             ["migrate"] = new(() => HelpPages.Migrate, () => MigrateAsync(environment, error, migrate, cancellationToken)),
             ["check"] = new(() => HelpPages.Check, () => CheckAsync(environment, error, check, cancellationToken)),
             ["serve"] = new(() => HelpPages.Serve, () => ServeAsync(environment, error, check, serve, cancellationToken)),
+            ["status"] = new(() => HelpPages.Status, () => StatusAsync(environment, output, error, status, cancellationToken)),
         };
 
         if (args is ["help" or "--help" or "-h"])
@@ -152,6 +154,24 @@ internal static class CommandLine
 
         var checkedCode = await CheckDatabaseAsync(settings.Database, error, check, cancellationToken);
         return checkedCode == Done ? await serve(settings, cancellationToken) : checkedCode;
+    }
+
+    private static async Task<int> StatusAsync(
+        IReadOnlyDictionary<string, string?> environment,
+        TextWriter output,
+        TextWriter error,
+        Func<StatusRequest, CancellationToken, Task<StatusResult>> status,
+        CancellationToken cancellationToken)
+    {
+        if (!ServeSettings.TryLoadStatus(environment, out var request, out var problem))
+        {
+            error.WriteLine(problem);
+            return Usage;
+        }
+
+        var result = await status(request, cancellationToken);
+        (result.Serving ? output : error).WriteLine(result.Message);
+        return result.Serving ? Done : Failed;
     }
 
     private static bool HoldsMigrationVariables(IReadOnlyDictionary<string, string?> environment, TextWriter error)

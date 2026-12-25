@@ -50,6 +50,19 @@ internal static class ExitCodes
         new(CommandLine.Unchecked, ["the start-up check could not be completed, or was interrupted"]),
     ];
 
+    public static readonly IReadOnlyList<ExitCodeRow> Status =
+    [
+        new(CommandLine.Done, ["serve answers with its certificate"]),
+        new(
+            CommandLine.Failed,
+            [
+                "it does not: no handshake, another certificate, or a certificate outside its dates;",
+                "the line on standard error says which",
+            ]),
+        new(CommandLine.Usage, ["bad usage or configuration, a file that cannot be read included"]),
+        new(CommandLine.Refused, ["refused: the TLS rules could not be applied"]),
+    ];
+
     public static string Table(IReadOnlyList<ExitCodeRow> rows)
     {
         var table = new StringBuilder();

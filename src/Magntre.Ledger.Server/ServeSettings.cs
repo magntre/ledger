@@ -88,6 +88,35 @@ internal sealed record ServeSettings(
         }
     }
 
+    public static bool TryLoadStatus(
+        IReadOnlyDictionary<string, string?> environment,
+        [NotNullWhen(true)] out StatusRequest? request,
+        [NotNullWhen(false)] out string? problem)
+    {
+        try
+        {
+            var missing = new[] { ListenVariable, CertificateVariable }
+                .Where(name => string.IsNullOrWhiteSpace(environment.GetValueOrDefault(name)))
+                .ToList();
+            if (missing.Count > 0)
+            {
+                throw Misconfigured($"not set: {string.Join(", ", missing)}.");
+            }
+
+            var listen = ParseListen(environment[ListenVariable]!);
+            var chain = ReadCertificates(CertificateVariable, Read(CertificateVariable, environment[CertificateVariable]!), []);
+            request = new(listen, chain[0]);
+            problem = null;
+            return true;
+        }
+        catch (Rejection rejection)
+        {
+            request = null;
+            problem = rejection.Message;
+            return false;
+        }
+    }
+
     private static ServeSettings Load(IReadOnlyDictionary<string, string?> environment, bool allowInsecure)
     {
         var missing = Variables.Where(name => string.IsNullOrWhiteSpace(environment.GetValueOrDefault(name))).ToList();

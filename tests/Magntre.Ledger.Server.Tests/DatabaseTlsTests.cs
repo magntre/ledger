@@ -35,6 +35,7 @@ public sealed class DatabaseTlsTests
             (_, _) => throw new InvalidOperationException("migrate must not run"),
             (request, token) => SchemaLock.CheckAsync(request, NullLogger.Instance, token),
             (_, _) => throw new InvalidOperationException("serve must not run"),
+            (_, _) => throw new InvalidOperationException("status must not run"),
             limit.Token);
 
         Assert.Equal(CommandLine.Unchecked, code);

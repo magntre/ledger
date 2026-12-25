@@ -85,6 +85,12 @@ number of cases that the tests expect.
 time (ADR 0026). It reaches every TLS connection of the process, has to run before any of them,
 and the TLS profiles of the SDK refuse to be made without it.
 
+`TlsClientProfile.Options(host)` gives the options of a call to a server that an authority vouches for.
+`TlsClientProfile.Exactly(server, refused)` gives those of a handshake that passes only when the server presents
+exactly that certificate. It offers HTTP/2, sends no certificate and no server name, and checks no name,
+authority or date, so it is for asking whether one's own server is up, as `status` does, and never for a call.
+`refused` runs during the handshake when another certificate is presented, before the handshake fails.
+
 `tests/Magntre.Sdk.Tls.Tests` calls it from a module initializer. The token test project never
 calls it, and `UnrestrictedTlsTests` relies on that to show that no profile is made without it.
 A change of the group cannot be undone in a process, so tests with and without the load are in
@@ -95,7 +101,7 @@ check refuses it, so no other test in that project may depend on the group. Weak
 `Magntre.Ledger.Server` calls it from a module initializer too (`TlsStartup`), so its test process
 is restricted as soon as a test touches the server. `DatabaseTlsTests` runs `check` against a
 loopback listener and reads the groups in the ClientHello, with no Postgres. When the load fails,
-`serve`, `migrate` and `check` are refused before they connect. `ServerProcessTests` shows that for the
+`serve`, `migrate`, `check` and `status` are refused before they connect. `ServerProcessTests` shows that for the
 built program, run as a process with an OpenSSL configuration that leaves it no cipher.
 
 ## Calls to the platform core
