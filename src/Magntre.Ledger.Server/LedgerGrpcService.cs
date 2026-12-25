@@ -16,6 +16,7 @@ internal sealed partial class LedgerGrpcService(
     ILogger<EntryStore> entryLogger,
     ILogger<BalanceStore> balanceLogger,
     ILogger<LineStore> lineLogger,
+    ILogger<AccountListStore> accountListLogger,
     ILogger<LedgerGrpcService> logger) : LedgerService.LedgerServiceBase
 {
     private const string AccountIdTrailer = "magntre-account-id";

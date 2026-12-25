@@ -40,7 +40,7 @@ A grant of a scope gives what the scope says. A method is in exactly one.
 
 | Scope | Gives | Methods |
 |---|---|---|
-| `ledger.read` | every method that only reads | `LedgerService/GetBalance`, `LedgerService/GetTrialBalance`, `LedgerService/ListAccountLines` |
+| `ledger.read` | every method that only reads | `LedgerService/GetBalance`, `LedgerService/GetTrialBalance`, `LedgerService/ListAccountLines`, `LedgerService/ListAccounts` |
 | `ledger.post` | appends and reversals | `LedgerService/AppendEntry` |
 | `ledger.accounts` | creating accounts | `LedgerService/CreateAccount` |
 | `ledger.ledgers` | creating ledgers | `LedgerService/CreateLedger` |
@@ -227,6 +227,22 @@ where the walk has got to, in none, so the lines need not add up to a balance re
 | read | `OK` | | |
 | a field is malformed, or the token is not of this list, and the message names it | `INVALID_ARGUMENT` | | fixes the request; if the token is refused, starts again without it |
 | the tenant has no such ledger (`NO_SUCH_LEDGER`), or the ledger no such account (`NO_SUCH_ACCOUNT`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
+| waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
+
+### `magntre.ledger.v1.LedgerService/ListAccounts`
+
+Lists the accounts of the ledger `ledger_id`, a page at a time, ordered by `external_id`, compared byte for byte.
+`page_size`, `page_token` and `next_page_token` work as in `ListAccountLines`; a token is good for the same
+`ledger_id`. Each of `accounts` has `account_id`, `external_id` and `balance_rule`.
+
+An account created during a walk is in a later page if its `external_id` sorts after where the walk has got to,
+and otherwise in none.
+
+| Case | Status | Trailers | What the caller does |
+|---|---|---|---|
+| read | `OK` | | |
+| a field is malformed, or the token is not of this list, and the message names it | `INVALID_ARGUMENT` | | fixes the request; if the token is refused, starts again without it |
+| the tenant has no such ledger (`NO_SUCH_LEDGER`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
 | waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
 
 ## Statuses

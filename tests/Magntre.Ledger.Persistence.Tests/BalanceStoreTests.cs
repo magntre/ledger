@@ -268,6 +268,31 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
             await stranger.AccountLinesAsync(books.Ledger, cash, Day(10), Day(12), null, 1, Cancel));
     }
 
+    [Fact]
+    public async Task Accounts_AreWalkedInKeyOrderPageByPage_ForTheLedgerOfTheTenant()
+    {
+        var books = await BooksAsync(cash: Guid.Parse("ffffffff-ffff-4fff-bfff-ffffffffffff"));
+        await BooksAsync(null, books.Cash, books.Ledger);
+        var store = new AccountListStore(Context(books), new AppendSettings(), new CapturingLogger());
+        var walked = new List<ListedAccount>();
+        ExternalId? after = null;
+
+        do
+        {
+            var page = Assert.IsType<AccountListRead>(await store.ListAsync(books.Ledger, after, 1, Cancel)).Page;
+            walked.Add(Assert.Single(page.Accounts));
+            after = page.Next;
+        }
+        while (after is not null && walked.Count < 9);
+
+        Assert.Equal([(books.Cash, "cash"), (books.Sales, "sales")], walked.Select(account => (account.Id, account.ExternalId.Value)));
+        var past = Assert.IsType<AccountListRead>(await store.ListAsync(books.Ledger, new ExternalId("sales"), 1, Cancel)).Page;
+        Assert.Empty(past.Accounts);
+        Assert.Null(past.Next);
+        var stranger = new AccountListStore(Context(books with { Tenant = new TenantId(Guid.NewGuid()) }), new AppendSettings(), new CapturingLogger());
+        Assert.Equal(new AccountListNoSuchLedger(), await stranger.ListAsync(books.Ledger, null, 1, Cancel));
+    }
+
     private static DateOnly Day(int day) => new(2026, 12, day);
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;

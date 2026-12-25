@@ -8,7 +8,7 @@ public sealed partial class LedgerScopesTests
     public void The_scopes_are_these_five_with_these_methods() =>
         Assert.Equal(
             [
-                "ledger.read:/magntre.ledger.v1.LedgerService/GetBalance,/magntre.ledger.v1.LedgerService/GetTrialBalance,/magntre.ledger.v1.LedgerService/ListAccountLines",
+                "ledger.read:/magntre.ledger.v1.LedgerService/GetBalance,/magntre.ledger.v1.LedgerService/GetTrialBalance,/magntre.ledger.v1.LedgerService/ListAccountLines,/magntre.ledger.v1.LedgerService/ListAccounts",
                 "ledger.post:/magntre.ledger.v1.LedgerService/AppendEntry",
                 "ledger.accounts:/magntre.ledger.v1.LedgerService/CreateAccount",
                 "ledger.ledgers:/magntre.ledger.v1.LedgerService/CreateLedger",
