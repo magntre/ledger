@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Buffers.Text;
+using System.Text;
 using Magntre.Ledger.Persistence;
 
 namespace Magntre.Ledger.Server;
@@ -51,5 +52,37 @@ internal sealed record LinesWalk(LinePosition After, DateOnly? LockedThrough)
                     new LinePosition(DateOnly.FromDayNumber(posted), new Guid(bytes.Slice(49, 16)), position),
                     locked < 0 ? null : DateOnly.FromDayNumber(locked))
                 : null;
+    }
+}
+
+internal static class AccountsWalk
+{
+    private const byte Accounts = 2;
+    private const int Prefix = 1 + 16;
+    private const int Longest = Prefix + ExternalId.MaxLength;
+
+    public static string TokenFor(Guid ledger, ExternalId after)
+    {
+        Span<byte> bytes = stackalloc byte[Longest];
+        bytes[0] = Accounts;
+        ledger.TryWriteBytes(bytes[1..]);
+        var written = Encoding.ASCII.GetBytes(after.Value, bytes[Prefix..]);
+        return Base64Url.EncodeToString(bytes[..(Prefix + written)]);
+    }
+
+    public static ExternalId? Read(string token, Guid ledger)
+    {
+        Span<byte> bytes = stackalloc byte[Longest];
+        if (token.Length > Base64Url.GetEncodedLength(Longest)
+            || !Base64Url.IsValid(token, out var length)
+            || length <= Prefix
+            || Base64Url.DecodeFromChars(token, bytes) != length
+            || bytes[0] != Accounts
+            || new Guid(bytes.Slice(1, 16)) != ledger)
+        {
+            return null;
+        }
+
+        return ExternalId.TryParse(Encoding.ASCII.GetString(bytes[Prefix..length]), out var after) ? after : null;
     }
 }

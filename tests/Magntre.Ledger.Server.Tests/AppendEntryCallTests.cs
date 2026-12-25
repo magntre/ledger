@@ -39,6 +39,9 @@ public sealed class AppendEntryCallTests(ClonedDatabase database) : IClassFixtur
         Assert.Equal(new CurrencyTotals { Currency = "NZD", Debits = "250", Credits = "0" }, Assert.Single(balance.Totals));
         Assert.Equal("NO_SUCH_LEDGER", unseen.Trailers.GetValue("magntre-refusal"));
         Assert.Equal(["billing:cash 250 0", "billing:sales 0 250"], trial.Rows.Select(row => $"{row.ExternalId} {row.Debits} {row.Credits}"));
+        var listed = await client.AccountsAsync(first, new ListAccountsRequest { LedgerId = ledger });
+
+        Assert.Equal(["billing:cash", "billing:sales"], listed.Accounts.Select(account => account.ExternalId));
         Assert.Equal(["billing:invoice-1 250"], lines.Lines.Select(line => $"{line.EntryExternalId} {line.Amount}"));
         Assert.Equal(appended, repeated);
         Assert.Equal(StatusCode.AlreadyExists, conflict.StatusCode);

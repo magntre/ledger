@@ -13,6 +13,7 @@ public class AppendFailureTests
     [InlineData(typeof(LedgerStoreLog), 3)]
     [InlineData(typeof(BalanceStoreLog), 8)]
     [InlineData(typeof(LineStoreLog), 3)]
+    [InlineData(typeof(AccountListStoreLog), 2)]
     public void LogMethods_TakeNoText(Type log, int count)
     {
         var methods = log.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
