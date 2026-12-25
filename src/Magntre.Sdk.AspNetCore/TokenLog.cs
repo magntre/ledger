@@ -40,6 +40,20 @@ internal static partial class TokenLog
             + "Lines left out before this one: {LeftOut}")]
     public static partial void NotPlatformTls(ILogger logger, long leftOut);
 
+    [LoggerMessage(
+        EventId = 12,
+        Level = LogLevel.Warning,
+        Message = "Refused a call to {Method}: {Reason}, sub {Subject}, jti {TokenId}, dimensions {Dimensions}. "
+            + "Lines left out before this one: {LeftOut}")]
+    public static partial void RefusedForRestriction(
+        ILogger logger,
+        string reason,
+        string method,
+        string? subject,
+        string? tokenId,
+        string dimensions,
+        long leftOut);
+
     [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "The key set fetch failed: {Cause}")]
     public static partial void KeyFetchFailed(ILogger logger, string cause);
 

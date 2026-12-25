@@ -38,6 +38,16 @@ internal sealed class TokenRefusals
                 TokenLog.RefusedForTime(
                     logger, reason, called, signed.Subject, signed.TokenId, issuedAt, expires, leftOut);
                 break;
+            case RefusedAfterSignature { Dimensions.Count: > 0 } signed:
+                TokenLog.RefusedForRestriction(
+                    logger,
+                    reason,
+                    called,
+                    signed.Subject,
+                    signed.TokenId,
+                    string.Join(' ', signed.Dimensions),
+                    leftOut);
+                break;
             case RefusedAfterSignature signed:
                 TokenLog.RefusedSigned(logger, reason, called, signed.Subject, signed.TokenId, leftOut);
                 break;

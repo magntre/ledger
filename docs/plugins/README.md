@@ -15,6 +15,9 @@ and [API](https://github.com/magntre/core/blob/main/docs/spec/api.md).
 The call is made for the tenant of the token, never for a field of the request. It must be a UUID in lower case
 with its hyphens, such as `3f2b1c4a-9d8e-4f7a-b6c5-1a2b3c4d5e6f`, and not all zeros.
 
+A server of this repository enforces no dimension of a restricted token. One that passes every other check of the
+token is refused with `PERMISSION_DENIED`, and `magntre-token-reason` says `RESTRICTION_NOT_ENFORCED`.
+
 A request message is at most 64 KiB, counted after decompression. Set a deadline on every call.
 
 By default a server of this repository runs at most 40 calls at once, 20 of one caller (the token's `sub`) and 10 of
@@ -338,7 +341,7 @@ A lock waits for the appends in flight, and the appends that start meanwhile wai
 |---|---|---|
 | `INVALID_ARGUMENT` | a field is malformed | fixes the request |
 | `UNAUTHENTICATED` | the token is refused; `magntre-token-reason` says why | gets a new token |
-| `PERMISSION_DENIED` | the token does not list the method, its tenant is not a UUID as above, or it may not lock (see `LockPeriod`) | does not send it again |
+| `PERMISSION_DENIED` | the token does not list the method or is restricted, its tenant is not a UUID as above, or it may not lock (see `LockPeriod`) | does not send it again |
 | `NOT_FOUND` | the tenant has no ledger with `ledger_id`, also when another tenant has one, or the ledger has no account that a line names | sends it again only after creating what is missing |
 | `ALREADY_EXISTS` | the key has an account with another `balance_rule`, or an entry with other content | does not send it again as it is |
 | `FAILED_PRECONDITION` | an append is refused by a lock or a balance rule, a trial balance is too long, or a lock date is too late | see `AppendEntry`, `GetTrialBalance` and `LockPeriod` |

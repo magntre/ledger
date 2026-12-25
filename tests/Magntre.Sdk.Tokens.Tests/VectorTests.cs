@@ -20,9 +20,9 @@ public class VectorTests
     [Fact]
     public void TheFilesAreTheVersionAndSizeThisVerifierWasWrittenFor()
     {
-        Assert.All(Files.Values, file => Assert.Equal(1, (int)file["version"]!));
-        Assert.Equal(163, Files["token.json"]["cases"]!.AsArray().Count);
-        Assert.Single(Files["openssl.json"]["cases"]!.AsArray());
+        Assert.All(Files.Values, file => Assert.Equal(3, (int)file["version"]!));
+        Assert.Equal(240, Files["token.json"]["cases"]!.AsArray().Count);
+        Assert.Equal(2, Files["openssl.json"]["cases"]!.AsArray().Count);
     }
 
     [Theory]
@@ -40,7 +40,13 @@ public class VectorTests
             CallerOf(file, vector),
             keys);
 
-        if ((string?)vector["reason"] is { } reason)
+        var reason = (string?)vector["reason"];
+        if (reason is null or "RESTRICTED" && IsRestricted(vector))
+        {
+            reason = "RESTRICTION_NOT_ENFORCED";
+        }
+
+        if (reason is not null)
         {
             Assert.Equal(reason, Assert.IsType<Refused>(result, exactMatch: false).Reason.Name());
         }
@@ -49,6 +55,12 @@ public class VectorTests
             var claims = Json(Assert.IsType<Accepted>(result).Claims);
             Assert.True(JsonNode.DeepEquals(vector["claims"], claims), claims.ToJsonString());
         }
+    }
+
+    private static bool IsRestricted(JsonNode vector)
+    {
+        var header = ((string)vector["authorization"]![0]!)["Bearer ".Length..].Split('.')[0];
+        return (string?)JsonNode.Parse(Base64Url.DecodeFromChars(header))!["typ"] == "magntre-restricted+jwt";
     }
 
     private static JsonObject Read(string name)
@@ -60,12 +72,14 @@ public class VectorTests
 
     private static KeySet? KeySetOf(JsonObject file, JsonNode vector, TestClock clock)
     {
-        if (file["keySets"]![(string)vector["keySet"]!] is not { } document)
+        var name = (string)vector["keySet"]!;
+        var text = file["keySets"]![name]?.ToJsonString() ?? (string?)file["keySetTexts"]?[name];
+        if (text is null)
         {
             return null;
         }
 
-        var keys = KeySet.Parse(document.ToJsonString(), clock.GetTimestamp());
+        var keys = KeySet.Parse(text, clock.GetTimestamp());
         clock.Elapse(TimeSpan.FromSeconds((long?)vector["keySetAge"] ?? 0));
         return keys;
     }

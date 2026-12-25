@@ -3,7 +3,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <VectorsCommit>f57683b194bdceadf225876db29c503837a30cd3a90c582c24fd08e9efe831aa</VectorsCommit>
+    <VectorsCommit>571aa00546e37471b3cf02b3bc71a1ccaffd3362d6f4170883a15b3d7606d1ae</VectorsCommit>
     <VectorsSource>https://raw.githubusercontent.com/magntre/core/$(VectorsCommit)/docs/spec/vectors/</VectorsSource>
     <VectorsDirectory>$(MSBuildProjectDirectory)/obj/vectors/$(VectorsCommit)/</VectorsDirectory>
   </PropertyGroup>
@@ -21,8 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <TokenVector Include="token.json" Sha256="37fdf42b244ec8f7a0be5d453ce8c763e01939ab8a1f63d401d7a63cff887495" />
-    <TokenVector Include="openssl.json" Sha256="f6723e52be96d6215482738b5f223c93a3659a7af1916e14df1b8a7dd3834d17" />
+    <TokenVector Include="token.json" Sha256="55f8e787accc46cf08fb40e7856d55c191e2ecc61fb58fe1aa9d861609e7d529" />
+    <TokenVector Include="openssl.json" Sha256="94321d885f9d44067f175d0a8d8436d66dac5bdba2d3f6b5067297d716bea330" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>VectorsDirectory</_Parameter1>
       <_Parameter2>$(VectorsDirectory)</_Parameter2>

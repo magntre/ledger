@@ -25,9 +25,9 @@ internal sealed class Signer : IDisposable
     public KeySet KeySet(TimeProvider time) =>
         Tokens.KeySet.Parse($$"""{"keys":[{{Jwk}}]}""", time.GetTimestamp())!;
 
-    public string Authorization(string claims)
+    public string Authorization(string claims, string type = "magntre+jwt")
     {
-        var header = $$"""{"alg":"ML-DSA-87","kid":"{{KeyId}}","typ":"magntre+jwt"}""";
+        var header = $$"""{"alg":"ML-DSA-87","kid":"{{KeyId}}","typ":"{{type}}"}""";
         var signed = $"{Encode(header)}.{Encode(claims)}";
         return $"Bearer {signed}.{Base64Url.EncodeToString(key.SignData(Encoding.ASCII.GetBytes(signed)))}";
     }
