@@ -11,7 +11,7 @@ public class AppendFailureTests
     [InlineData(typeof(PeriodLockStoreLog), 4)]
     [InlineData(typeof(AccountStoreLog), 5)]
     [InlineData(typeof(LedgerStoreLog), 3)]
-    [InlineData(typeof(BalanceStoreLog), 4)]
+    [InlineData(typeof(BalanceStoreLog), 8)]
     public void LogMethods_TakeNoText(Type log, int count)
     {
         var methods = log.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);

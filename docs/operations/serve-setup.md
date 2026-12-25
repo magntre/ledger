@@ -124,7 +124,8 @@ the target, and the caller that registers it.
 }
 ```
 
-A caller granted `ledger.read` for a tenant sees every account balance in every ledger of that tenant. A grant
+A caller granted `ledger.read` for a tenant sees every account balance in every ledger of that tenant, with
+each account's `external_id`. A grant
 cannot be limited to ledgers or accounts yet.
 
 A caller granted `ledger.post` for a tenant can move money in every account of every ledger of that tenant.

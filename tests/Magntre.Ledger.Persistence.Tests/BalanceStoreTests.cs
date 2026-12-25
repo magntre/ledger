@@ -89,6 +89,9 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
         Assert.True(final.IsFinal);
         Assert.Equal(Day(15), open.LockedThrough);
         Assert.False(open.IsFinal);
+        var store = new BalanceStore(Context(books), new AppendSettings(), new CapturingLogger());
+        Assert.True(Assert.IsType<TrialBalanceRead>(await store.TrialBalanceAsync(books.Ledger, Day(15), 1, Cancel)).Balance.IsFinal);
+        Assert.False(Assert.IsType<TrialBalanceRead>(await store.TrialBalanceAsync(books.Ledger, Day(16), 1, Cancel)).Balance.IsFinal);
     }
 
     [Fact]
@@ -144,6 +147,9 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
 
         Assert.Equal(new BalanceTotalTooLarge(Usd), result);
         Assert.Equal([62], logger.EventIds);
+        var trial = await new BalanceStore(Context(books), new AppendSettings(), logger).TrialBalanceAsync(books.Ledger, Day(20), 2, Cancel);
+        Assert.Equal(Usd, Assert.IsType<TrialBalanceTotalTooLarge>(trial).Currency);
+        Assert.Equal([62, 67], logger.EventIds);
         Assert.Equal([new CurrencyBalance(Usd, onTheDebitSide ? half : 0, onTheDebitSide ? 0 : half)], Assert.IsType<BalanceRead>(await BalanceAsync(books, books.Cash, Day(10))).Balance.Currencies);
     }
 
@@ -191,6 +197,31 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => reading);
         Assert.Empty(logger.EventIds);
+    }
+
+    [Fact]
+    public async Task TrialBalance_HasARowForEachAccountAndCurrencyOfTheLedgerOfTheTenant_UpToTheDateAndTheRowLimit()
+    {
+        var books = await BooksAsync();
+        var elsewhere = await BooksAsync(null, books.Cash, books.Ledger);
+        await AppendAsync(books, "A", Day(10), (books.Cash, Usd, 100, Side.Debit), (books.Sales, Usd, 100, Side.Credit));
+        await AppendAsync(books, "B", Day(11), (books.Cash, Tokn, 7, Side.Debit), (books.Sales, Tokn, 7, Side.Credit));
+        await AppendAsync(books, "C", Day(12), (books.Cash, Usd, 5, Side.Debit), (books.Sales, Usd, 5, Side.Credit));
+        await AppendAsync(elsewhere, "A", Day(10), (elsewhere.Cash, Usd, 4, Side.Debit), (elsewhere.Sales, Usd, 4, Side.Credit));
+        var store = new BalanceStore(Context(books), new AppendSettings(), new CapturingLogger());
+        var stranger = books with { Tenant = new TenantId(Guid.NewGuid()) };
+
+        var balance = Assert.IsType<TrialBalanceRead>(await store.TrialBalanceAsync(books.Ledger, Day(11), 4, Cancel)).Balance;
+
+        Assert.Equal(4, balance.Rows.Count);
+        Assert.Equal(balance.Rows.OrderBy(row => row.ExternalId.Value, StringComparer.Ordinal).ThenBy(row => row.Balance.Currency.Value, StringComparer.Ordinal), balance.Rows);
+        Assert.Equal(
+            [new CurrencyBalance(Tokn, 7, 0), new CurrencyBalance(Usd, 100, 0)],
+            balance.Rows.Where(row => row.Account.Value == books.Cash).Select(row => row.Balance));
+        Assert.Equal(new TrialBalanceTooManyRows(3), await store.TrialBalanceAsync(books.Ledger, Day(11), 3, Cancel));
+        Assert.Equal(
+            new TrialBalanceNoSuchLedger(),
+            await new BalanceStore(Context(stranger), new AppendSettings(), new CapturingLogger()).TrialBalanceAsync(books.Ledger, Day(11), 4, Cancel));
     }
 
     private static DateOnly Day(int day) => new(2026, 12, day);

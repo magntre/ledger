@@ -101,6 +101,31 @@ public sealed class ServeSettingsTests : IDisposable
         Assert.DoesNotContain(files.Secret, problem, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(null, 5_000)]
+    [InlineData("", 5_000)]
+    [InlineData("1", 1)]
+    [InlineData("10000", 10_000)]
+    public void The_rows_of_a_trial_balance_have_a_default_and_can_be_set(string? value, int expected)
+    {
+        files.Environment[ServeSettings.MaxTrialBalanceRowsVariable] = value;
+
+        Assert.Equal(expected, files.Load().MaxTrialBalanceRows);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("10001")]
+    [InlineData("-1")]
+    [InlineData("5,000")]
+    [InlineData("many")]
+    public void Rows_of_a_trial_balance_that_cannot_be_used_stop_the_start(string value)
+    {
+        files.Environment[ServeSettings.MaxTrialBalanceRowsVariable] = value;
+
+        Refused(2, ServeSettings.MaxTrialBalanceRowsVariable);
+    }
+
     [Fact]
     public void Every_variable_that_is_not_set_is_named()
     {
