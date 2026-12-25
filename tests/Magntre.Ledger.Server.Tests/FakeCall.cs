@@ -7,11 +7,16 @@ internal sealed class FakeCall : ServerCallContext
 {
     private readonly CancellationToken cancellation;
 
-    public FakeCall(string caller, string tenant, CancellationToken cancellation = default)
+    public FakeCall(
+        string caller,
+        string tenant,
+        IReadOnlyList<string>? methods = null,
+        string? thumbprint = null,
+        CancellationToken cancellation = default)
     {
         this.cancellation = cancellation;
         var http = new DefaultHttpContext();
-        http.Features.Set(new TokenClaims("issuer", "audience", caller, tenant, [], 0, 0, "id", null));
+        http.Features.Set(new TokenClaims("issuer", "audience", caller, tenant, methods ?? [], 0, 0, "id", thumbprint));
         UserState["__HttpContext"] = http;
     }
 

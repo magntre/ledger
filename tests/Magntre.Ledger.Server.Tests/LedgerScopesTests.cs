@@ -12,7 +12,7 @@ public sealed partial class LedgerScopesTests
                 "ledger.post:/magntre.ledger.v1.LedgerService/AppendEntry",
                 "ledger.accounts:/magntre.ledger.v1.LedgerService/CreateAccount",
                 "ledger.ledgers:/magntre.ledger.v1.LedgerService/CreateLedger",
-                "ledger.lock:",
+                "ledger.lock:/magntre.ledger.v1.LedgerService/LockPeriod",
             ],
             LedgerScopes.All.Select(scope => Line(scope.Name, scope.Methods)));
 
@@ -39,7 +39,7 @@ public sealed partial class LedgerScopesTests
     [Fact]
     public void The_help_of_serve_names_every_variable_and_every_scope()
     {
-        foreach (var variable in ServeSettings.Variables.Append(ServeSettings.MaxTrialBalanceRowsVariable).Append(ServeSettings.MaxPageSizeVariable))
+        foreach (var variable in ServeSettings.Variables.Append(ServeSettings.MaxTrialBalanceRowsVariable).Append(ServeSettings.MaxPageSizeVariable).Append(ServeSettings.LockCallersVariable))
         {
             Assert.Contains(variable, HelpPages.Serve, StringComparison.Ordinal);
         }

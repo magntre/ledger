@@ -11,6 +11,7 @@ service LedgerService {
   rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse);
   rpc ListAccountLines(ListAccountLinesRequest) returns (ListAccountLinesResponse);
   rpc GetTrialBalance(GetTrialBalanceRequest) returns (GetTrialBalanceResponse);
+  rpc LockPeriod(LockPeriodRequest) returns (LockPeriodResponse);
 }
 
 message CreateLedgerRequest {
@@ -151,4 +152,13 @@ message AccountLine {
   Side side = 4;
   string amount = 5;
   string currency = 6;
+}
+
+message LockPeriodRequest {
+  string ledger_id = 1;
+  string through = 2;
+}
+
+message LockPeriodResponse {
+  string locked_through = 1;
 }

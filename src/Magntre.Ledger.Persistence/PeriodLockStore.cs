@@ -93,8 +93,8 @@ public sealed class PeriodLockStore(
     {
         switch (result)
         {
-            case Locked:
-                PeriodLockStoreLog.Locked(logger, tenant, ledger);
+            case Locked locked:
+                PeriodLockStoreLog.Locked(logger, tenant, ledger, locked.Through);
                 break;
             case AlreadyLocked:
                 PeriodLockStoreLog.AlreadyLocked(logger, tenant, ledger);

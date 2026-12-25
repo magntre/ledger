@@ -42,6 +42,7 @@ internal static partial class HelpPages
         ["key"] = ServeSettings.KeyVariable,
         ["server-ca"] = ServeSettings.ServerCaVariable,
         ["caller-ca"] = ServeSettings.CallerCaVariable,
+        ["lock-callers"] = ServeSettings.LockCallersVariable,
         ["core-address"] = ServeSettings.CoreAddressVariable,
         ["core-ca"] = ServeSettings.CoreCaVariable,
         ["core-secret-file"] = ServeSettings.CoreSecretFileVariable,

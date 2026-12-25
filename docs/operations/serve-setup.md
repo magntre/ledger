@@ -131,6 +131,10 @@ cannot be limited to ledgers or accounts yet.
 A caller granted `ledger.post` for a tenant can move money in every account of every ledger of that tenant.
 Grant it only to a plugin that is trusted with all of them.
 
+A caller granted `ledger.lock` for a tenant can close the periods of every ledger of that tenant: no entry can
+be posted on or before the date it locks, by any caller. Nothing reopens a lock. Only a restore of the database
+from a backup taken before it removes one, along with everything appended since.
+
 | In the core's file | In the environment of `serve` |
 | --- | --- |
 | `issuer` | `MAGNTRE_CORE_ISSUER` |
@@ -148,11 +152,22 @@ The ledger writes a caller's `name` into every ledger, account, entry and period
 and neither an entry nor a lock can be changed. Name a caller after its program, never a person, and never give
 the name of a removed caller to another program.
 
-`certificateOnly` and `separate` are the marks on `ledger.lock` that `serve --help` asks for. They limit who can be
-granted it. They do not protect it from whoever holds the ledger's secret, who decides what each scope holds.
-
 [Reload the core](https://github.com/magntre/core/blob/40ba93dea8c8/docs/operator/README.md#reloading)
 to apply the change.
+
+`certificateOnly` and `separate` are the marks on `ledger.lock` that `serve --help` asks for. They limit who can be
+granted it. They do not protect it from whoever holds the ledger's secret, who decides what each scope holds.
+The ledger also locks only for a caller that its own configuration names, in `MAGNTRE_LOCK_CALLERS`: the callers'
+names, the token's `sub`, separated by commas. Unless you set it, nobody can lock. The grant alone is not enough,
+because whoever holds the ledger's secret decides what each scope holds, and could register the lock method under
+`ledger.post`. That secret cannot change the ledger's configuration. A change to the variable takes a restart.
+
+The ledger itself also refuses a lock whose token lists `AppendEntry`, or is not bound to a certificate. So the
+caller that closes periods has a certificate. The ledger cannot tell whether one program holds two callers.
+
+It counts each refusal of a lock for its token or its caller in `magntre.ledger.lock.refusals`, by the code the caller
+got, and logs that code, the caller's `sub`, the tenant and the token's `jti` at most once a second for each code,
+with the number of lines left out before.
 
 ## 5. Run serve
 
@@ -256,8 +271,8 @@ The platform core accepted the registration of target ledger.
 The first says only that the ledger has the core's keys, and the second that the core accepted the
 registration. The core accepts it even when its file lacks some of the scopes, and the log then says that it
 `ignores these scopes`.
-There is nothing else for a platform to probe. A plugin can create ledgers and accounts, and nothing else yet:
-[the contract](https://github.com/magntre/ledger/blob/main/docs/plugins/README.md) says how.
+There is nothing else for a platform to probe.
+[The contract](https://github.com/magntre/ledger/blob/main/docs/plugins/README.md) says what a plugin can call.
 
 | In the output | What to change |
 | --- | --- |

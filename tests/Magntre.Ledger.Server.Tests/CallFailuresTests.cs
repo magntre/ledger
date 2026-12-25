@@ -18,7 +18,7 @@ public sealed class CallFailuresTests : IDisposable
 
         var answered = await Assert.ThrowsAsync<RpcException>(() => interceptor.UnaryServerHandler<CreateLedgerRequest, CreateLedgerResponse>(
             new CreateLedgerRequest(),
-            new FakeCall("caller", "acme", new CancellationToken(canceled: given)),
+            new FakeCall("caller", "acme", cancellation: new CancellationToken(canceled: given)),
             (_, _) => Task.FromException<CreateLedgerResponse>(failure)));
         return answered.Status;
     }
