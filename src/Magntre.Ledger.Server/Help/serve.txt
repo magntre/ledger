@@ -38,12 +38,13 @@ certificates, and checks a token on every request. A caller may present a certif
 bound to one passes only on a connection with it. The port must not be reachable from untrusted
 hosts: whoever can reach it can use up all its connections.
 
-The server keeps at most {{max-database-connections}} database connections, whatever the connection string says, and a
-call waits {{connection-wait-seconds}} seconds for one, opening it included. A call that the database does not answer is UNAVAILABLE. Such a
+The server keeps at most as many database connections as {{max-database-connections}} allows, whatever the
+Maximum Pool Size of the connection string says, and a call waits {{connection-wait-seconds}} seconds for one, opening it included. A call
+that the database does not answer is UNAVAILABLE. Such a
 call, and one that fails for another reason of the server's (INTERNAL), has a line in the log with
 its method, tenant, kind of failure and trace ID. So has a call whose tenant is not a UUID.
 
-environment, all required but the last three. Files are PEM:
+environment, all required but those marked optional. Files are PEM:
   {{server-connection}}
       connection string of the server role, with the same rules as for check
   {{listen}}
@@ -73,6 +74,17 @@ environment, all required but the last three. Files are PEM:
   {{max-page-size}}
       optional: the most items one page of a list holds, from 1 to {{largest-page-size}}. A caller that asks
       for more gets this many. {{default-page-size}} if not set
+  {{max-calls}}
+      optional: the most calls the server runs at once, from 1 to {{largest-calls}}, and not more than
+      {{max-database-connections}}. {{default-calls}} if not set
+  {{max-caller-calls}}
+      optional: the most of them for one caller, not more than {{max-calls}}. {{default-caller-calls}} if not set
+  {{max-tenant-calls}}
+      optional: the most of them for one tenant, not more than {{max-calls}}. {{default-tenant-calls}} if not set
+  {{max-database-connections}}
+      optional: the most database connections the server keeps, from 1 to {{largest-database-connections}}, and
+      not less than a Minimum Pool Size of the connection string. Each server has its own, so see that
+      PostgreSQL's max_connections holds them all. {{default-database-connections}} if not set
   {{insecure-variable}}
       optional, for the database connection, as for check
 
@@ -89,9 +101,10 @@ Limits: {{max-connections}} connections, {{max-streams}} streams a connection, {
 {{max-message-kib}} KiB a request message, {{handshake-seconds}} seconds for the TLS handshake, {{headers-seconds}} seconds to send request
 headers and {{idle-seconds}} seconds idle.
 
-The server runs at most {{max-calls}} calls at once, {{max-caller-calls}} of one caller and {{max-tenant-calls}} of one tenant, and queues none. A
-call over one of these is RESOURCE_EXHAUSTED. The log takes at most one line a second for each of
-the three limits, saying how many it left out.
+A call over one of the limits that {{max-calls}}, {{max-caller-calls}} and {{max-tenant-calls}}
+set is RESOURCE_EXHAUSTED: the server queues none. The log takes at most one line a second for each of
+the three limits, saying how many it left out. The server refuses to start with limits that do not fit
+together.
 
 Ctrl-C, SIGTERM or SIGHUP stops it, giving calls in progress {{drain-seconds}} seconds. A second one ends the
 process at once with the system's signal status.

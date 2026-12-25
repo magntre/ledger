@@ -1,6 +1,7 @@
 using Grpc.Core;
 using Magntre.Ledger.Persistence;
 using Magntre.Sdk.AspNetCore.Tests;
+using Npgsql;
 using Microsoft.Extensions.Logging;
 
 namespace Magntre.Ledger.Server.Tests;
@@ -114,9 +115,12 @@ public sealed class LedgerServiceTests : IDisposable
     {
         files.Environment[SchemaLockRequest.ConnectionVariable] =
             "Host=127.0.0.1;Port=1;Database=ledger;Username=magntre_server;SSL Mode=Disable";
+        files.Environment[ServeSettings.MaxTenantCallsVariable] = "3";
+        files.Environment[ServeSettings.MaxDatabaseConnectionsVariable] = "41";
         await using var client = await LedgerClient.StartAsync(files, files.Load(allowInsecure: true), log);
         var limits = client.Service<CallLimits>();
-        var held = Enumerable.Range(0, CallLimits.MaxCallsOfATenant)
+        Assert.Contains("Maximum Pool Size=41", client.Service<NpgsqlDataSource>().ConnectionString, StringComparison.Ordinal);
+        var held = Enumerable.Range(0, 3)
             .Select(_ => limits.Enter("other", Tenant, out var _))
             .ToList();
 

@@ -159,6 +159,7 @@ public sealed partial class HelpTests
     [Theory]
     [InlineData(typeof(MigrationRequest), 2)]
     [InlineData(typeof(SchemaLockRequest), 1)]
+    [InlineData(typeof(ServeSettings), 16)]
     public void Every_environment_variable_a_command_reads_is_on_that_commands_page(Type request, int expected)
     {
         var variables = request
@@ -166,7 +167,9 @@ public sealed partial class HelpTests
             .Where(field => field.IsLiteral && field.FieldType == typeof(string) && field.Name.EndsWith("Variable", StringComparison.Ordinal))
             .Select(field => (string)field.GetRawConstantValue()!)
             .ToList();
-        var page = request == typeof(MigrationRequest) ? HelpPages.Migrate : HelpPages.Check;
+        var page = request == typeof(MigrationRequest) ? HelpPages.Migrate
+            : request == typeof(ServeSettings) ? HelpPages.Serve
+            : HelpPages.Check;
 
         Assert.Equal(expected, variables.Count);
         Assert.All(variables, name => Assert.Contains(name, page, StringComparison.Ordinal));
