@@ -13,6 +13,8 @@ internal sealed class LedgerClient : IAsyncDisposable
     private const string Create = "/magntre.ledger.v1.LedgerService/CreateLedger";
     private const string CreateAccount = "/magntre.ledger.v1.LedgerService/CreateAccount";
 
+    private const string Append = "/magntre.ledger.v1.LedgerService/AppendEntry";
+
     private readonly Signer signer;
     private readonly WebApplication application;
     private readonly GrpcChannel channel;
@@ -77,6 +79,15 @@ internal sealed class LedgerClient : IAsyncDisposable
             headers,
             cancellationToken: TestContext.Current.CancellationToken));
         return response.AccountId;
+    }
+
+    public async Task<string> AppendAsync(string tenant, AppendEntryRequest request)
+    {
+        var response = await CallAsync(tenant, Append, compress: false, (client, headers) => client.AppendEntryAsync(
+            request,
+            headers,
+            cancellationToken: TestContext.Current.CancellationToken));
+        return response.EntryId;
     }
 
     private async Task<TResponse> CallAsync<TResponse>(

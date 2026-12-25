@@ -1,6 +1,6 @@
 # 0010: A repeated append is answered from the stored entry, and an append waits a bounded time
 
-Status: accepted (2026-12-21), partly superseded by 0017 (`AppendResult` has a fifth case, `PeriodLocked`)
+Status: accepted (2026-12-21), partly superseded by 0017 (`AppendResult` has a fifth case, `PeriodLocked`), and by 0037 (the store is reachable over gRPC, tenant-wide, before a credential maps to allowed ledgers)
 
 ## Context
 

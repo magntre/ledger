@@ -26,13 +26,13 @@ returns it. A repeat by another caller is answered as any repeat.
 
 ## Keys
 
-A create carries a key that the caller chooses, `external_id`: 1 to 128 characters from ASCII letters, digits
+A create and an append carry a key that the caller chooses, `external_id`: 1 to 128 characters from ASCII letters, digits
 and `- _ . : /`, compared byte for byte, so case matters (ADR 0022). A key is permanent. A ledger's key is
-unique in its tenant, and an account's key is unique in its ledger. Keep a key until the call is answered, and
+unique in its tenant, and an account's key and an entry's key are each unique in their ledger. Keep a key until the call is answered, and
 send the same key to try again: a new key is a new thing.
 
 All plugins of a tenant share the keys of its ledgers, and all that use a ledger share the keys of its
-accounts. Start a key with the plugin's own name, such as `billing:main`, and put no personal data in it.
+accounts and entries. Start a key with the plugin's own name, such as `billing:main`, and put no personal data in it.
 
 ## Scopes
 
@@ -41,10 +41,14 @@ A grant of a scope gives what the scope says. A method is in exactly one.
 | Scope | Gives | Methods |
 |---|---|---|
 | `ledger.read` | every method that only reads | none yet |
-| `ledger.post` | appends and reversals | none yet |
+| `ledger.post` | appends and reversals | `LedgerService/AppendEntry` |
 | `ledger.accounts` | creating accounts | `LedgerService/CreateAccount` |
 | `ledger.ledgers` | creating ledgers | `LedgerService/CreateLedger` |
 | `ledger.lock` | locking a period, and nothing else | none yet |
+
+A caller granted `ledger.post` for a tenant can move money in every account of every ledger of that tenant,
+within their balance rules, and can use any entry key of those ledgers, also one that another plugin meant to
+use. A grant cannot be limited to ledgers or keys yet (ADR 0037).
 
 ## Methods
 
@@ -68,13 +72,67 @@ case. `ledger_id` is taken only as `CreateLedger` answers it: in lower case with
 | `BALANCE_RULE_DEBITS_COVER_CREDITS` | debits are never less than its credits | a holding of an asset |
 
 `BALANCE_RULE_UNSPECIFIED` and any other value are `INVALID_ARGUMENT`. A malformed field is answered before the
-ledger is looked up. The rule holds on the posting date of an entry and on every later date. There is no method
-that appends an entry yet.
+ledger is looked up. The rule holds on the posting date of an entry and on every later date.
 
 If the ledger already has an account with that key and the same rule, it answers that account's ID and creates
 nothing, also when another plugin created it. If the stored account has another rule, the answer is
 `ALREADY_EXISTS`, and the trailer `magntre-account-id` has that account's ID. It does not have the rule asked
 for, so create the account under another key.
+
+### `magntre.ledger.v1.LedgerService/AppendEntry`
+
+Appends one entry to the ledger `ledger_id` under `external_id` and answers its `entry_id`, a UUID in lower
+case. The entry is stored whole or not at all, and is never changed afterwards.
+
+| Field | Rules |
+|---|---|
+| `ledger_id`, `account_id` | as the creates answer them |
+| `external_id` | a key, as under [Keys](#keys), unique among the entries of the ledger |
+| `posting_date` | `YYYY-MM-DD`, any date but `0001-01-01` |
+| `lines` | at least one and at most 1,000; their order is part of the entry |
+| `side` | `SIDE_DEBIT` or `SIDE_CREDIT` |
+| `amount` | minor units as a decimal number: digits only, no sign, space or leading zero, above zero and at most 170141183460469231731687303715884105727 |
+| `currency` | 1 to 16 characters: `A` to `Z` and digits, starting with a letter, with a single `.`, `-` or `_` between them (ADR 0020) |
+
+In each currency the debits equal the credits, and each side's total is at most the largest amount. The request
+limit of 64 KiB and the line limit both apply, whichever is reached first: 600 lines fit whatever their
+amounts and currency codes, and 1,000 fit when no amount has more than 16 digits and no code more than three
+characters.
+
+A request that repeats the stored entry of its key, with the same posting date and the same lines in the same
+order, appends nothing and answers that entry's `entry_id`, the same as the first time, also when the period is
+locked by then. So keep the key and the content until the append is answered, and send both again.
+
+An entry that lowers very many accounts with long histories can take longer than the ledger allows, and then
+answers `UNAVAILABLE` each time it is sent.
+
+| Case | Status | Trailers | What the caller does |
+|---|---|---|---|
+| appended, or a repeat | `OK` | | |
+| the key has an entry with other content | `ALREADY_EXISTS` | `magntre-entry-id` | fixes its records. It never sends the same payment under a new key |
+| waited too long for a lock, on the same key or a busy account | `ABORTED` | | sends it again, waiting longer each time |
+| the posting date is locked | `FAILED_PRECONDITION` | `magntre-refusal`, `magntre-locked-through` | chooses a later date. The key is not used |
+| an account would go below zero | `FAILED_PRECONDITION` | `magntre-refusal`, `magntre-account-id`, `magntre-currency` | sends the same entry after a credit |
+| no such ledger or account | `NOT_FOUND` | `magntre-refusal` | creates it, then sends the same key |
+| the entry breaks a rule | `INVALID_ARGUMENT` | `magntre-refusal`, and `magntre-currency` where one applies | fixes the request |
+| a field is malformed, and the message names it | `INVALID_ARGUMENT` | | fixes the request |
+
+#### Refusal codes
+
+The trailer `magntre-refusal` holds one of these:
+
+| Code | When |
+|---|---|
+| `NO_LINES` | the entry has no line |
+| `TOO_MANY_LINES` | the entry has more than 1,000 lines |
+| `ZERO_AMOUNT_LINE` | a line's amount is zero |
+| `UNDEFINED_SIDE` | a line's `side` is neither debit nor credit |
+| `UNBALANCED` | debits and credits differ in the currency of `magntre-currency` |
+| `AMOUNT_OVERFLOW` | a side's total in the currency of `magntre-currency` is too large |
+| `PERIOD_LOCKED` | the posting date is on or before `magntre-locked-through`, a date as `YYYY-MM-DD` |
+| `OVERDRAWN` | the account of `magntre-account-id` would break its balance rule in `magntre-currency` |
+| `NO_SUCH_LEDGER` | the tenant has no ledger with `ledger_id`, also when another tenant has one |
+| `NO_SUCH_ACCOUNT` | the ledger has no account with an `account_id` of a line |
 
 ## Statuses
 
@@ -83,9 +141,10 @@ for, so create the account under another key.
 | `INVALID_ARGUMENT` | a field is malformed | fixes the request |
 | `UNAUTHENTICATED` | the token is refused; `magntre-token-reason` says why | gets a new token |
 | `PERMISSION_DENIED` | the token does not list the method, or its tenant is not a UUID as above | does not send it again |
-| `NOT_FOUND` | the tenant has no ledger with `ledger_id`, also when another tenant has one | does not send it again |
-| `ALREADY_EXISTS` | the key has an account with another `balance_rule` | creates the account under another key |
-| `ABORTED` | it waited too long for another call with the same key | sends it again after a short wait |
+| `NOT_FOUND` | the tenant has no ledger with `ledger_id`, also when another tenant has one, or the ledger has no account that a line names | sends it again only after creating what is missing |
+| `ALREADY_EXISTS` | the key has an account with another `balance_rule`, or an entry with other content | does not send it again as it is |
+| `FAILED_PRECONDITION` | an append is refused by a lock or a balance rule | see `AppendEntry` |
+| `ABORTED` | it waited too long for another call, on the same key or account | sends it again, waiting longer each time |
 | `RESOURCE_EXHAUSTED` | the message is over 64 KiB, or the ledger has too many calls at once | does not send a message that large again; otherwise sends it again, waiting longer each time |
 | `UNAVAILABLE` | the ledger or its database cannot answer now | sends it again, waiting longer each time |
 | `INTERNAL` | a fault in the ledger, which its log records | may send it again, and reports it |

@@ -124,6 +124,9 @@ the target, and the caller that registers it.
 }
 ```
 
+A caller granted `ledger.post` for a tenant can move money in every account of every ledger of that tenant.
+Grant it only to a plugin that is trusted with all of them.
+
 | In the core's file | In the environment of `serve` |
 | --- | --- |
 | `issuer` | `MAGNTRE_CORE_ISSUER` |

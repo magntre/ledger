@@ -9,12 +9,20 @@ public sealed partial class LedgerScopesTests
         Assert.Equal(
             [
                 "ledger.read:",
-                "ledger.post:",
+                "ledger.post:/magntre.ledger.v1.LedgerService/AppendEntry",
                 "ledger.accounts:/magntre.ledger.v1.LedgerService/CreateAccount",
                 "ledger.ledgers:/magntre.ledger.v1.LedgerService/CreateLedger",
                 "ledger.lock:",
             ],
             LedgerScopes.All.Select(scope => Line(scope.Name, scope.Methods)));
+
+    [Fact]
+    public void Each_method_of_the_contract_is_in_exactly_one_scope() =>
+        Assert.Equal(
+            V1.LedgerService.Descriptor.Methods
+                .Select(method => $"/{V1.LedgerService.Descriptor.FullName}/{method.Name}")
+                .Order(StringComparer.Ordinal),
+            LedgerScopes.All.SelectMany(scope => scope.Methods).Order(StringComparer.Ordinal));
 
     [Fact]
     public void The_contract_page_lists_each_scope_with_its_methods()

@@ -1,7 +1,7 @@
 usage: Magntre.Ledger.Server serve
 
-Runs the ledger server. It serves two gRPC methods yet, CreateLedger and CreateAccount of
-magntre.ledger.v1.LedgerService. A call needs a token from the platform core whose tenant is a UUID
+Runs the ledger server. It serves three gRPC methods yet, CreateLedger, CreateAccount and
+AppendEntry of magntre.ledger.v1.LedgerService. A call needs a token from the platform core whose tenant is a UUID
 in lower case. The ledger's contract for plugins is in docs/plugins/ of its repository.
 
 How to set it up, with its certificates, the core's configuration and containers, is described at
@@ -21,8 +21,9 @@ and, in magntre-token-reason, the reason that the core's token specification giv
 the server is ready (it holds a key set it can use) a second after it starts, and at each change.
 
 It registers with the core as the target named by {{target-name}}, at start and about every 30
-seconds, with these scopes: {{scopes}}. ledger.accounts holds CreateAccount, ledger.ledgers holds
-CreateLedger, and the others hold no method yet. The core's configuration must list the target with
+seconds, with these scopes: {{scopes}}. ledger.post holds AppendEntry, ledger.accounts holds
+CreateAccount, ledger.ledgers holds CreateLedger, and the others hold no method yet. A caller granted
+ledger.post for a tenant can move money in every account of every ledger of that tenant. The core's configuration must list the target with
 these scopes and name the caller whose secret the server holds as the one that registers it.
 Mark ledger.lock there as for certificate callers only and as not to be held together with ledger.post.
 Until a registration is accepted the core mints no token for the ledger. A refused or failed

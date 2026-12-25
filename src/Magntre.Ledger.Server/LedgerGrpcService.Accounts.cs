@@ -6,8 +6,6 @@ namespace Magntre.Ledger.Server;
 
 internal sealed partial class LedgerGrpcService
 {
-    private const string AccountIdTrailer = "magntre-account-id";
-
     public override async Task<CreateAccountResponse> CreateAccount(CreateAccountRequest request, ServerCallContext context)
     {
         var tenant = TenantOf(context);

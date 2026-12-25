@@ -61,3 +61,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0034](0034-the-limits-on-calls-and-database-connections-will-be-settings.md): The limits on calls and database connections will be settings
 - [0035](0035-an-account-is-created-over-grpc.md): An account is created over gRPC
 - [0036](0036-each-row-records-the-caller-that-created-it.md): Each row records the caller that created it
+- [0037](0037-an-entry-is-appended-over-grpc.md): An entry is appended over gRPC
