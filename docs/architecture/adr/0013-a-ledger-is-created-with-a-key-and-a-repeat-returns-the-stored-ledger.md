@@ -1,6 +1,6 @@
 # 0013: A ledger is created with a key, and a repeat returns the stored ledger
 
-Status: accepted (2026-12-21)
+Status: accepted (2026-12-21), partly superseded by 0043 (how long a caller keeps a key)
 
 ## Context
 
