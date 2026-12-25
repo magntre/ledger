@@ -65,3 +65,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0038](0038-a-balance-is-read-over-grpc.md): A balance is read over gRPC
 - [0039](0039-a-trial-balance-is-read-in-one-capped-statement.md): A trial balance is read in one capped statement
 - [0040](0040-the-lines-of-an-account-are-listed-in-pages.md): The lines of an account are listed in pages
+- [0041](0041-one-entry-is-read-whole.md): One entry is read whole
