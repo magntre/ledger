@@ -67,6 +67,20 @@ public sealed class TokenVerifierTests : IDisposable
     }
 
     [Fact]
+    public void ARestrictedTokenIsRefusedWithTheNamesOfItsDimensions()
+    {
+        var claims = Signer.Claims(
+            Now, Now + 60, ""","only":[{"b":{"equals":["secret"]}},{"b":{"prefix":["x"]},"a":{"equals":["y"]}}]""");
+
+        var result = Verifier().Verify(
+            [signer.Authorization(claims, "magntre-restricted+jwt")], Signer.Method, null, signer.KeySet(clock));
+
+        var refusal = Assert.IsType<RefusedAfterSignature>(result);
+        Assert.Equal(RefusalReason.RestrictionNotEnforced, refusal.Reason);
+        Assert.Equal(["a", "b"], refusal.Dimensions);
+    }
+
+    [Fact]
     public void ARefusalAboutTimeAlsoCarriesTheTimes()
     {
         var refusal = Assert.IsType<RefusedAfterSignature>(Refusal(Signer.Claims(Now - 120, Now - 60)));
@@ -136,6 +150,7 @@ public sealed class TokenVerifierTests : IDisposable
             [
                 "KEY_SET_UNAVAILABLE", "MISSING_TOKEN", "MALFORMED", "UNKNOWN_KEY", "BAD_SIGNATURE", "BAD_LIFETIME",
                 "EXPIRED", "NOT_YET_VALID", "WRONG_ISSUER", "WRONG_AUDIENCE", "BINDING_MISMATCH", "METHOD_NOT_LISTED",
+                "RESTRICTION_NOT_ENFORCED",
             ],
             Enum.GetValues<RefusalReason>().Select(reason => reason.Name()));
 

@@ -10,6 +10,7 @@ public sealed class TokenVerifier
     internal const string Algorithm = "ML-DSA-87";
 
     private const string Type = "magntre+jwt";
+    private const string RestrictedType = "magntre-restricted+jwt";
     private const string Scheme = "Bearer ";
     private const string Thumbprint = "x5t#S384";
     private const int MaxMethods = 16;
@@ -55,7 +56,7 @@ public sealed class TokenVerifier
             return Refuse(RefusalReason.Malformed);
         }
 
-        if (KeyId(token.Header) is not { } keyId)
+        if (ReadHeader(token.Header) is not ({ } keyId, var restricted))
         {
             return Refuse(RefusalReason.Malformed);
         }
@@ -72,7 +73,7 @@ public sealed class TokenVerifier
             return Refuse(RefusalReason.BadSignature);
         }
 
-        return CheckClaims(token.Body, method, caller);
+        return CheckClaims(token.Body, restricted, method, caller);
     }
 
     private static string Identity(string value, string name) =>
@@ -105,7 +106,7 @@ public sealed class TokenVerifier
         return new CompactToken(header, body, signature, signed);
     }
 
-    private static string? KeyId(byte[] header)
+    private static (string KeyId, bool Restricted)? ReadHeader(byte[] header)
     {
         using var document = StrictJson.ParseObject(header);
         if (document is null)
@@ -116,13 +117,13 @@ public sealed class TokenVerifier
         var members = document.RootElement;
         return members.GetPropertyCount() == 3
             && members.Text("alg") == Algorithm
-            && members.Text("typ") == Type
+            && members.Text("typ") is Type or RestrictedType
             && members.Text("kid") is { Length: > 0 } keyId
-                ? keyId
+                ? (keyId, members.Text("typ") == RestrictedType)
                 : null;
     }
 
-    private Verification CheckClaims(byte[] body, string method, VerifiedCaller? caller)
+    private Verification CheckClaims(byte[] body, bool restricted, string method, VerifiedCaller? caller)
     {
         using var document = StrictJson.ParseObject(body);
         if (document is null)
@@ -131,15 +132,30 @@ public sealed class TokenVerifier
         }
 
         var members = document.RootElement;
-        if (ReadClaims(members) is not { } claims)
+        if (ReadClaims(members) is not { } claims || ReadRestriction(members, restricted) is not { } dimensions)
         {
             return new RefusedAfterSignature(
                 RefusalReason.Malformed, IdentityOf(members, "sub"), IdentityOf(members, "jti"), null, null);
         }
 
-        return Judge(claims, method, caller) is { } reason
-            ? RefuseSigned(reason, claims)
+        if (Judge(claims, method, caller) is { } reason)
+        {
+            return RefuseSigned(reason, claims);
+        }
+
+        return restricted
+            ? RefuseSigned(RefusalReason.RestrictionNotEnforced, claims) with { Dimensions = dimensions }
             : new Accepted(claims);
+    }
+
+    private static string[]? ReadRestriction(JsonElement members, bool restricted)
+    {
+        if (!members.TryGetProperty("only", out var only))
+        {
+            return restricted ? null : [];
+        }
+
+        return restricted ? Restrictions.Dimensions(only) : null;
     }
 
     private static string? IdentityOf(JsonElement claims, string name) =>

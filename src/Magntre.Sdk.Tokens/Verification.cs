@@ -13,4 +13,7 @@ public sealed record RefusedAfterSignature(
     string? Subject,
     string? TokenId,
     long? IssuedAt,
-    long? Expires) : Refused(Reason);
+    long? Expires) : Refused(Reason)
+{
+    public IReadOnlyList<string> Dimensions { get; init; } = [];
+}

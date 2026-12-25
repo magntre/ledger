@@ -52,7 +52,7 @@ internal sealed class TokenCheck(RequestDelegate next, RefreshingVerifier verifi
     internal static StatusCode StatusOf(RefusalReason reason) => reason switch
     {
         RefusalReason.KeySetUnavailable => StatusCode.Unavailable,
-        RefusalReason.MethodNotListed => StatusCode.PermissionDenied,
+        RefusalReason.MethodNotListed or RefusalReason.RestrictionNotEnforced => StatusCode.PermissionDenied,
         _ => StatusCode.Unauthenticated,
     };
 

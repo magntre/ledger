@@ -16,6 +16,7 @@ public enum RefusalReason
     WrongAudience,
     BindingMismatch,
     MethodNotListed,
+    RestrictionNotEnforced,
 }
 
 public static class RefusalReasonNames

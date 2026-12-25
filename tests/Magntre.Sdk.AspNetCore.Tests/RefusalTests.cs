@@ -28,6 +28,7 @@ public sealed class RefusalTests : IDisposable
                 (RefusalReason.WrongAudience, StatusCode.Unauthenticated),
                 (RefusalReason.BindingMismatch, StatusCode.Unauthenticated),
                 (RefusalReason.MethodNotListed, StatusCode.PermissionDenied),
+                (RefusalReason.RestrictionNotEnforced, StatusCode.PermissionDenied),
             ],
             Enum.GetValues<RefusalReason>().Select(reason => (reason, TokenCheck.StatusOf(reason))));
 
@@ -83,6 +84,23 @@ public sealed class RefusalTests : IDisposable
                 "Refused a call to (no gRPC method): MISSING_TOKEN. Lines left out before this one: 1 ",
             ],
             log.Lines.Select(line => line.Text));
+    }
+
+    [Fact]
+    public void ARefusalOfARestrictedTokenNamesItsDimensions()
+    {
+        using var services = new ServiceCollection().AddMetrics().BuildServiceProvider();
+        var refused = new RefusedAfterSignature(RefusalReason.RestrictionNotEnforced, "caller", "id", null, null)
+        {
+            Dimensions = ["a", "b"],
+        };
+
+        Refusals(services.GetRequiredService<IMeterFactory>()).Record(refused, "/a.B/C");
+
+        Assert.Equal(
+            "Refused a call to /a.B/C: RESTRICTION_NOT_ENFORCED, sub caller, jti id, dimensions a b. "
+                + "Lines left out before this one: 0 ",
+            Assert.Single(log.Lines).Text);
     }
 
     [Fact]
