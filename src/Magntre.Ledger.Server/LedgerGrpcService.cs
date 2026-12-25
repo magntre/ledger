@@ -12,8 +12,11 @@ internal sealed partial class LedgerGrpcService(
     TimeProvider time,
     ILogger<LedgerStore> ledgerLogger,
     ILogger<AccountStore> accountLogger,
+    ILogger<EntryStore> entryLogger,
     ILogger<LedgerGrpcService> logger) : LedgerService.LedgerServiceBase
 {
+    private const string AccountIdTrailer = "magntre-account-id";
+
     private static readonly AppendSettings Timeouts = new();
 
     private TenantId TenantOf(ServerCallContext context)

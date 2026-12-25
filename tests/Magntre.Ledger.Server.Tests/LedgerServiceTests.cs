@@ -67,6 +67,49 @@ public sealed class LedgerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_malformed_or_rejected_append_is_answered_without_the_database()
+    {
+        files.Environment[SchemaLockRequest.ConnectionVariable] =
+            "Host=127.0.0.1;Port=1;Database=ledger;Username=magntre_server;SSL Mode=Disable";
+        await using var client = await LedgerClient.StartAsync(files, files.Load(allowInsecure: true), log);
+        var debit = new V1.EntryLine { AccountId = Tenant, Side = V1.Side.Debit, Amount = "1", Currency = "NZD" };
+        V1.AppendEntryRequest Request() => new()
+        {
+            LedgerId = Tenant,
+            ExternalId = "billing:invoice-1",
+            PostingDate = "2026-12-01",
+            Lines = { debit },
+        };
+        Task<RpcException> Refused(Action<V1.AppendEntryRequest> change, string tenant = Tenant)
+        {
+            var request = Request();
+            change(request);
+            return Assert.ThrowsAsync<RpcException>(() => client.AppendAsync(tenant, request));
+        }
+
+        var tenantFirst = await Refused(request => request.LedgerId = "main", tenant: "acme");
+        var ledger = await Refused(request => request.LedgerId = "main");
+        var key = await Refused(request => request.ExternalId = "billing main");
+        var date = await Refused(request => request.PostingDate = "today");
+        var line = await Refused(request => request.Lines.Add(new V1.EntryLine()));
+        var unbalanced = await Refused(_ => { });
+        var empty = await Refused(request => request.Lines.Clear());
+
+        Assert.Equal(StatusCode.PermissionDenied, tenantFirst.StatusCode);
+        Assert.Equal(
+            [
+                "InvalidArgument ledger_id",
+                "InvalidArgument external_id",
+                "InvalidArgument posting_date",
+                "InvalidArgument lines[1].account_id",
+            ],
+            new[] { ledger, key, date, line }.Select(failure => $"{failure.StatusCode} {failure.Status.Detail.Split(' ')[0]}"));
+        Assert.Equal("UNBALANCED", unbalanced.Trailers.GetValue("magntre-refusal"));
+        Assert.Equal("NZD", unbalanced.Trailers.GetValue("magntre-currency"));
+        Assert.Equal("NO_LINES", empty.Trailers.GetValue("magntre-refusal"));
+    }
+
+    [Fact]
     public async Task The_server_refuses_a_call_over_a_limit_and_serves_it_when_there_is_room()
     {
         files.Environment[SchemaLockRequest.ConnectionVariable] =

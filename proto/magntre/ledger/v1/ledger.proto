@@ -5,6 +5,7 @@ package magntre.ledger.v1;
 service LedgerService {
   rpc CreateLedger(CreateLedgerRequest) returns (CreateLedgerResponse);
   rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
+  rpc AppendEntry(AppendEntryRequest) returns (AppendEntryResponse);
 }
 
 message CreateLedgerRequest {
@@ -30,4 +31,28 @@ enum BalanceRule {
   BALANCE_RULE_NONE = 1;
   BALANCE_RULE_CREDITS_COVER_DEBITS = 2;
   BALANCE_RULE_DEBITS_COVER_CREDITS = 3;
+}
+
+message AppendEntryRequest {
+  string ledger_id = 1;
+  string external_id = 2;
+  string posting_date = 3;
+  repeated EntryLine lines = 4;
+}
+
+message EntryLine {
+  string account_id = 1;
+  Side side = 2;
+  string amount = 3;
+  string currency = 4;
+}
+
+enum Side {
+  SIDE_UNSPECIFIED = 0;
+  SIDE_DEBIT = 1;
+  SIDE_CREDIT = 2;
+}
+
+message AppendEntryResponse {
+  string entry_id = 1;
 }
