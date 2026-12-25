@@ -40,7 +40,7 @@ A grant of a scope gives what the scope says. A method is in exactly one.
 
 | Scope | Gives | Methods |
 |---|---|---|
-| `ledger.read` | every method that only reads | `LedgerService/GetBalance`, `LedgerService/GetTrialBalance` |
+| `ledger.read` | every method that only reads | `LedgerService/GetBalance`, `LedgerService/GetTrialBalance`, `LedgerService/ListAccountLines` |
 | `ledger.post` | appends and reversals | `LedgerService/AppendEntry` |
 | `ledger.accounts` | creating accounts | `LedgerService/CreateAccount` |
 | `ledger.ledgers` | creating ledgers | `LedgerService/CreateLedger` |
@@ -51,7 +51,7 @@ within their balance rules, and can use any entry key of those ledgers, also one
 use. A grant cannot be limited to ledgers or keys yet (ADR 0037).
 
 A caller granted `ledger.read` for a tenant can read every ledger and account of that tenant, whichever plugin
-made them (ADR 0038).
+made them, and every line of every account (ADR 0038, ADR 0040).
 
 ## Methods
 
@@ -194,6 +194,40 @@ below 4 MiB.
 
 A ledger with so many lines that they cannot be summed in the time the ledger allows answers `UNAVAILABLE`
 each time.
+
+### `magntre.ledger.v1.LedgerService/ListAccountLines`
+
+Lists the lines of the account `account_id` of the ledger `ledger_id` with a posting date from `from` to `to`,
+both included, a page at a time. Lines are ordered by posting date, then by `entry_id`, then by their place in
+the entry. The order of the entry IDs of one day is not a promise of the order they were appended in.
+
+`from` and `to` are required and written as `as_of` is, and `to` is not before `from`. `page_size` is the most
+lines to answer: 0 asks for the most the ledger answers, which is 1,000 unless its operator has set another
+number, up to 10,000, and a larger number is lowered to it. `page_token` is empty for the first page.
+
+| Field of the answer | Holds |
+|---|---|
+| `lines` | each with `entry_id`, `entry_external_id`, `posting_date`, `side` (`SIDE_DEBIT` or `SIDE_CREDIT`), `amount` in minor units, as large as a total of `GetBalance`, and `currency` |
+| `next_page_token` | empty on the last page. Otherwise send it as `page_token` for the next one |
+| `locked_through` | the date through which the ledger was locked when the first page was read, never later than it is locked now; empty if it had no lock |
+| `final` | true if `to` is on or before `locked_through` |
+
+A lock set during a walk does not make its later pages `final`: start a new list to see it.
+
+Ask until `next_page_token` is empty: a page can hold fewer lines than asked, or none. Do not read or change a
+token. It is good for the same `ledger_id`, `account_id`, `from` and `to`, and `page_size` may change from page
+to page. A token of another list, or of another release of the ledger, can be refused: start again without it.
+
+Each page is read at its own moment. If `final` is true, the pages together are every line of the period, and
+they will not change. Otherwise an entry appended during the walk may be in a later page, or, if it sorts before
+where the walk has got to, in none, so the lines need not add up to a balance read before or after.
+
+| Case | Status | Trailers | What the caller does |
+|---|---|---|---|
+| read | `OK` | | |
+| a field is malformed, or the token is not of this list, and the message names it | `INVALID_ARGUMENT` | | fixes the request; if the token is refused, starts again without it |
+| the tenant has no such ledger (`NO_SUCH_LEDGER`), or the ledger no such account (`NO_SUCH_ACCOUNT`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
+| waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
 
 ## Statuses
 

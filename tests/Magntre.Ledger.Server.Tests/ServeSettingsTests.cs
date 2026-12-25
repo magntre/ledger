@@ -126,6 +126,27 @@ public sealed class ServeSettingsTests : IDisposable
         Refused(2, ServeSettings.MaxTrialBalanceRowsVariable);
     }
 
+    [Theory]
+    [InlineData(null, 1_000)]
+    [InlineData("1", 1)]
+    [InlineData("10000", 10_000)]
+    public void The_size_of_a_page_has_a_default_and_can_be_set(string? value, int expected)
+    {
+        files.Environment[ServeSettings.MaxPageSizeVariable] = value;
+
+        Assert.Equal(expected, files.Load().MaxPageSize);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("10001")]
+    public void A_page_size_that_cannot_be_used_stops_the_start(string value)
+    {
+        files.Environment[ServeSettings.MaxPageSizeVariable] = value;
+
+        Refused(2, ServeSettings.MaxPageSizeVariable);
+    }
+
     [Fact]
     public void Every_variable_that_is_not_set_is_named()
     {

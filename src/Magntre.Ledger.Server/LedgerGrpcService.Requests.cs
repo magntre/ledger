@@ -30,6 +30,9 @@ internal sealed partial class LedgerGrpcService
     private static RpcException NoSuchLedgerRefusal() =>
         Refusal(StatusCode.NotFound, "The tenant has no ledger with this ledger_id.", MissingRefusal.NoSuchLedger);
 
+    private static RpcException NoSuchAccountRefusal() =>
+        Refusal(StatusCode.NotFound, "The ledger has no account with this account_id.", MissingRefusal.NoSuchAccount);
+
     internal static string CodeOf(Enum refusal) => JsonNamingPolicy.SnakeCaseUpper.ConvertName(refusal.ToString());
 
     private static RpcException Refusal(
