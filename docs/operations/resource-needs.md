@@ -31,10 +31,12 @@ connections at once, so more than were measured cannot be open.
 PostgreSQL needs one to two CPUs to keep up with one CPU of ledger. No running balance is stored, so a
 balance costs more the more lines its account has. An earlier measurement with larger histories found
 about 0.3 ms for each 1,000 lines: 90 ms for a balance on an account of 300,000 lines, and about a
-second on one of 900,000 with 8 callers at once. With the default limits, 40 calls run at once, more than the 32
-measured, and the ledger opens at most 50 database connections
-(`MAGNTRE_MAX_DATABASE_CONNECTIONS`). Let PostgreSQL accept that many for each ledger process
-that runs. `serve --help` describes the limits.
+second on one of 900,000 with 8 callers at once.
+
+By default at most 40 calls run at once, 20 of one caller (the token's `sub`) and 10 of one tenant, which all
+plugins of the tenant share. That is more than the 32 measured. The ledger opens at most 50 database connections
+(`MAGNTRE_MAX_DATABASE_CONNECTIONS`). Let PostgreSQL accept that many for each ledger process that runs.
+`serve --help` describes the limits.
 
 | Disk | |
 |---|---|

@@ -10,6 +10,24 @@
     <PackageReference Include="xunit.v3" Version="[4.0.4]" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <ContractCommit>6c53b77f7c80a871812d79ae50423adeedb96489</ContractCommit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ContractFile Include="..\..\proto\magntre\ledger\v1\ledger.proto" Sha256="4f0433b28f632fb81912743ec4d14be47d6201ad1904592ccf9328c49a636157" />
+    <ContractFile Include="..\..\docs\plugins\README.md" Sha256="38dd6105b977ef8aadec0f5aafcf2eb0a91370310854cd779c35ccb07e33687d" />
+    <ContractFolderFile Include="..\..\proto\**;..\..\docs\plugins\**" />
+  </ItemGroup>
+
+  <Target Name="VerifyContractCopies" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <UnpinnedContractFile Include="@(ContractFolderFile->'%(FullPath)')" Exclude="@(ContractFile->'%(FullPath)')" />
+    </ItemGroup>
+    <Error Condition="'@(UnpinnedContractFile)' != ''" Text="Not a file of the contract at commit $(ContractCommit): @(UnpinnedContractFile)" />
+    <VerifyFileHash File="%(ContractFile.FullPath)" Hash="%(ContractFile.Sha256)" />
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Magntre.Ledger.Server\Magntre.Ledger.Server.csproj" />
   </ItemGroup>

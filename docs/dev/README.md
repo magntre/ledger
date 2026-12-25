@@ -18,8 +18,7 @@ of date. A test run that finds no tests fails. Package licenses are recorded in
 `compose.yaml` with `docker compose run --rm`. Arguments and the exit code pass through
 unchanged. Requirements: Docker with the Compose plugin.
 
-`./dev buf lint` lints the ledger's contract in `proto/` with the rules of `buf.yaml`: run it after a change
-there. The copies of the platform core's `.proto` files (see Calls to the platform core) are linted in the
+`./dev buf lint` lints the copy of the ledger's contract in `proto/` with the rules of `buf.yaml`. The copies of the platform core's `.proto` files (see Calls to the platform core) are linted in the
 core's repository.
 
 ## CI
@@ -103,6 +102,15 @@ is restricted as soon as a test touches the server. `DatabaseTlsTests` runs `che
 loopback listener and reads the groups in the ClientHello, with no Postgres. When the load fails,
 `serve`, `migrate`, `check` and `status` are refused before they connect. `ServerProcessTests` shows that for the
 built program, run as a process with an OpenSSL configuration that leaves it no cipher.
+
+## The ledger's contract
+
+`proto/` and `docs/plugins/` are copies of
+[`magntre/contract-ledger`](https://github.com/magntre/contract-ledger) (ADR 0048). Do not edit them: change the
+contract there first. To take a newer one, write each file from a checkout of that repository with
+`git show <commit>:<path>`, and move `ContractCommit` and each `Sha256` in
+`tests/Magntre.Ledger.Server.Tests/Magntre.Ledger.Server.Tests.csproj`. The build of that project fails when a copy
+does not match its hash, or when `proto/` or `docs/plugins/` holds a file that is not in the list.
 
 ## Calls to the platform core
 

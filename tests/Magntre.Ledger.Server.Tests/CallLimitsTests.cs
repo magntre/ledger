@@ -87,12 +87,12 @@ public sealed class CallLimitsTests : IDisposable
     }
 
     [Fact]
-    public void The_contract_page_states_the_limits()
+    public void The_resource_page_states_the_default_limits()
     {
-        var page = File.ReadAllText(Path.Combine(OperatorDocsTests.OperationsFolder(), "..", "plugins", "README.md"));
+        var page = File.ReadAllText(Path.Combine(OperatorDocsTests.OperationsFolder(), "resource-needs.md"));
 
         Assert.Contains(
-            $"at most {CallBounds.DefaultServer} calls at once, {CallBounds.DefaultCaller} of one caller (the token's `sub`) "
+            $"at most {CallBounds.DefaultServer} calls run at once, {CallBounds.DefaultCaller} of one caller (the token's `sub`) "
                 + $"and {CallBounds.DefaultTenant} of one tenant",
             page.ReplaceLineEndings(" "),
             StringComparison.Ordinal);
