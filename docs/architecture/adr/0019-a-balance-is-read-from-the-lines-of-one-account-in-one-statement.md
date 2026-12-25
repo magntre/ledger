@@ -1,7 +1,8 @@
 # 0019: A balance is read from the lines of one account in one statement
 
 Status: accepted (2026-12-22), partly superseded by 0021 (the totals are parsed as `Int128`, and a total
-is too large above `Int128.MaxValue`)
+is too large above `Int128.MaxValue`) and by 0038 (a statement that runs past the statement timeout is not
+answered as `BalanceBusy`, and a ledger the tenant does not have has an answer of its own)
 
 ## Context
 

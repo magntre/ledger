@@ -29,6 +29,12 @@ public sealed class AppendEntryCallTests(ClonedDatabase database) : IClassFixtur
             () => client.AppendAsync(first, Entry(ledger, cash, sales, "251")));
         var foreign = await Assert.ThrowsAsync<RpcException>(() => client.AppendAsync(second, request));
 
+        var balance = await client.BalanceAsync(first, ledger, cash, "2026-12-01");
+        var unseen = await Assert.ThrowsAsync<RpcException>(
+            () => client.BalanceAsync(second, ledger, cash, "2026-12-01"));
+
+        Assert.Equal(new CurrencyTotals { Currency = "NZD", Debits = "250", Credits = "0" }, Assert.Single(balance.Totals));
+        Assert.Equal("NO_SUCH_LEDGER", unseen.Trailers.GetValue("magntre-refusal"));
         Assert.Equal(appended, repeated);
         Assert.Equal(StatusCode.AlreadyExists, conflict.StatusCode);
         Assert.Equal(appended, conflict.Trailers.GetValue("magntre-entry-id"));

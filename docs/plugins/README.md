@@ -40,7 +40,7 @@ A grant of a scope gives what the scope says. A method is in exactly one.
 
 | Scope | Gives | Methods |
 |---|---|---|
-| `ledger.read` | every method that only reads | none yet |
+| `ledger.read` | every method that only reads | `LedgerService/GetBalance` |
 | `ledger.post` | appends and reversals | `LedgerService/AppendEntry` |
 | `ledger.accounts` | creating accounts | `LedgerService/CreateAccount` |
 | `ledger.ledgers` | creating ledgers | `LedgerService/CreateLedger` |
@@ -49,6 +49,9 @@ A grant of a scope gives what the scope says. A method is in exactly one.
 A caller granted `ledger.post` for a tenant can move money in every account of every ledger of that tenant,
 within their balance rules, and can use any entry key of those ledgers, also one that another plugin meant to
 use. A grant cannot be limited to ledgers or keys yet (ADR 0037).
+
+A caller granted `ledger.read` for a tenant can read every ledger and account of that tenant, whichever plugin
+made them (ADR 0038).
 
 ## Methods
 
@@ -134,6 +137,36 @@ The trailer `magntre-refusal` holds one of these:
 | `NO_SUCH_LEDGER` | the tenant has no ledger with `ledger_id`, also when another tenant has one |
 | `NO_SUCH_ACCOUNT` | the ledger has no account with an `account_id` of a line |
 
+### `magntre.ledger.v1.LedgerService/GetBalance`
+
+Answers the balance of the account `account_id` of the ledger `ledger_id` on the date `as_of`: the sums of every
+line of the account with a posting date on or before it. A period's movement is two balances. The first day of
+the period is left out of the first one by asking for the day before it.
+
+`ledger_id` and `account_id` are taken as the creates answer them. `as_of` is required: `YYYY-MM-DD`, any date but
+`0001-01-01`.
+
+| Field of the answer | Holds |
+|---|---|
+| `totals` | one `currency`, `debits` and `credits` for each currency that has a line, ordered by currency. Empty if the account has none |
+| `locked_through` | the date through which the ledger is locked, as `YYYY-MM-DD`; empty if it has no lock |
+| `final` | true if `as_of` is on or before `locked_through`, so that no entry can change this answer any more |
+
+`debits` and `credits` are minor units as decimal numbers, from 0 to 170141183460469231731687303715884105727.
+Read them as integers of that size: a floating-point number loses units. The ledger does not say which side an
+account normally has.
+
+| Case | Status | Trailers | What the caller does |
+|---|---|---|---|
+| read | `OK` | | |
+| a field is malformed, and the message names it | `INVALID_ARGUMENT` | | fixes the request |
+| the tenant has no such ledger (`NO_SUCH_LEDGER`), or the ledger no such account (`NO_SUCH_ACCOUNT`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
+| a total is above the largest amount | `OUT_OF_RANGE` | `magntre-currency` | does not send it again: the account's totals up to that date do not fit |
+| waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
+
+An account with so many lines that they cannot be summed in the time the ledger allows answers `UNAVAILABLE`
+each time.
+
 ## Statuses
 
 | Status | When | What the caller does |
@@ -147,6 +180,7 @@ The trailer `magntre-refusal` holds one of these:
 | `ABORTED` | it waited too long for another call, on the same key or account | sends it again, waiting longer each time |
 | `RESOURCE_EXHAUSTED` | the message is over 64 KiB, or the ledger has too many calls at once | does not send a message that large again; otherwise sends it again, waiting longer each time |
 | `UNAVAILABLE` | the ledger or its database cannot answer now | sends it again, waiting longer each time |
+| `OUT_OF_RANGE` | a total of a read is above the largest amount | does not send it again |
 | `INTERNAL` | a fault in the ledger, which its log records | may send it again, and reports it |
 
 Waits have a random part, so that callers do not return together. A call answered `RESOURCE_EXHAUSTED` did not

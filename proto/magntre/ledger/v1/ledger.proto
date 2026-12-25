@@ -6,6 +6,7 @@ service LedgerService {
   rpc CreateLedger(CreateLedgerRequest) returns (CreateLedgerResponse);
   rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
   rpc AppendEntry(AppendEntryRequest) returns (AppendEntryResponse);
+  rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse);
 }
 
 message CreateLedgerRequest {
@@ -55,4 +56,22 @@ enum Side {
 
 message AppendEntryResponse {
   string entry_id = 1;
+}
+
+message GetBalanceRequest {
+  string ledger_id = 1;
+  string account_id = 2;
+  string as_of = 3;
+}
+
+message GetBalanceResponse {
+  repeated CurrencyTotals totals = 1;
+  string locked_through = 2;
+  bool final = 3;
+}
+
+message CurrencyTotals {
+  string currency = 1;
+  string debits = 2;
+  string credits = 3;
 }
