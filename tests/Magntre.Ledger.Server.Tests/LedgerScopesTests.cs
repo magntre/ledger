@@ -8,7 +8,7 @@ public sealed partial class LedgerScopesTests
     public void The_scopes_are_these_five_with_these_methods() =>
         Assert.Equal(
             [
-                "ledger.read:/magntre.ledger.v1.LedgerService/GetBalance,/magntre.ledger.v1.LedgerService/GetTrialBalance",
+                "ledger.read:/magntre.ledger.v1.LedgerService/GetBalance,/magntre.ledger.v1.LedgerService/GetTrialBalance,/magntre.ledger.v1.LedgerService/ListAccountLines",
                 "ledger.post:/magntre.ledger.v1.LedgerService/AppendEntry",
                 "ledger.accounts:/magntre.ledger.v1.LedgerService/CreateAccount",
                 "ledger.ledgers:/magntre.ledger.v1.LedgerService/CreateLedger",
@@ -39,7 +39,7 @@ public sealed partial class LedgerScopesTests
     [Fact]
     public void The_help_of_serve_names_every_variable_and_every_scope()
     {
-        foreach (var variable in ServeSettings.Variables.Append(ServeSettings.MaxTrialBalanceRowsVariable))
+        foreach (var variable in ServeSettings.Variables.Append(ServeSettings.MaxTrialBalanceRowsVariable).Append(ServeSettings.MaxPageSizeVariable))
         {
             Assert.Contains(variable, HelpPages.Serve, StringComparison.Ordinal);
         }

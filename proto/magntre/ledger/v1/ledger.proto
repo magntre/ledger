@@ -7,6 +7,7 @@ service LedgerService {
   rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
   rpc AppendEntry(AppendEntryRequest) returns (AppendEntryResponse);
   rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse);
+  rpc ListAccountLines(ListAccountLinesRequest) returns (ListAccountLinesResponse);
   rpc GetTrialBalance(GetTrialBalanceRequest) returns (GetTrialBalanceResponse);
 }
 
@@ -94,4 +95,29 @@ message TrialBalanceRow {
   string currency = 3;
   string debits = 4;
   string credits = 5;
+}
+
+message ListAccountLinesRequest {
+  string ledger_id = 1;
+  string account_id = 2;
+  string from = 3;
+  string to = 4;
+  int32 page_size = 5;
+  string page_token = 6;
+}
+
+message ListAccountLinesResponse {
+  repeated AccountLine lines = 1;
+  string next_page_token = 2;
+  string locked_through = 3;
+  bool final = 4;
+}
+
+message AccountLine {
+  string entry_id = 1;
+  string entry_external_id = 2;
+  string posting_date = 3;
+  Side side = 4;
+  string amount = 5;
+  string currency = 6;
 }

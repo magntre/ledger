@@ -26,8 +26,7 @@ internal sealed partial class LedgerGrpcService
     {
         BalanceRead read => Response(read.Balance),
         BalanceNoSuchLedger => throw NoSuchLedgerRefusal(),
-        BalanceNoSuchAccount => throw Refusal(
-            StatusCode.NotFound, "The ledger has no account with this account_id.", MissingRefusal.NoSuchAccount),
+        BalanceNoSuchAccount => throw NoSuchAccountRefusal(),
         BalanceTotalTooLarge tooLarge => throw new RpcException(
             new Status(StatusCode.OutOfRange, "A total of the balance is above the largest amount."),
             new Metadata { { CurrencyTrailer, tooLarge.Currency.Value } }),

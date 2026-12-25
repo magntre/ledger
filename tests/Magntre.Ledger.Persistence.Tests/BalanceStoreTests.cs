@@ -224,6 +224,50 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
             await new BalanceStore(Context(stranger), new AppendSettings(), new CapturingLogger()).TrialBalanceAsync(books.Ledger, Day(11), 4, Cancel));
     }
 
+    [Fact]
+    public async Task AccountLines_AreWalkedInDateOrderPageByPage_ForTheLedgerOfTheTenant()
+    {
+        var books = await BooksAsync();
+        var elsewhere = await BooksAsync(null, books.Cash, books.Ledger);
+        await AppendAsync(books, "late", Day(12), (books.Cash, Usd, 3, Side.Debit), (books.Sales, Usd, 3, Side.Credit));
+        await AppendAsync(books, "early", Day(10), (books.Cash, Usd, 1, Side.Debit), (books.Cash, Tokn, 2, Side.Debit), (books.Sales, Usd, 1, Side.Credit), (books.Sales, Tokn, 2, Side.Credit));
+        await AppendAsync(books, "later", Day(12), (books.Cash, Usd, 5, Side.Debit), (books.Sales, Usd, 5, Side.Credit));
+        await AppendAsync(books, "after", Day(13), (books.Cash, Usd, 9, Side.Debit), (books.Sales, Usd, 9, Side.Credit));
+        await AppendAsync(books, "before", Day(9), (books.Cash, Usd, 8, Side.Debit), (books.Sales, Usd, 8, Side.Credit));
+        await database.ExecuteAsync(
+            "INSERT INTO ledger_locks (tenant_id, ledger_id, through_date, created_at, created_by) VALUES (@tenant, @ledger, '2026-12-11', now(), 'seed')",
+            TestCluster.ServerRole,
+            books.Tenant,
+            ("tenant", books.Tenant.Value),
+            ("ledger", books.Ledger.Value));
+        await AppendAsync(elsewhere, "early", Day(11), (elsewhere.Cash, Usd, 4, Side.Debit), (elsewhere.Sales, Usd, 4, Side.Credit));
+        var store = new LineStore(Context(books), new AppendSettings(), new CapturingLogger());
+        var cash = new AccountId(books.Cash);
+        var walked = new List<AccountLine>();
+        LinePosition? after = null;
+
+        do
+        {
+            var page = Assert.IsType<AccountLinesRead>(await store.AccountLinesAsync(books.Ledger, cash, Day(10), Day(12), after, 1, Cancel)).Page;
+            walked.Add(Assert.Single(page.Lines));
+            Assert.Equal(Day(11), page.LockedThrough);
+            after = page.Next;
+        }
+        while (after is not null && walked.Count < 9);
+
+        Assert.Equal(
+            [("early", (Int128)1, Usd), ("early", 2, Tokn), ("late", 3, Usd), ("later", 5, Usd)],
+            walked.Select(line => (line.EntryExternalId.Value, line.Amount, line.Currency)).OrderBy(line => line.Item2));
+        Assert.Equal(walked.OrderBy(line => line.PostingDate).ThenBy(line => line.Entry.ToString(), StringComparer.Ordinal), walked);
+        Assert.Equal(
+            new AccountLinesNoSuchAccount(),
+            await store.AccountLinesAsync(books.Ledger, new AccountId(Guid.NewGuid()), Day(10), Day(12), null, 1, Cancel));
+        var stranger = new LineStore(Context(books with { Tenant = new TenantId(Guid.NewGuid()) }), new AppendSettings(), new CapturingLogger());
+        Assert.Equal(
+            new AccountLinesNoSuchLedger(),
+            await stranger.AccountLinesAsync(books.Ledger, cash, Day(10), Day(12), null, 1, Cancel));
+    }
+
     private static DateOnly Day(int day) => new(2026, 12, day);
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;

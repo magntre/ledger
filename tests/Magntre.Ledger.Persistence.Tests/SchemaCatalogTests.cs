@@ -90,7 +90,7 @@ public class SchemaCatalogTests(ClonedDatabase database) : IClassFixture<ClonedD
         Assert.Equal(
             [
                 "PK_lines:tenant_id,ledger_id,entry_id,position+",
-                "ix_lines_account_posting_date:tenant_id,ledger_id,account_id,posting_date+amount,currency,side",
+                "ix_lines_account_posting_date:tenant_id,ledger_id,account_id,posting_date,entry_id,position+amount,currency,side",
             ],
             await database.ColumnAsync("""
                 SELECT i.relname || ':'

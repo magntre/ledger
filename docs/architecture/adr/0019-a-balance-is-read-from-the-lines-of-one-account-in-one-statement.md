@@ -2,7 +2,8 @@
 
 Status: accepted (2026-12-22), partly superseded by 0021 (the totals are parsed as `Int128`, and a total
 is too large above `Int128.MaxValue`) and by 0038 (a statement that runs past the statement timeout is not
-answered as `BalanceBusy`, and a ledger the tenant does not have has an answer of its own)
+answered as `BalanceBusy`, and a ledger the tenant does not have has an answer of its own) and by 0040 (the
+index has two more key columns)
 
 ## Context
 

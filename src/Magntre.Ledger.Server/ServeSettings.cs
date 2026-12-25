@@ -22,7 +22,8 @@ internal sealed record ServeSettings(
     string TargetName,
     DateTime CertificateEnds,
     IReadOnlyList<LoadedCertificate> Certificates,
-    int MaxTrialBalanceRows)
+    int MaxTrialBalanceRows,
+    int MaxPageSize)
 {
     public const string ListenVariable = "MAGNTRE_LISTEN";
     public const string CertificateVariable = "MAGNTRE_TLS_CERTIFICATE";
@@ -35,6 +36,7 @@ internal sealed record ServeSettings(
     public const string CoreIssuerVariable = "MAGNTRE_CORE_ISSUER";
     public const string TargetNameVariable = "MAGNTRE_TARGET_NAME";
     public const string MaxTrialBalanceRowsVariable = "MAGNTRE_MAX_TRIAL_BALANCE_ROWS";
+    public const string MaxPageSizeVariable = "MAGNTRE_MAX_PAGE_SIZE";
 
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
     private const UnixFileMode WritableByOthers = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
@@ -98,6 +100,7 @@ internal sealed record ServeSettings(
             MaxTrialBalanceRowsVariable,
             ReadLimits.DefaultTrialBalanceRows,
             ReadLimits.LargestTrialBalanceRows);
+        var pageSize = Count(environment, MaxPageSizeVariable, ReadLimits.DefaultPageSize, ReadLimits.LargestPageSize);
         var issuer = Value(CoreIssuerVariable);
         var targetName = Value(TargetNameVariable);
         TokenVerifier verifier;
@@ -148,7 +151,8 @@ internal sealed record ServeSettings(
             targetName,
             certificate.NotAfter.ToUniversalTime(),
             loaded,
-            trialBalanceRows);
+            trialBalanceRows,
+            pageSize);
     }
 
     private static int Count(IReadOnlyDictionary<string, string?> environment, string variable, int unset, int largest)

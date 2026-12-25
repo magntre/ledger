@@ -33,10 +33,13 @@ public sealed class AppendEntryCallTests(ClonedDatabase database) : IClassFixtur
         var unseen = await Assert.ThrowsAsync<RpcException>(
             () => client.BalanceAsync(second, ledger, cash, "2026-12-01"));
         var trial = await client.TrialBalanceAsync(first, ledger, "2026-12-01");
+        var lines = await client.AccountLinesAsync(
+            first, new ListAccountLinesRequest { LedgerId = ledger, AccountId = cash, From = "2026-12-01", To = "2026-12-01" });
 
         Assert.Equal(new CurrencyTotals { Currency = "NZD", Debits = "250", Credits = "0" }, Assert.Single(balance.Totals));
         Assert.Equal("NO_SUCH_LEDGER", unseen.Trailers.GetValue("magntre-refusal"));
         Assert.Equal(["billing:cash 250 0", "billing:sales 0 250"], trial.Rows.Select(row => $"{row.ExternalId} {row.Debits} {row.Credits}"));
+        Assert.Equal(["billing:invoice-1 250"], lines.Lines.Select(line => $"{line.EntryExternalId} {line.Amount}"));
         Assert.Equal(appended, repeated);
         Assert.Equal(StatusCode.AlreadyExists, conflict.StatusCode);
         Assert.Equal(appended, conflict.Trailers.GetValue("magntre-entry-id"));

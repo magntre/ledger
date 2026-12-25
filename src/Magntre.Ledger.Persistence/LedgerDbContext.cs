@@ -215,7 +215,7 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
             line.Property<DateOnly>("PostingDate")
                 .HasColumnName("posting_date")
                 .ValueGeneratedOnAdd();
-            line.HasIndex("TenantId", "LedgerId", "AccountId", "PostingDate")
+            line.HasIndex("TenantId", "LedgerId", "AccountId", "PostingDate", "EntryId", "Position")
                 .HasDatabaseName("ix_lines_account_posting_date")
                 .IncludeProperties("Amount", "Currency", "Side");
             line.HasOne<JournalEntry>().WithMany()
