@@ -39,7 +39,11 @@ order. Keep the order of the appends too, to send them again in it. A ledger or 
 again with a new ID, which takes the place of the old one in what is sent after. A plugin that made it gives both
 IDs to the others that use it, the one that locks periods included, so keep the old one. A ledger restored from a backup has lost what
 it accepted since, and only the callers can send it again. A caller that locks periods also keeps the latest date it
-locked each ledger through, or sent to lock and got no answer for.
+locked each ledger through, or sent to lock and got no answer for. A lock set since the backup is gone too, and
+nothing says so: entries dated in that period are taken again until the caller sends the lock again.
+
+The contract sets no period, and the ledger neither enforces one nor tells it: how far the backups go back is
+the operator's to say, and the operator tells whoever runs each caller.
 
 All plugins of a tenant share the keys of its ledgers, and all that use a ledger share the keys of its
 accounts and entries. Start a key with the plugin's own name, such as `billing:main`, and put no personal data in it.
@@ -63,6 +67,9 @@ use. A grant cannot be limited to ledgers or keys yet.
 A caller granted `ledger.read` for a tenant can read every ledger and account of that tenant, whichever plugin
 made them, and every line of every account.
 
+`ledger.accounts` and `ledger.ledgers` do not read, but they reveal IDs: a create with a key that exists answers
+the ID of that account or ledger, or names it in a trailer. This is a known limit.
+
 ## Methods
 
 ### `magntre.ledger.v1.LedgerService/CreateLedger`
@@ -75,6 +82,8 @@ plugin created it. The answer is the same in both cases.
 
 Creates an account in the ledger `ledger_id` under `external_id` and answers its `account_id`, a UUID in lower
 case. `ledger_id` is taken only as `CreateLedger` answers it: in lower case with its hyphens, and not all zeros.
+If the tenant has no ledger with it, also when another tenant has one, the answer is `NOT_FOUND`, and
+`magntre-refusal` says `NO_SUCH_LEDGER`.
 
 `balance_rule` is required and never changes:
 
@@ -103,9 +112,9 @@ case. The entry is stored whole or not at all, and is never changed afterwards.
 | `external_id` | a key, as under [Keys](#keys), unique among the entries of the ledger |
 | `posting_date` | `YYYY-MM-DD`, any date but `0001-01-01` |
 | `lines` | at least one and at most 1,000; their order is part of the entry |
-| `reverses_entry_id` | empty, or the `entry_id` of an entry of the ledger that this entry reverses in full (see [Reversing an entry](#reversing-an-entry)) |
-| `side` | `SIDE_DEBIT` or `SIDE_CREDIT` |
-| `amount` | minor units as a decimal number: digits only, no sign, space or leading zero, above zero and at most 170141183460469231731687303715884105727 |
+| `reverses_entry_id` | empty, or the `entry_id` of an entry of the ledger that this entry reverses in full (see [Reversing an entry](#reversing-an-entry)). Taken only as `AppendEntry` answers it: in lower case with its hyphens, and not all zeros |
+| `side` | `SIDE_DEBIT` or `SIDE_CREDIT`; any other value, also an unknown number, is refused with `UNDEFINED_SIDE` |
+| `amount` | minor units as a decimal number: digits only, no sign, space or leading zero, above zero and at most 170141183460469231731687303715884105727. `0` is refused with `ZERO_AMOUNT_LINE`; any other text that breaks this, such as an empty one or `007`, is a malformed field |
 | `currency` | 1 to 16 characters: `A` to `Z` and digits, starting with a letter, with a single `.`, `-` or `_` between them |
 
 In each currency the debits equal the credits, and each side's total is at most the largest amount. The request
@@ -113,12 +122,16 @@ limit of 64 KiB and the line limit both apply, whichever is reached first: 600 l
 amounts and currency codes, and 1,000 fit when no amount has more than 16 digits and no code more than three
 characters.
 
+Neither the ledger nor this contract knows how many decimal places a currency has. An `amount` counts minor units, and
+what the minor unit of a code is, the callers of a ledger agree on. Nothing records it and nothing converts, so
+all who use a ledger have to agree on it.
+
 A request that repeats the stored entry of its key, with the same posting date, the same lines in the same
 order and the same `reverses_entry_id`, appends nothing and answers that entry's `entry_id`, the same as the first time, also when the period is
 locked by then. So send the same key and content again.
 
 An entry that lowers very many accounts with long histories can take longer than the ledger allows, and then
-answers `UNAVAILABLE` each time it is sent.
+answers `DEADLINE_EXCEEDED` each time it is sent.
 
 | Case | Status | Trailers | What the caller does |
 |---|---|---|---|
@@ -131,7 +144,7 @@ answers `UNAVAILABLE` each time it is sent.
 | the entry to reverse is already reversed | `FAILED_PRECONDITION` | `magntre-refusal`, `magntre-reversed-by-entry-id` | does not send it again; reads that entry with `GetEntry` |
 | no entry to reverse | `NOT_FOUND` | `magntre-refusal` | fixes the request |
 | the reversal is not a mirror, or is dated too early | `INVALID_ARGUMENT` | `magntre-refusal` | fixes the request |
-| the entry breaks a rule | `INVALID_ARGUMENT` | `magntre-refusal`, and `magntre-currency` where one applies | fixes the request |
+| the entry breaks a rule, or a `side` is neither debit nor credit | `INVALID_ARGUMENT` | `magntre-refusal`, and `magntre-currency` where one applies | fixes the request |
 | a field is malformed, and the message names it | `INVALID_ARGUMENT` | | fixes the request |
 
 #### Reversing an entry
@@ -150,9 +163,29 @@ request again, under this key or another. Read the entry of `magntre-reversed-by
 taken back. The first entry stays reversed by the first reversal, so to book it anew, append an ordinary entry
 without `reverses_entry_id`.
 
-These refusals are answered in this order: `NO_SUCH_ENTRY`, `ALREADY_REVERSED`, `LINES_DO_NOT_MIRROR`,
-`DATE_BEFORE_REVERSED_ENTRY`. A repeat, or other content under a used key, is answered before them, and so is an
-entry that breaks a rule of its own, such as balancing. The period lock and the balance rules come after.
+#### Order of refusals
+
+An append that breaks more than one rule is answered for the first of these:
+
+1. the token, its scope, the limit on calls at once and the size of the request;
+2. a malformed field: `ledger_id`, `external_id`, `posting_date`, `reverses_entry_id`, then line by line
+   `account_id`, `amount`, `currency` and `side`. A `side` that is neither debit nor credit is refused at this
+   step too, but with `magntre-refusal` `UNDEFINED_SIDE`;
+3. `NO_LINES`;
+4. line by line in their order: `ZERO_AMOUNT_LINE`, or `AMOUNT_OVERFLOW` when this line takes the total of its side
+   in its currency past the largest amount;
+5. `UNBALANCED`;
+6. a repeat, or other content under a used key;
+7. `TOO_MANY_LINES`;
+8. for a reversal: `NO_SUCH_LEDGER` or `NO_SUCH_ENTRY`, then `ALREADY_REVERSED`, `LINES_DO_NOT_MIRROR` and
+   `DATE_BEFORE_REVERSED_ENTRY`;
+9. `PERIOD_LOCKED`;
+10. `NO_SUCH_LEDGER`;
+11. `NO_SUCH_ACCOUNT`;
+12. `OVERDRAWN`.
+
+Every step sees only the tenant's own ledgers: a ledger of another tenant has no key, entry or lock for this
+call.
 
 #### Refusal codes
 
@@ -170,12 +203,18 @@ The trailer `magntre-refusal` holds one of these:
 | `TOO_MANY_ROWS` | the trial balance has more rows than the ledger answers in one call |
 | `OVERDRAWN` | the account of `magntre-account-id` would break its balance rule in `magntre-currency` |
 | `NO_SUCH_LEDGER` | the tenant has no ledger with `ledger_id`, also when another tenant has one |
-| `NO_SUCH_ACCOUNT` | the ledger has no account with an `account_id` of a line |
+| `NO_SUCH_ACCOUNT` | the ledger has no account with the `account_id` of the request, or of a line |
 | `NO_SUCH_ENTRY` | the ledger has no entry with `entry_id`, or with `reverses_entry_id` |
 | `ALREADY_REVERSED` | an entry already reverses that of `reverses_entry_id`; `magntre-reversed-by-entry-id` has its ID |
 | `LINES_DO_NOT_MIRROR` | the lines are not those of the reversed entry with debit and credit swapped |
 | `DATE_BEFORE_REVERSED_ENTRY` | the posting date is before that of the reversed entry |
+| `PAGE_TOKEN_REFUSED` | the `page_token` of a list cannot be used |
 | `LOCK_DATE_TOO_LATE`, `LOCK_TOKEN_ALSO_APPENDS`, `LOCK_TOKEN_UNBOUND`, `LOCK_CALLER_NOT_NAMED` | a lock is refused (see `LockPeriod`) |
+
+With `AMOUNT_OVERFLOW`, `magntre-currency` is that of the line at which step 4 refused. With
+`OVERDRAWN`, of the accounts that would break their rule the trailers name the one with the lowest `account_id`,
+compared as text, and of its currencies the lowest, compared byte for byte. With `UNBALANCED`, if several currencies
+differ, `magntre-currency` names one of them, and which one is not promised.
 
 ### `magntre.ledger.v1.LedgerService/GetBalance`
 
@@ -188,7 +227,7 @@ the period is left out of the first one by asking for the day before it.
 
 | Field of the answer | Holds |
 |---|---|
-| `totals` | one `currency`, `debits` and `credits` for each currency that has a line, ordered by currency. Empty if the account has none |
+| `totals` | one `currency`, `debits` and `credits` for each currency that has a line, ordered by `currency`, compared byte for byte. Empty if the account has none |
 | `locked_through` | the date through which the ledger is locked, as `YYYY-MM-DD`; empty if it has no lock |
 | `final` | true if `as_of` is on or before `locked_through`, so that no entry can change this answer any more |
 
@@ -204,7 +243,7 @@ account normally has.
 | a total is above the largest amount | `OUT_OF_RANGE` | `magntre-currency` | does not send it again: the account's totals up to that date do not fit |
 | waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
 
-An account with so many lines that they cannot be summed in the time the ledger allows answers `UNAVAILABLE`
+An account with so many lines that they cannot be summed in the time the ledger allows answers `DEADLINE_EXCEEDED`
 each time.
 
 ### `magntre.ledger.v1.LedgerService/GetTrialBalance`
@@ -231,31 +270,34 @@ below 4 MiB.
 | a total of an account is above the largest amount | `OUT_OF_RANGE` | `magntre-account-id`, `magntre-currency` | does not send it again |
 | waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
 
-A ledger with so many lines that they cannot be summed in the time the ledger allows answers `UNAVAILABLE`
+A ledger with so many lines that they cannot be summed in the time the ledger allows answers `DEADLINE_EXCEEDED`
 each time.
 
 ### `magntre.ledger.v1.LedgerService/ListAccountLines`
 
-Lists the lines of the account `account_id` of the ledger `ledger_id` with a posting date from `from` to `to`,
+Lists the lines of the account `account_id` of the ledger `ledger_id` with a posting date from `from_date` to
+`to_date`,
 both included, a page at a time. Lines are ordered by posting date, then by `entry_id`, then by their place in
 the entry. The order of the entry IDs of one day is not a promise of the order they were appended in.
 
-`from` and `to` are required and written as `as_of` is, and `to` is not before `from`. `page_size` is the most
-lines to answer: 0 asks for the most the ledger answers, which is 1,000 unless its operator has set another
-number, up to 10,000, and a larger number is lowered to it. `page_token` is empty for the first page.
+`from_date` and `to_date` are required and written as `as_of` is. A `to_date` before `from_date` is malformed.
+`page_size` is the most lines to answer: 0 asks for the most the ledger answers, which is 1,000 unless its operator
+has set another number, up to 10,000, and a larger number is lowered to it. A negative one is malformed.
+`page_token` is empty for the first page.
 
 | Field of the answer | Holds |
 |---|---|
 | `lines` | each with `entry_id`, `entry_external_id`, `posting_date`, `side` (`SIDE_DEBIT` or `SIDE_CREDIT`), `amount` in minor units, as large as a total of `GetBalance`, and `currency` |
 | `next_page_token` | empty on the last page. Otherwise send it as `page_token` for the next one |
 | `locked_through` | the date through which the ledger was locked when the first page was read, never later than it is locked now; empty if it had no lock |
-| `final` | true if `to` is on or before `locked_through` |
+| `final` | true if `to_date` is on or before `locked_through` |
 
 A lock set during a walk does not make its later pages `final`: start a new list to see it.
 
 Ask until `next_page_token` is empty: a page can hold fewer lines than asked, or none. Do not read or change a
-token. It is good for the same `ledger_id`, `account_id`, `from` and `to`, and `page_size` may change from page
-to page. A token of another list, or of another release of the server, can be refused: start again without it.
+token. It is good for the same `ledger_id`, `account_id`, `from_date` and `to_date`, and `page_size` may change
+from page to page. No lifetime is promised for a token. A token that the ledger cannot use, such as one of another
+list or of another release of the server, is refused with `PAGE_TOKEN_REFUSED`: start again from the first page.
 
 Each page is read at its own moment. If `final` is true, the pages together are every line of the period, and
 they will not change. Otherwise an entry appended during the walk may be in a later page, or, if it sorts before
@@ -264,7 +306,8 @@ where the walk has got to, in none, so the lines need not add up to a balance re
 | Case | Status | Trailers | What the caller does |
 |---|---|---|---|
 | read | `OK` | | |
-| a field is malformed, or the token is not of this list, and the message names it | `INVALID_ARGUMENT` | | fixes the request; if the token is refused, starts again without it |
+| a field is malformed, and the message names it | `INVALID_ARGUMENT` | | fixes the request |
+| the page token cannot be used (`PAGE_TOKEN_REFUSED`) | `INVALID_ARGUMENT` | `magntre-refusal` | starts again from the first page |
 | the tenant has no such ledger (`NO_SUCH_LEDGER`), or the ledger no such account (`NO_SUCH_ACCOUNT`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
 | waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
 
@@ -280,7 +323,8 @@ and otherwise in none.
 | Case | Status | Trailers | What the caller does |
 |---|---|---|---|
 | read | `OK` | | |
-| a field is malformed, or the token is not of this list, and the message names it | `INVALID_ARGUMENT` | | fixes the request; if the token is refused, starts again without it |
+| a field is malformed, and the message names it | `INVALID_ARGUMENT` | | fixes the request |
+| the page token cannot be used (`PAGE_TOKEN_REFUSED`) | `INVALID_ARGUMENT` | `magntre-refusal` | starts again from the first page |
 | the tenant has no such ledger (`NO_SUCH_LEDGER`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
 | waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
 
@@ -309,7 +353,10 @@ A caller granted `ledger.lock` can lock every ledger of its tenant. A grant cann
 The ledger refuses a lock whose token has no certificate thumbprint, or also lists `LedgerService/AppendEntry`, so
 that a fault in a posting program cannot close a ledger for good. So the caller that locks has a certificate and does
 not post. The ledger also locks only for a caller that the operator names, by the token's `sub`, in the ledger's
-configuration. It checks all of this before it reads the request's fields.
+configuration. A lock request that breaks several rules is answered for the first of these: the token, the scope
+`ledger.lock`, the limit on calls at once and the size of the request, as for an append; then
+`LOCK_TOKEN_ALSO_APPENDS`, `LOCK_TOKEN_UNBOUND` and `LOCK_CALLER_NOT_NAMED`; then a malformed `ledger_id`, a
+malformed `through`, `LOCK_DATE_TOO_LATE` and last the look-up of the ledger.
 
 | Request field | |
 | --- | --- |
@@ -337,21 +384,33 @@ A lock waits for the appends in flight, and the appends that start meanwhile wai
 
 | Status | When | What the caller does |
 |---|---|---|
-| `INVALID_ARGUMENT` | a field is malformed | fixes the request |
+| `INVALID_ARGUMENT` | a field is malformed, a rule of an entry is broken, or a page token cannot be used | fixes the request; see the method |
 | `UNAUTHENTICATED` | the token is refused; `magntre-token-reason` says why | gets a new token |
 | `PERMISSION_DENIED` | the token does not list the method or is restricted, its tenant is not a UUID as above, or it may not lock (see `LockPeriod`) | does not send it again |
-| `NOT_FOUND` | the tenant has no ledger with `ledger_id`, also when another tenant has one, or the ledger has no account that a line names | sends it again only after creating what is missing |
+| `NOT_FOUND` | the tenant has no ledger with `ledger_id`, also when another tenant has one, or the ledger has no account or entry that the request names. `magntre-refusal` says which, also from `CreateAccount` (`NO_SUCH_LEDGER`) | creates what is missing before sending it again; an entry that is not there cannot be, so fixes the request |
 | `ALREADY_EXISTS` | the key has an account with another `balance_rule`, or an entry with other content | does not send it again as it is |
-| `FAILED_PRECONDITION` | an append is refused by a lock or a balance rule, a trial balance is too long, or a lock date is too late | see `AppendEntry`, `GetTrialBalance` and `LockPeriod` |
+| `FAILED_PRECONDITION` | an append is refused by a lock or a balance rule, the entry to reverse is already reversed, a trial balance is too long, or a lock date is too late | see `AppendEntry`, `GetTrialBalance` and `LockPeriod` |
 | `ABORTED` | it waited too long for another call, on the same key, account or ledger | sends it again, waiting longer each time |
 | `RESOURCE_EXHAUSTED` | the message is over 64 KiB, or the ledger has too many calls at once | does not send a message that large again; otherwise sends it again, waiting longer each time |
 | `UNAVAILABLE` | the ledger or its database cannot answer now | sends it again, waiting longer each time |
+| `DEADLINE_EXCEEDED` | the ledger's own time limit stopped the work, or the caller's deadline passed | sends it again, waiting longer each time, a bounded number of times, then stops and tells a person |
 | `OUT_OF_RANGE` | a total of a read is above the largest amount | does not send it again |
 | `INTERNAL` | a fault in the ledger, which its log records | may send it again, and reports it |
 
 Waits have a random part, so that callers do not return together. A call answered `RESOURCE_EXHAUSTED` did not
-happen. After `ABORTED`, `UNAVAILABLE`, `INTERNAL`, a deadline or no answer at all, the call may or may not have
+happen. After `ABORTED`, `UNAVAILABLE`, `INTERNAL`, `DEADLINE_EXCEEDED` or no answer at all, the call may or may not have
 happened: sending the same key again is safe.
+
+A lock refused with `LOCK_DATE_TOO_LATE` can be taken once the latest lock date has reached its `through`, as that
+date moves forward each UTC day. No other `FAILED_PRECONDITION` is ended by time alone (see `LockPeriod`).
+
+## Not in the contract yet
+
+These can be added without breaking a caller:
+
+- a way to read the limits that the operator has set;
+- pages or checkpoints for `GetBalance` and `GetTrialBalance`;
+- one call that reads many balances or entries.
 
 ## Another implementation
 

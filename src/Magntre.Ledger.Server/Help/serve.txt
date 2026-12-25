@@ -44,8 +44,9 @@ hosts: whoever can reach it can use up all its connections.
 
 The server keeps at most as many database connections as {{max-database-connections}} allows, whatever the
 Maximum Pool Size of the connection string says, and a call waits {{connection-wait-seconds}} seconds for one, opening it included. A call
-that the database does not answer is UNAVAILABLE. Such a
-call, and one that fails for another reason of the server's (INTERNAL), has a line in the log with
+that the database does not answer is UNAVAILABLE, and one that the server's time limit for a
+statement stops is DEADLINE_EXCEEDED. Such a call, and one that fails for another reason of the
+server's (INTERNAL), has a line in the log with
 its method, tenant, kind of failure and trace ID. So has a call whose tenant is not a UUID.
 
 environment, all required but those marked optional. Files are PEM:

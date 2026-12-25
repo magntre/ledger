@@ -34,7 +34,7 @@ public sealed class AppendEntryCallTests(ClonedDatabase database) : IClassFixtur
             () => client.BalanceAsync(second, ledger, cash, "2026-12-01"));
         var trial = await client.TrialBalanceAsync(first, ledger, "2026-12-01");
         var lines = await client.AccountLinesAsync(
-            first, new ListAccountLinesRequest { LedgerId = ledger, AccountId = cash, From = "2026-12-01", To = "2026-12-01" });
+            first, new ListAccountLinesRequest { LedgerId = ledger, AccountId = cash, FromDate = "2026-12-01", ToDate = "2026-12-01" });
 
         Assert.Equal(new CurrencyTotals { Currency = "NZD", Debits = "250", Credits = "0" }, Assert.Single(balance.Totals));
         Assert.Equal("NO_SUCH_LEDGER", unseen.Trailers.GetValue("magntre-refusal"));

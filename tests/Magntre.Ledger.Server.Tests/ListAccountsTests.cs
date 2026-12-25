@@ -64,6 +64,9 @@ public sealed class ListAccountsTests
 
         Assert.Equal(StatusCode.InvalidArgument, refused.StatusCode);
         Assert.Equal(problem, refused.Status.Detail);
+        Assert.Equal(
+            problem.StartsWith("page_token", StringComparison.Ordinal) ? "PAGE_TOKEN_REFUSED" : null,
+            refused.Trailers.GetValue("magntre-refusal"));
     }
 
     [Fact]

@@ -19,7 +19,7 @@ internal sealed partial class LedgerGrpcService
         if (request.PageToken.Length > 0)
         {
             after = AccountsWalk.Read(request.PageToken, ledger)
-                ?? throw Refused(StatusCode.InvalidArgument, "page_token is not a token of this list.");
+                ?? throw PageTokenRefusal();
         }
 
         await using var accounts = new LedgerDbContext(database, tenant);

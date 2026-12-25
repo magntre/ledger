@@ -34,6 +34,9 @@ internal sealed partial class LedgerGrpcService
     private static RpcException NoSuchAccountRefusal() =>
         Refusal(StatusCode.NotFound, "The ledger has no account with this account_id.", MissingRefusal.NoSuchAccount);
 
+    private static RpcException PageTokenRefusal() =>
+        Refusal(StatusCode.InvalidArgument, "page_token is not a token of this list.", ReadRefusal.PageTokenRefused);
+
     internal static string CodeOf(Enum refusal) => JsonNamingPolicy.SnakeCaseUpper.ConvertName(refusal.ToString());
 
     private static RpcException Refusal(

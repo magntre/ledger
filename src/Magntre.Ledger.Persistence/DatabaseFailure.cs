@@ -6,6 +6,19 @@ public static class DatabaseFailure
 {
     private const string QueryCanceled = "57014";
 
+    public static bool IsTimeLimit(Exception failure)
+    {
+        for (var cause = failure; cause is not null; cause = cause.InnerException)
+        {
+            if (cause is PostgresException postgres)
+            {
+                return postgres.SqlState == QueryCanceled;
+            }
+        }
+
+        return false;
+    }
+
     public static bool IsUnavailable(Exception failure)
     {
         for (var cause = failure; cause is not null; cause = cause.InnerException)
@@ -13,7 +26,7 @@ public static class DatabaseFailure
             switch (cause)
             {
                 case PostgresException postgres:
-                    return postgres.IsTransient || postgres.SqlState == QueryCanceled;
+                    return postgres.IsTransient;
                 case NpgsqlException or TimeoutException:
                     return true;
             }

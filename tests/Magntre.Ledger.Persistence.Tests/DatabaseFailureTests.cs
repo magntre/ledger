@@ -9,12 +9,22 @@ public sealed class DatabaseFailureTests
     private static PostgresException Postgres(string state) => new("text", "ERROR", "ERROR", state);
 
     [Theory]
-    [InlineData("57014")]
     [InlineData("57P01")]
     [InlineData("53300")]
     [InlineData("40001")]
-    public void A_timeout_or_a_passing_failure_of_the_server_is_unavailable(string state) =>
+    public void A_passing_failure_of_the_server_is_unavailable(string state) =>
         Assert.True(DatabaseFailure.IsUnavailable(new DbUpdateException("save", Postgres(state))));
+
+    [Fact]
+    public void A_statement_stopped_by_its_time_limit_is_told_apart()
+    {
+        var stopped = new DbUpdateException("save", Postgres("57014"));
+
+        Assert.True(DatabaseFailure.IsTimeLimit(stopped));
+        Assert.False(DatabaseFailure.IsUnavailable(stopped));
+        Assert.False(DatabaseFailure.IsTimeLimit(new DbUpdateException("save", Postgres("40001"))));
+        Assert.False(DatabaseFailure.IsTimeLimit(new NpgsqlException("pool", new TimeoutException())));
+    }
 
     [Theory]
     [InlineData("23505")]

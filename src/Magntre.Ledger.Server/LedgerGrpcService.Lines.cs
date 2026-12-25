@@ -12,14 +12,14 @@ internal sealed partial class LedgerGrpcService
         var tenant = TenantOf(context);
         var ledger = IdOf(request.LedgerId, "ledger_id is not a ledger ID.");
         var account = IdOf(request.AccountId, "account_id is not an account ID.");
-        if (DateOf(request.From) is not { } from)
+        if (DateOf(request.FromDate) is not { } from)
         {
-            throw Refused(StatusCode.InvalidArgument, "from is not a date.");
+            throw Refused(StatusCode.InvalidArgument, "from_date is not a date.");
         }
 
-        if (DateOf(request.To) is not { } to || to < from)
+        if (DateOf(request.ToDate) is not { } to || to < from)
         {
-            throw Refused(StatusCode.InvalidArgument, "to is not a date on or after from.");
+            throw Refused(StatusCode.InvalidArgument, "to_date is not a date on or after from_date.");
         }
 
         if (request.PageSize < 0)
@@ -32,7 +32,7 @@ internal sealed partial class LedgerGrpcService
         if (request.PageToken.Length > 0)
         {
             walk = LinesWalk.Read(request.PageToken, asked)
-                ?? throw Refused(StatusCode.InvalidArgument, "page_token is not a token of this list.");
+                ?? throw PageTokenRefusal();
         }
 
         await using var lines = new LedgerDbContext(database, tenant);
