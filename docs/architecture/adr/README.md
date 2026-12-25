@@ -62,3 +62,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0035](0035-an-account-is-created-over-grpc.md): An account is created over gRPC
 - [0036](0036-each-row-records-the-caller-that-created-it.md): Each row records the caller that created it
 - [0037](0037-an-entry-is-appended-over-grpc.md): An entry is appended over gRPC
+- [0038](0038-a-balance-is-read-over-grpc.md): A balance is read over gRPC

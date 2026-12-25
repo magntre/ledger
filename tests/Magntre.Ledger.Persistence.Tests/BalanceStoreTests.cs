@@ -97,10 +97,12 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
         var books = await BooksAsync();
         var other = await BooksAsync(books.Tenant);
         var logger = new CapturingLogger();
+        var noLedger = books with { Ledger = new LedgerId(Guid.NewGuid()) };
 
+        Assert.Equal(new BalanceNoSuchLedger(), await BalanceAsync(noLedger, books.Cash, Day(20), logger));
         Assert.Equal(new BalanceNoSuchAccount(), await BalanceAsync(books, Guid.NewGuid(), Day(20), logger));
         Assert.Equal(new BalanceNoSuchAccount(), await BalanceAsync(books, other.Cash, Day(20), logger));
-        Assert.Equal([61, 61], logger.EventIds);
+        Assert.Equal([64, 61, 61], logger.EventIds);
     }
 
     [Fact]
@@ -110,7 +112,7 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
         await AppendAsync(books, "A", Day(10), (books.Cash, Usd, 100, Side.Debit), (books.Sales, Usd, 100, Side.Credit));
         var stranger = books with { Tenant = new TenantId(Guid.NewGuid()) };
 
-        Assert.Equal(new BalanceNoSuchAccount(), await BalanceAsync(stranger, books.Cash, Day(20)));
+        Assert.Equal(new BalanceNoSuchLedger(), await BalanceAsync(stranger, books.Cash, Day(20)));
     }
 
     [Fact]

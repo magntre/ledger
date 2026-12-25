@@ -15,6 +15,8 @@ internal sealed class LedgerClient : IAsyncDisposable
 
     private const string Append = "/magntre.ledger.v1.LedgerService/AppendEntry";
 
+    private const string Balance = "/magntre.ledger.v1.LedgerService/GetBalance";
+
     private readonly Signer signer;
     private readonly WebApplication application;
     private readonly GrpcChannel channel;
@@ -89,6 +91,12 @@ internal sealed class LedgerClient : IAsyncDisposable
             cancellationToken: TestContext.Current.CancellationToken));
         return response.EntryId;
     }
+
+    public async Task<GetBalanceResponse> BalanceAsync(string tenant, string ledger, string account, string asOf) =>
+        await CallAsync(tenant, Balance, compress: false, (client, headers) => client.GetBalanceAsync(
+            new GetBalanceRequest { LedgerId = ledger, AccountId = account, AsOf = asOf },
+            headers,
+            cancellationToken: TestContext.Current.CancellationToken));
 
     private async Task<TResponse> CallAsync<TResponse>(
         string tenant,

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.Json;
 using Grpc.Core;
 using Magntre.Ledger.Persistence;
 using Magntre.Ledger.V1;
@@ -10,17 +9,12 @@ internal enum AppendRefusal
 {
     PeriodLocked,
     Overdrawn,
-    NoSuchLedger,
-    NoSuchAccount,
 }
 
 internal sealed partial class LedgerGrpcService
 {
-    private const string RefusalTrailer = "magntre-refusal";
     private const string EntryIdTrailer = "magntre-entry-id";
     private const string LockedThroughTrailer = "magntre-locked-through";
-    private const string CurrencyTrailer = "magntre-currency";
-    private const string DateFormat = "yyyy-MM-dd";
 
     private static readonly EntrySettings Entries = new();
 
@@ -54,12 +48,6 @@ internal sealed partial class LedgerGrpcService
             throw Answer(rejected);
         }
     }
-
-    internal static DateOnly? DateOf(string text) =>
-        DateOnly.TryParseExact(text, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-        && date != default
-            ? date
-            : null;
 
     internal static Int128? AmountOf(string text) =>
         Int128.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var amount)
@@ -109,17 +97,16 @@ internal sealed partial class LedgerGrpcService
             StatusCode.FailedPrecondition,
             "The posting date is in a locked period.",
             AppendRefusal.PeriodLocked,
-            (LockedThroughTrailer, locked.LockedThrough.ToString(DateFormat, CultureInfo.InvariantCulture))),
+            (LockedThroughTrailer, TextOf(locked.LockedThrough))),
         Overdrawn overdrawn => throw Refusal(
             StatusCode.FailedPrecondition,
             "The entry would take an account below zero.",
             AppendRefusal.Overdrawn,
             (AccountIdTrailer, overdrawn.Account.ToString()),
             (CurrencyTrailer, overdrawn.Currency.Value)),
-        AppendNoSuchLedger => throw Refusal(
-            StatusCode.NotFound, "The tenant has no ledger with this ledger_id.", AppendRefusal.NoSuchLedger),
+        AppendNoSuchLedger => throw NoSuchLedgerRefusal(),
         AppendNoSuchAccount => throw Refusal(
-            StatusCode.NotFound, "The ledger has no account with an account_id of a line.", AppendRefusal.NoSuchAccount),
+            StatusCode.NotFound, "The ledger has no account with an account_id of a line.", MissingRefusal.NoSuchAccount),
     };
 
     internal static RpcException Answer(EntryRejectedException rejected) => Refusal(
@@ -127,21 +114,4 @@ internal sealed partial class LedgerGrpcService
         rejected.Message,
         rejected.Reason,
         rejected.Currency is { } currency ? [(CurrencyTrailer, currency.Value)] : []);
-
-    internal static string CodeOf(Enum refusal) => JsonNamingPolicy.SnakeCaseUpper.ConvertName(refusal.ToString());
-
-    private static RpcException Refusal(
-        StatusCode status,
-        string detail,
-        Enum refusal,
-        params ReadOnlySpan<(string Name, string Value)> trailers)
-    {
-        var metadata = new Metadata { { RefusalTrailer, CodeOf(refusal) } };
-        foreach (var (name, value) in trailers)
-        {
-            metadata.Add(name, value);
-        }
-
-        return new RpcException(new Status(status, detail), metadata);
-    }
 }

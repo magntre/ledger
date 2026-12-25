@@ -33,14 +33,9 @@ public sealed class BalanceStore(
             Report(tenant, ledger.Value, result);
             return result;
         }
-        catch (Exception failure) when (!cancellationToken.IsCancellationRequested && (AppendFailure.IsStatementTimeout(failure) || AppendFailure.IsLockTimeout(failure)))
+        catch (Exception failure) when (!cancellationToken.IsCancellationRequested && AppendFailure.IsLockTimeout(failure))
         {
-            BalanceStoreLog.Busy(
-                logger,
-                tenant,
-                ledger.Value,
-                AppendSettings.WholeMilliseconds(limits.LockTimeout),
-                AppendSettings.WholeMilliseconds(limits.StatementTimeout));
+            BalanceStoreLog.Busy(logger, tenant, ledger.Value, AppendSettings.WholeMilliseconds(limits.LockTimeout));
             return new BalanceBusy();
         }
     }
@@ -52,7 +47,10 @@ public sealed class BalanceStore(
             .AnyAsync(row => row.LedgerId == ledger && row.Id == account, cancellationToken);
         if (!exists)
         {
-            return new BalanceNoSuchAccount();
+            var hasLedger = await context.Set<Ledger>()
+                .AsNoTracking()
+                .AnyAsync(row => row.Id == ledger, cancellationToken);
+            return hasLedger ? new BalanceNoSuchAccount() : new BalanceNoSuchLedger();
         }
 
         var lockedThrough = await LedgerLocks.CurrentAsync(context, ledger, cancellationToken);
@@ -87,6 +85,9 @@ public sealed class BalanceStore(
     {
         switch (result)
         {
+            case BalanceNoSuchLedger:
+                BalanceStoreLog.NoSuchLedger(logger, tenant, ledger);
+                break;
             case BalanceNoSuchAccount:
                 BalanceStoreLog.NoSuchAccount(logger, tenant, ledger);
                 break;

@@ -129,6 +129,7 @@ public sealed partial class AppendEntryTests
         Assert.Equal(
             Enum.GetValues<EntryRejectionReason>().Cast<Enum>()
                 .Concat(Enum.GetValues<AppendRefusal>().Cast<Enum>())
+                .Concat(Enum.GetValues<MissingRefusal>().Cast<Enum>())
                 .Select(LedgerGrpcService.CodeOf)
                 .Order(StringComparer.Ordinal),
             CodeRow().Matches(section).Select(row => row.Groups[1].Value).Order(StringComparer.Ordinal));
