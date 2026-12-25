@@ -7,7 +7,7 @@ namespace Magntre.Ledger.Persistence.Tests;
 public class AppendFailureTests
 {
     [Theory]
-    [InlineData(typeof(EntryStoreLog), 8)]
+    [InlineData(typeof(EntryStoreLog), 9)]
     [InlineData(typeof(PeriodLockStoreLog), 4)]
     [InlineData(typeof(AccountStoreLog), 5)]
     [InlineData(typeof(LedgerStoreLog), 3)]

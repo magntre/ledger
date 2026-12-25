@@ -85,6 +85,12 @@ number of cases that the tests expect.
 time (ADR 0026). It reaches every TLS connection of the process, has to run before any of them,
 and the TLS profiles of the SDK refuse to be made without it.
 
+`TlsClientProfile.Options(host)` gives the options of a call to a server that an authority vouches for.
+`TlsClientProfile.Exactly(server, refused)` gives those of a handshake that passes only when the server presents
+exactly that certificate. It offers HTTP/2, sends no certificate and no server name, and checks no name,
+authority or date, so it is for asking whether one's own server is up, as `status` does, and never for a call.
+`refused` runs during the handshake when another certificate is presented, before the handshake fails.
+
 `tests/Magntre.Sdk.Tls.Tests` calls it from a module initializer. The token test project never
 calls it, and `UnrestrictedTlsTests` relies on that to show that no profile is made without it.
 A change of the group cannot be undone in a process, so tests with and without the load are in

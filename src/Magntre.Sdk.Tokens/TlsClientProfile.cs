@@ -42,9 +42,11 @@ public sealed class TlsClientProfile
         return options;
     }
 
-    internal static SslClientAuthenticationOptions Exactly(X509Certificate2 server, Action refused)
+    public static SslClientAuthenticationOptions Exactly(X509Certificate2 server, Action refused)
     {
         PlatformTls.RequireLoaded();
+        ArgumentNullException.ThrowIfNull(server);
+        ArgumentNullException.ThrowIfNull(refused);
         var options = Restricted([server]);
         options.ApplicationProtocols = [SslApplicationProtocol.Http2];
         options.RemoteCertificateValidationCallback = (_, certificate, _, _) =>

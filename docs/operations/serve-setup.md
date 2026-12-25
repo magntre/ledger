@@ -8,15 +8,17 @@ works offline and is the reference:
 docker run --rm magntre-ledger:<commit> serve --help
 ```
 
-Checked by hand with the core at commit `40ba93dea8c8`, PostgreSQL 19.0, Npgsql 11.0.0, OpenSSL 3.5.5 and,
-for Kubernetes, k3s v1.38.0-rc3.
+Checked by hand with the core at commit `aca42a231e7d`, PostgreSQL 19.0, Npgsql 11.0.0 and OpenSSL 3.5. Section 6,
+Kubernetes, was checked with the core at commit `40ba93dea8c8` and k3s v1.38.0-rc3. The core has no releases
+yet, and no other commit has been checked. The steps of section 3 for a core that already has its authorities
+have not been run.
 
 ## 1. What has to exist first
 
 - The database and its two roles, as `migrate --help` says, reachable as
   [Setting up PostgreSQL authentication](postgres-setup.md) describes.
 - A running platform core, set up as
-  [its operator page](https://github.com/magntre/core/blob/40ba93dea8c8/docs/operator/README.md) says.
+  [its operator page](https://github.com/magntre/core/blob/aca42a231e7d/docs/operator/README.md) says.
 - The ledger's image, built from a commit as the
   [README](https://github.com/magntre/ledger#container-image) says.
 
@@ -50,10 +52,7 @@ The server needs its certificate and key, and three authorities that must be sep
 issues the server certificates of plugins, the ledger's among them (`server-ca`), the one that issues
 caller certificates (`caller-ca`) and the one that issued the core's server certificate (`core-ca`).
 
-A core that is already running has two of these: `caller-ca` is the authority of its `server.callerCAs`, and
-`core-ca` the one that issued its `server.certificate`. Delete the lines `authority caller-ca` and
-`authority core-ca` from the commands below, and after running them copy those two certificates to
-`pki/caller-ca.pem` and `pki/core-ca.pem`.
+With a core that is already running, read what follows the commands before you run them.
 
 On a machine of your own with OpenSSL 3.5 or later, in a folder outside any repository, with the ledger's
 host name in the first line:
@@ -84,12 +83,33 @@ chmod 644 pki/*.pem
 chmod 400 pki/server.key
 ```
 
-- The authorities last three years and the server certificate 90 days. The log warns before a certificate
+A core set up as
+[its page](https://github.com/magntre/core/blob/aca42a231e7d/docs/operator/README.md#making-the-certificates) says
+has all three already, under other names:
+
+| Here | On the core's page |
+| --- | --- |
+| `server-ca` | `plugin-ca`, not the core's `server-ca` |
+| `caller-ca` | `caller-ca` |
+| `core-ca` | the core's `server-ca` |
+
+The keys of those authorities stay where they are. Run `mkdir ca pki`, and copy the certificates `plugin-ca.crt` to
+`pki/server-ca.pem`, `caller-ca.crt` to `pki/caller-ca.pem` and the core's `server-ca.crt` to `pki/core-ca.pem`. Then
+run the commands above without the `mkdir` line, the three `authority` lines and `openssl x509`. Sign the request
+as the core's page does for a target: copy `ca/server.csr` and `ca/server.ext` to the host that keeps
+`plugin-ca.key`, run there the line below, and copy `server.pem` back to `pki/`, with mode 644.
+
+```sh
+openssl x509 -req -in server.csr -CA plugin-ca.crt -CAkey plugin-ca.key -days 90 -extfile server.ext -out server.pem
+```
+
+- The authorities made here last three years and the server certificate 90 days. The log warns before a certificate
   ends.
-- `ca/` holds the keys of the authorities. Keep a copy somewhere safe, since renewing needs them, and never
+- `ca/` holds the keys of the authorities made here. Keep a copy somewhere safe, since renewing needs them, and never
   put it on the machine that runs the ledger.
 - To renew the server certificate, set `host` again, run the `openssl req`, `printf` and `openssl x509` lines
-  where `ca/` is, and give the ledger the new `pki/server.pem`.
+  where `ca/` is, and give the ledger the new `pki/server.pem`. With the core's
+  authorities, sign the new request on their host as above.
 - Nothing checks whether a certificate was revoked. To stop trusting a leaked caller key, replace the
   caller authority.
 - A changed file takes a restart of the ledger.
@@ -99,7 +119,7 @@ Copy the certificate of the database's authority to `pki/database-ca.pem`.
 ## 4. The core's configuration
 
 Make a secret for the ledger as the core's page says under
-[Credentials](https://github.com/magntre/core/blob/40ba93dea8c8/docs/operator/README.md#credentials),
+[Credentials](https://github.com/magntre/core/blob/aca42a231e7d/docs/operator/README.md#credentials),
 save it as `pki/core.secret`, and put its digest in the core's file. These are the ledger's entries there:
 the target, and the caller that registers it.
 
@@ -152,7 +172,7 @@ The ledger writes a caller's `name` into every ledger, account, entry and period
 and neither an entry nor a lock can be changed. Name a caller after its program, never a person, and never give
 the name of a removed caller to another program.
 
-[Reload the core](https://github.com/magntre/core/blob/40ba93dea8c8/docs/operator/README.md#reloading)
+[Reload the core](https://github.com/magntre/core/blob/aca42a231e7d/docs/operator/README.md#reloading)
 to apply the change.
 
 `certificateOnly` and `separate` are the marks on `ledger.lock` that `serve --help` asks for. They limit who can be
@@ -198,6 +218,13 @@ chmod 644 pki/*.pem
 sudo chown 1654:1654 pki/server.key pki/core.secret pki/server.pgpass
 sudo chmod 400 pki/server.key pki/core.secret pki/server.pgpass
 docker run --detach --name ledger --restart unless-stopped --read-only --env-file ledger.env -v "$PWD/pki:/pki:ro" -p <address>:8443:8443 magntre-ledger:<commit>
+```
+
+To see that the database fits before `serve` starts, or afterwards, run `check` with the same environment and
+files:
+
+```sh
+docker run --rm --read-only --env-file ledger.env -v "$PWD/pki:/pki:ro" magntre-ledger:<commit> check
 ```
 
 In `-p`, `<address>` is one of the machine's addresses that only callers reach: the port must not be reachable

@@ -102,6 +102,7 @@ case. The entry is stored whole or not at all, and is never changed afterwards.
 | `external_id` | a key, as under [Keys](#keys), unique among the entries of the ledger |
 | `posting_date` | `YYYY-MM-DD`, any date but `0001-01-01` |
 | `lines` | at least one and at most 1,000; their order is part of the entry |
+| `reverses_entry_id` | empty, or the `entry_id` of an entry of the ledger that this entry reverses in full (see [Reversing an entry](#reversing-an-entry)) |
 | `side` | `SIDE_DEBIT` or `SIDE_CREDIT` |
 | `amount` | minor units as a decimal number: digits only, no sign, space or leading zero, above zero and at most 170141183460469231731687303715884105727 |
 | `currency` | 1 to 16 characters: `A` to `Z` and digits, starting with a letter, with a single `.`, `-` or `_` between them (ADR 0020) |
@@ -111,8 +112,8 @@ limit of 64 KiB and the line limit both apply, whichever is reached first: 600 l
 amounts and currency codes, and 1,000 fit when no amount has more than 16 digits and no code more than three
 characters.
 
-A request that repeats the stored entry of its key, with the same posting date and the same lines in the same
-order, appends nothing and answers that entry's `entry_id`, the same as the first time, also when the period is
+A request that repeats the stored entry of its key, with the same posting date, the same lines in the same
+order and the same `reverses_entry_id`, appends nothing and answers that entry's `entry_id`, the same as the first time, also when the period is
 locked by then. So send the same key and content again.
 
 An entry that lowers very many accounts with long histories can take longer than the ledger allows, and then
@@ -126,8 +127,31 @@ answers `UNAVAILABLE` each time it is sent.
 | the posting date is locked | `FAILED_PRECONDITION` | `magntre-refusal`, `magntre-locked-through` | chooses a later date. The key is not used |
 | an account would go below zero | `FAILED_PRECONDITION` | `magntre-refusal`, `magntre-account-id`, `magntre-currency` | sends the same entry after a credit |
 | no such ledger or account | `NOT_FOUND` | `magntre-refusal` | creates it, then sends the same key |
+| the entry to reverse is already reversed | `FAILED_PRECONDITION` | `magntre-refusal`, `magntre-reversed-by-entry-id` | does not send it again; reads that entry with `GetEntry` |
+| no entry to reverse | `NOT_FOUND` | `magntre-refusal` | fixes the request |
+| the reversal is not a mirror, or is dated too early | `INVALID_ARGUMENT` | `magntre-refusal` | fixes the request |
 | the entry breaks a rule | `INVALID_ARGUMENT` | `magntre-refusal`, and `magntre-currency` where one applies | fixes the request |
 | a field is malformed, and the message names it | `INVALID_ARGUMENT` | | fixes the request |
+
+#### Reversing an entry
+
+An entry is never changed or removed. To undo one, append a new entry whose `reverses_entry_id` is its `entry_id`
+and whose lines are its lines with debit and credit swapped: each as many times as in that entry, in any order
+(ADR 0046). The posting date is in an open period and not before that of the entry it reverses. Every other rule
+of an append applies.
+
+The entry to reverse may be in a locked period, and the reversal is then dated after the lock. In a ledger locked
+through `2026-12-31`, an entry of `2026-12-15` is reversed by one dated `2027-01-02`.
+
+An entry is reversed at most once by an entry that names it. `ALREADY_REVERSED` is permanent: do not send the
+request again, under this key or another. Read the entry of `magntre-reversed-by-entry-id`, which takes
+`ledger.read`: it may be the undo you meant to make. A reversal can itself be reversed, which is how an undo is
+taken back. The first entry stays reversed by the first reversal, so to book it anew, append an ordinary entry
+without `reverses_entry_id`.
+
+These refusals are answered in this order: `NO_SUCH_ENTRY`, `ALREADY_REVERSED`, `LINES_DO_NOT_MIRROR`,
+`DATE_BEFORE_REVERSED_ENTRY`. A repeat, or other content under a used key, is answered before them, and so is an
+entry that breaks a rule of its own, such as balancing. The period lock and the balance rules come after.
 
 #### Refusal codes
 
@@ -146,7 +170,10 @@ The trailer `magntre-refusal` holds one of these:
 | `OVERDRAWN` | the account of `magntre-account-id` would break its balance rule in `magntre-currency` |
 | `NO_SUCH_LEDGER` | the tenant has no ledger with `ledger_id`, also when another tenant has one |
 | `NO_SUCH_ACCOUNT` | the ledger has no account with an `account_id` of a line |
-| `NO_SUCH_ENTRY` | the ledger has no entry with `entry_id` |
+| `NO_SUCH_ENTRY` | the ledger has no entry with `entry_id`, or with `reverses_entry_id` |
+| `ALREADY_REVERSED` | an entry already reverses that of `reverses_entry_id`; `magntre-reversed-by-entry-id` has its ID |
+| `LINES_DO_NOT_MIRROR` | the lines are not those of the reversed entry with debit and credit swapped |
+| `DATE_BEFORE_REVERSED_ENTRY` | the posting date is before that of the reversed entry |
 | `LOCK_DATE_TOO_LATE`, `LOCK_TOKEN_ALSO_APPENDS`, `LOCK_TOKEN_UNBOUND`, `LOCK_CALLER_NOT_NAMED` | a lock is refused (see `LockPeriod`) |
 
 ### `magntre.ledger.v1.LedgerService/GetBalance`
@@ -260,7 +287,8 @@ and otherwise in none.
 
 Reads the entry `entry_id` of the ledger `ledger_id`: its `entry_id`, `external_id`, `posting_date` as `YYYY-MM-DD`
 and `lines`. Each line has `account_id`, `side`, `amount` and `currency` as `AppendEntry` takes them, in the order
-they were appended in. It is how the other side of a line of `ListAccountLines`, and the entry
+they were appended in. `reverses_entry_id` is the entry this one reverses and `reversed_by_entry_id` the entry
+that reverses it, each empty if there is none. It is how the other side of a line of `ListAccountLines`, and the entry
 that an `AppendEntry` conflicts with, are read.
 
 | Case | Status | Trailers | What the caller does |

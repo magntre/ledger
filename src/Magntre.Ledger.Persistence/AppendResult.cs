@@ -17,3 +17,11 @@ public sealed record Overdrawn(AccountId Account, CurrencyCode Currency) : Appen
 public sealed record AppendNoSuchLedger : AppendResult;
 
 public sealed record AppendNoSuchAccount : AppendResult;
+
+public sealed record NoSuchReversedEntry : AppendResult;
+
+public sealed record AlreadyReversed(EntryId ReversedBy) : AppendResult;
+
+public sealed record LinesDoNotMirror : AppendResult;
+
+public sealed record DateBeforeReversedEntry : AppendResult;

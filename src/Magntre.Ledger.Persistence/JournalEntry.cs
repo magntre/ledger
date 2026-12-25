@@ -15,4 +15,6 @@ internal sealed class JournalEntry
     public required DateTimeOffset CreatedAt { get; init; }
 
     public required string CreatedBy { get; init; }
+
+    public Guid? ReversesEntryId { get; init; }
 }

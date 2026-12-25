@@ -145,6 +145,7 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
                 table.HasCheckConstraint("ck_entries_external_id", ExternalIdCheck);
                 table.HasCheckConstraint("ck_entries_posting_date", "posting_date <> '0001-01-01'");
                 table.HasCheckConstraint("ck_entries_created_by", CreatedByCheck);
+                table.HasCheckConstraint("ck_entries_reverses_another", "reverses_entry_id <> id");
             });
             entry.HasKey(row => new { row.TenantId, row.LedgerId, row.Id });
             entry.Property(row => row.TenantId).HasColumnName("tenant_id");
@@ -154,6 +155,7 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
             entry.Property(row => row.PostingDate).HasColumnName("posting_date");
             entry.Property(row => row.CreatedAt).HasColumnName("created_at");
             entry.Property(row => row.CreatedBy).HasColumnName("created_by").UseCollation("C");
+            entry.Property(row => row.ReversesEntryId).HasColumnName("reverses_entry_id");
             entry.Property<ulong>("TransactionId")
                 .HasColumnName("transaction_id")
                 .HasColumnType("xid8")
@@ -162,6 +164,14 @@ public sealed class LedgerDbContext(DbContextOptions<LedgerDbContext> options, T
             entry.HasIndex(row => new { row.TenantId, row.LedgerId, row.ExternalId })
                 .IsUnique()
                 .HasDatabaseName("ux_entries_external_id");
+            entry.HasIndex(row => new { row.TenantId, row.LedgerId, row.ReversesEntryId })
+                .IsUnique()
+                .HasFilter("reverses_entry_id IS NOT NULL")
+                .HasDatabaseName("ux_entries_reverses_entry_id");
+            entry.HasOne<JournalEntry>().WithMany()
+                .HasForeignKey(row => new { row.TenantId, row.LedgerId, row.ReversesEntryId })
+                .HasPrincipalKey(row => new { row.TenantId, row.LedgerId, row.Id })
+                .OnDelete(DeleteBehavior.Restrict);
             entry.HasOne<Ledger>().WithMany()
                 .HasForeignKey(row => new { row.TenantId, row.LedgerId })
                 .HasPrincipalKey(ledger => new { ledger.TenantId, ledger.Id })

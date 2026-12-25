@@ -17,7 +17,7 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225021411_OrderAccountIndexByEntryAndPosition";
+    public override string LastMigrationId => "20261225043002_ReverseEntries";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -112,6 +112,10 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("posting_date");
 
+                b.Property<Guid?>("ReversesEntryId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reverses_entry_id");
+
                 b.Property<ulong>("TransactionId")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("xid8")
@@ -124,6 +128,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .IsUnique()
                     .HasDatabaseName("ux_entries_external_id");
 
+                b.HasIndex("TenantId", "LedgerId", "ReversesEntryId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_entries_reverses_entry_id")
+                    .HasFilter("reverses_entry_id IS NOT NULL");
+
                 b.ToTable("entries", t =>
                     {
                         t.HasCheckConstraint("ck_entries_created_by", "char_length(created_by) <= 128 AND created_by ~ '^[!-~]+$'");
@@ -131,6 +140,8 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_entries_external_id", "char_length(external_id) <= 128 AND external_id ~ '^[A-Za-z0-9_.:/-]+$'");
 
                         t.HasCheckConstraint("ck_entries_posting_date", "posting_date <> '0001-01-01'");
+
+                        t.HasCheckConstraint("ck_entries_reverses_another", "reverses_entry_id <> id");
                     });
             });
 
@@ -283,6 +294,11 @@ partial class LedgerDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("TenantId", "LedgerId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+
+                b.HasOne("Magntre.Ledger.Persistence.JournalEntry", null)
+                    .WithMany()
+                    .HasForeignKey("TenantId", "LedgerId", "ReversesEntryId")
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
         modelBuilder.Entity("Magntre.Ledger.Persistence.JournalLine", b =>
