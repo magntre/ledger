@@ -21,6 +21,7 @@ only what is too long for the help or changes faster than the executable.
   and a PostgreSQL that accepts the ledger over TLS only.
 - [Running serve with the platform core](serve-setup.md): certificates, the core's configuration,
   containers and Kubernetes.
+- [Resource needs](resource-needs.md): memory, CPU, disk and connections, as measured.
 - [Backup and restore](backup-restore.md): what to keep, how to restore it, and what callers have to do
   afterwards.
 
