@@ -11,12 +11,12 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <ContractCommit>6c53b77f7c80a871812d79ae50423adeedb96489</ContractCommit>
+    <ContractCommit>18f1420ac616f838c3612fdd55f4834c0f860d4c92dccc1c37af4496367301d9</ContractCommit>
   </PropertyGroup>
 
   <ItemGroup>
-    <ContractFile Include="..\..\proto\magntre\ledger\v1\ledger.proto" Sha256="4f0433b28f632fb81912743ec4d14be47d6201ad1904592ccf9328c49a636157" />
-    <ContractFile Include="..\..\docs\plugins\README.md" Sha256="38dd6105b977ef8aadec0f5aafcf2eb0a91370310854cd779c35ccb07e33687d" />
+    <ContractFile Include="..\..\proto\magntre\ledger\v1\ledger.proto" Sha256="f5a9bd1b37e29cb8a3df736e78781ca4a6fe8ec6b7fd8448022b3cec09f28e53" />
+    <ContractFile Include="..\..\docs\plugins\README.md" Sha256="ce480417bcebe48512f54964a04b9d157aa1400b4a8b09ae39112fdd652b9ef9" />
     <ContractFolderFile Include="..\..\proto\**;..\..\docs\plugins\**" />
   </ItemGroup>
 

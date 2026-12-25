@@ -8,6 +8,7 @@ namespace Magntre.Ledger.Server;
 internal enum ReadRefusal
 {
     TooManyRows,
+    PageTokenRefused,
 }
 
 internal sealed partial class LedgerGrpcService

@@ -2,6 +2,7 @@ using Grpc.Core;
 using Magntre.Ledger.V1;
 using Magntre.Sdk.AspNetCore.Tests;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Magntre.Ledger.Server.Tests;
 
@@ -46,6 +47,18 @@ public sealed class CallFailuresTests : IDisposable
         Assert.Contains("tenant acme answered INTERNAL. Failure: InvalidOperationException.", line.Text, StringComparison.Ordinal);
         Assert.Contains(nameof(Thrown), line.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("billing", line.Text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("57014", StatusCode.DeadlineExceeded, "DEADLINE_EXCEEDED")]
+    [InlineData("57P01", StatusCode.Unavailable, "UNAVAILABLE")]
+    public async Task A_failure_of_the_database_is_answered_by_its_kind(string state, StatusCode expected, string logged)
+    {
+        var status = await StatusOfAsync(new PostgresException("text", "ERROR", "ERROR", state));
+
+        Assert.Equal(expected, status.StatusCode);
+        var line = Assert.Single(log.Lines);
+        Assert.Contains($"tenant acme answered {logged}. Failure: PostgresException {state}.", line.Text, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -73,3 +73,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0046](0046-a-reversing-entry-names-the-entry-it-reverses.md): A reversing entry names the entry it reverses
 - [0047](0047-how-a-release-is-made-and-checked.md): How a release is made, and what checks its compatibility
 - [0048](0048-the-contract-is-kept-in-its-own-repository.md): The ledger's contract is kept in its own repository
+- [0049](0049-the-contract-changes-taken-before-0-1.md): The contract changes taken before 0.1

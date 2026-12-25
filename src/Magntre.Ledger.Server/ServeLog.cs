@@ -68,4 +68,11 @@ internal static partial class ServeLog
         string tokenId,
         string? traceId,
         long leftOut);
+
+    [LoggerMessage(
+        EventId = 8,
+        Level = LogLevel.Warning,
+        Message = "{Method} for tenant {Tenant} answered DEADLINE_EXCEEDED. Failure: {Failure}. Trace {TraceId}.")]
+    public static partial void TimeLimit(
+        ILogger logger, string method, string tenant, string failure, string? traceId);
 }

@@ -26,6 +26,12 @@ internal sealed class CallFailures(ILogger<CallFailures> logger) : Interceptor
         {
             var tenant = context.TokenClaims().Tenant;
             var trace = Activity.Current?.TraceId.ToString();
+            if (DatabaseFailure.IsTimeLimit(failure))
+            {
+                ServeLog.TimeLimit(logger, context.Method, tenant, DatabaseFailure.Kind(failure), trace);
+                throw new RpcException(new Status(StatusCode.DeadlineExceeded, "The ledger's time limit stopped the work."));
+            }
+
             if (DatabaseFailure.IsUnavailable(failure))
             {
                 ServeLog.Unavailable(logger, context.Method, tenant, DatabaseFailure.Kind(failure), trace);

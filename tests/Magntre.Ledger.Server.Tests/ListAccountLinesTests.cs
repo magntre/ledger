@@ -87,8 +87,8 @@ public sealed class ListAccountLinesTests
     [Theory]
     [InlineData("main", Account, "2026-12-01", "2026-12-15", 0, "", "ledger_id is not a ledger ID.")]
     [InlineData(Ledger, "cash", "2026-12-01", "2026-12-15", 0, "", "account_id is not an account ID.")]
-    [InlineData(Ledger, Account, "", "2026-12-15", 0, "", "from is not a date.")]
-    [InlineData(Ledger, Account, "2026-12-15", "2026-12-01", 0, "", "to is not a date on or after from.")]
+    [InlineData(Ledger, Account, "", "2026-12-15", 0, "", "from_date is not a date.")]
+    [InlineData(Ledger, Account, "2026-12-15", "2026-12-01", 0, "", "to_date is not a date on or after from_date.")]
     [InlineData(Ledger, Account, "2026-12-01", "2026-12-15", -1, "", "page_size is negative.")]
     [InlineData(Ledger, Account, "2026-12-01", "2026-12-15", 0, "next", "page_token is not a token of this list.")]
     public async Task A_malformed_field_is_answered_before_anything_is_read(
@@ -99,8 +99,8 @@ public sealed class ListAccountLinesTests
         {
             LedgerId = ledger,
             AccountId = account,
-            From = from,
-            To = to,
+            FromDate = from,
+            ToDate = to,
             PageSize = pageSize,
             PageToken = pageToken,
         };
@@ -110,6 +110,9 @@ public sealed class ListAccountLinesTests
 
         Assert.Equal(StatusCode.InvalidArgument, refused.StatusCode);
         Assert.Equal(problem, refused.Status.Detail);
+        Assert.Equal(
+            problem.StartsWith("page_token", StringComparison.Ordinal) ? "PAGE_TOKEN_REFUSED" : null,
+            refused.Trailers.GetValue("magntre-refusal"));
     }
 
     [Theory]

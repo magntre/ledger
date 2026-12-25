@@ -135,8 +135,8 @@ message TrialBalanceRow {
 message ListAccountLinesRequest {
   string ledger_id = 1;
   string account_id = 2;
-  string from = 3;
-  string to = 4;
+  string from_date = 3;
+  string to_date = 4;
   int32 page_size = 5;
   string page_token = 6;
 }
