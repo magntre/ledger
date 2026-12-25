@@ -19,6 +19,8 @@ only what is too long for the help or changes faster than the executable.
   client certificate, and container secrets.
 - [Running serve with the platform core](serve-setup.md): certificates, the core's configuration,
   containers and Kubernetes.
+- [Backup and restore](backup-restore.md): what to keep, how to restore it, and what callers have to do
+  afterwards.
 
 PostgreSQL 19 is the only supported version. Until the first release, these pages describe the
 development version.
