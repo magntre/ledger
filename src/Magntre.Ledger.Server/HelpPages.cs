@@ -78,6 +78,15 @@ internal static partial class HelpPages
         ["exit-codes"] = ExitCodes.Table(ExitCodes.Serve),
     });
 
+    public static string Status => Render("status", new Dictionary<string, string>
+    {
+        ["listen"] = ServeSettings.ListenVariable,
+        ["certificate"] = ServeSettings.CertificateVariable,
+        ["deadline-seconds"] = Number((int)StatusProbe.Deadline.TotalSeconds),
+        ["docs-url"] = OperatorDocs.ServeSetupUrl,
+        ["exit-codes"] = ExitCodes.Table(ExitCodes.Status),
+    });
+
     private static string Number(int value) => value.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static string SetupStatements() =>

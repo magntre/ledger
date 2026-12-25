@@ -29,6 +29,9 @@ public sealed class CommandLineTests
     private static readonly Func<ServeSettings, CancellationToken, Task<int>> NoServe =
         (_, _) => throw new InvalidOperationException("serve must not run");
 
+    private static readonly Func<StatusRequest, CancellationToken, Task<StatusResult>> NoStatus =
+        (_, _) => throw new InvalidOperationException("status must not run");
+
     private static async Task<(int Code, string Output)> RunAsync(
         string[] args,
         IReadOnlyDictionary<string, string?> environment,
@@ -36,7 +39,7 @@ public sealed class CommandLineTests
         Func<SchemaLockRequest, CancellationToken, Task<SchemaLockResult>>? check = null)
     {
         var error = new StringWriter();
-        var code = await CommandLine.RunAsync(args, environment, null, new StringWriter(), error, migrate, check ?? NoCheck, NoServe, TestContext.Current.CancellationToken);
+        var code = await CommandLine.RunAsync(args, environment, null, new StringWriter(), error, migrate, check ?? NoCheck, NoServe, NoStatus, TestContext.Current.CancellationToken);
         return (code, error.ToString());
     }
 
@@ -194,6 +197,7 @@ public sealed class CommandLineTests
             },
             NoCheck,
             NoServe,
+            NoStatus,
             source.Token);
 
         Assert.Equal(source.Token, received);
@@ -343,12 +347,13 @@ public sealed class CommandLineTests
     [Theory]
     [InlineData("migrate")]
     [InlineData("check")]
+    [InlineData("status")]
     public async Task A_failed_tls_load_refuses_the_command_before_it_runs(string command)
     {
         var environment = command == "migrate" ? Environment() : ServerEnvironment();
         var error = new StringWriter();
 
-        var code = await CommandLine.RunAsync([command], environment, "the refusal", new StringWriter(), error, NoMigration, NoCheck, NoServe, TestContext.Current.CancellationToken);
+        var code = await CommandLine.RunAsync([command], environment, "the refusal", new StringWriter(), error, NoMigration, NoCheck, NoServe, NoStatus, TestContext.Current.CancellationToken);
 
         Assert.Equal(3, code);
         Assert.Equal("the refusal" + System.Environment.NewLine, error.ToString());
@@ -362,7 +367,7 @@ public sealed class CommandLineTests
     {
         var error = new StringWriter();
 
-        var code = await CommandLine.RunAsync(args, ServerEnvironment(), "the refusal", new StringWriter(), error, NoMigration, NoCheck, NoServe, TestContext.Current.CancellationToken);
+        var code = await CommandLine.RunAsync(args, ServerEnvironment(), "the refusal", new StringWriter(), error, NoMigration, NoCheck, NoServe, NoStatus, TestContext.Current.CancellationToken);
 
         Assert.Equal(0, code);
         Assert.Equal("", error.ToString());

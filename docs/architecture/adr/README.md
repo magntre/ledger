@@ -68,3 +68,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0041](0041-one-entry-is-read-whole.md): One entry is read whole
 - [0042](0042-a-period-is-locked-over-grpc.md): A period is locked over gRPC
 - [0043](0043-a-caller-keeps-what-it-sent-as-long-as-backups-go-back.md): A caller keeps what it sent for as long as the backups go back
+- [0045](0045-status-asks-the-running-server-for-its-certificate.md): `status` asks the running server for its certificate

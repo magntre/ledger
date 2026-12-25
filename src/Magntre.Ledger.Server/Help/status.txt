@@ -1,0 +1,25 @@
+usage: Magntre.Ledger.Server status
+
+Asks the running server whether it answers with its own certificate. It connects to the address
+of {{listen}} (on the loopback address where that is 0.0.0.0 or [::]), makes a TLS
+handshake as a caller without a certificate, and closes. It passes when what is presented is
+the first certificate of {{certificate}} and that certificate is within its dates.
+It sends no call and no credential, and reads no key and no database. It waits
+{{deadline-seconds}} seconds at most. Run it where serve runs, with the same environment.
+
+It does not show that calls succeed. Whether there is a key set from the core and whether the
+core accepted the registration is in the log of serve, and whether the database fits is what
+check says. A server with all the connections it allows in use may not answer in time, so do
+not restart it for one failure. An expired certificate has to be renewed, and after the files
+are replaced serve has to be restarted: see {{docs-url}}
+
+environment:
+  {{listen}}
+      as for serve.
+  {{certificate}}
+      as for serve.
+
+Success is one line on standard output. Everything else goes to standard error.
+
+exit codes:
+{{exit-codes}}

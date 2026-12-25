@@ -271,7 +271,7 @@ The platform core accepted the registration of target ledger.
 The first says only that the ledger has the core's keys, and the second that the core accepted the
 registration. The core accepts it even when its file lacks some of the scopes, and the log then says that it
 `ignores these scopes`.
-There is nothing else for a platform to probe.
+
 [The contract](https://github.com/magntre/ledger/blob/main/docs/plugins/README.md) says what a plugin can call.
 
 | In the output | What to change |
@@ -281,4 +281,16 @@ There is nothing else for a platform to probe.
 | `with the platform core failed with status` | Read its `Cause`. Check the core's address and `core-ca`, the digest and `registeredBy` in the core's file, and that the core was reloaded |
 | `ignores these scopes` | The target's `scopes` in the core's file |
 
-Everything else is in `serve --help`, and the order of an upgrade in `migrate --help`.
+To check later that it still answers, ask it:
+
+```sh
+docker exec ledger dotnet /app/Magntre.Ledger.Server.dll status
+```
+
+`status` makes a TLS handshake with `serve` and passes, with exit 0, when the certificate of
+`MAGNTRE_TLS_CERTIFICATE` is what comes back and is within its dates. It does not show that calls succeed: the
+two log lines and `check` say more. It is for a person or a monitor to read. Do not let its failure restart
+`serve` or take it out of service: it also fails while all the connections are in use, and after the
+certificate file is replaced until `serve` is restarted.
+
+Everything else is in `serve --help` and `status --help`, and the order of an upgrade in `migrate --help`.

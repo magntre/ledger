@@ -30,6 +30,7 @@ public sealed class ServeCommandTests : IDisposable
                 served = settings;
                 return Task.FromResult(servedCode);
             },
+            (_, _) => throw new InvalidOperationException("status must not run"),
             TestContext.Current.CancellationToken);
         return (code, error.ToString());
     }

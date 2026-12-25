@@ -37,4 +37,5 @@ return await CommandLine.RunAsync(
     (request, token) => SchemaLock.CheckAsync(request, checkLogger, token),
     (settings, token) => ServeHost.RunAsync(
         ServeHost.Build(settings, settings.Core.FetchAsync, settings.Registry.RegisterAsync, ConsoleLogging.Configure), settings, Console.Error, token),
+    (request, token) => StatusProbe.AskAsync(request, TimeProvider.System, StatusProbe.Deadline, token),
     cancellation.Token);

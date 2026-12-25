@@ -28,22 +28,44 @@ public sealed class TlsClientProfile
     public SslClientAuthenticationOptions Options(string host)
     {
         ArgumentException.ThrowIfNullOrEmpty(host);
-        return new()
-        {
-            TargetHost = host,
-            EnabledSslProtocols = SslProtocols.Tls13,
-            CipherSuitesPolicy = TlsRules.Suites,
-            AllowTlsResume = false,
-            ClientCertificateContext = own,
-            CertificateChainPolicy = CertificateRules.TrustOnly(serverAuthorities),
-            RemoteCertificateValidationCallback = (_, certificate, chain, errors) =>
-                errors == SslPolicyErrors.None
-                && certificate is X509Certificate2 server
-                && CertificateRules.Check(
-                    server,
-                    serverAuthorities,
-                    chain?.ChainPolicy.ExtraStore,
-                    CertificateRules.ServerAuthentication) is null,
-        };
+        var options = Restricted(serverAuthorities);
+        options.TargetHost = host;
+        options.ClientCertificateContext = own;
+        options.RemoteCertificateValidationCallback = (_, certificate, chain, errors) =>
+            errors == SslPolicyErrors.None
+            && certificate is X509Certificate2 server
+            && CertificateRules.Check(
+                server,
+                serverAuthorities,
+                chain?.ChainPolicy.ExtraStore,
+                CertificateRules.ServerAuthentication) is null;
+        return options;
     }
+
+    internal static SslClientAuthenticationOptions Exactly(X509Certificate2 server, Action refused)
+    {
+        PlatformTls.RequireLoaded();
+        var options = Restricted([server]);
+        options.ApplicationProtocols = [SslApplicationProtocol.Http2];
+        options.RemoteCertificateValidationCallback = (_, certificate, _, _) =>
+        {
+            var same = certificate is X509Certificate2 presented
+                && presented.RawDataMemory.Span.SequenceEqual(server.RawDataMemory.Span);
+            if (!same)
+            {
+                refused();
+            }
+
+            return same;
+        };
+        return options;
+    }
+
+    private static SslClientAuthenticationOptions Restricted(X509Certificate2Collection trusted) => new()
+    {
+        EnabledSslProtocols = SslProtocols.Tls13,
+        CipherSuitesPolicy = TlsRules.Suites,
+        AllowTlsResume = false,
+        CertificateChainPolicy = CertificateRules.TrustOnly(trusted),
+    };
 }

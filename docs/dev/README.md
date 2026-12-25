@@ -95,7 +95,7 @@ check refuses it, so no other test in that project may depend on the group. Weak
 `Magntre.Ledger.Server` calls it from a module initializer too (`TlsStartup`), so its test process
 is restricted as soon as a test touches the server. `DatabaseTlsTests` runs `check` against a
 loopback listener and reads the groups in the ClientHello, with no Postgres. When the load fails,
-`serve`, `migrate` and `check` are refused before they connect. `ServerProcessTests` shows that for the
+`serve`, `migrate`, `check` and `status` are refused before they connect. `ServerProcessTests` shows that for the
 built program, run as a process with an OpenSSL configuration that leaves it no cipher.
 
 ## Calls to the platform core

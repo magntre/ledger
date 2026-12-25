@@ -1,6 +1,7 @@
 usage: Magntre.Ledger.Server serve
        Magntre.Ledger.Server migrate
        Magntre.Ledger.Server check
+       Magntre.Ledger.Server status
        Magntre.Ledger.Server --help
 
 Run "Magntre.Ledger.Server <command> --help" for what a command needs and what its exit codes mean.
