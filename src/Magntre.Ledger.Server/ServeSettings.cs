@@ -7,6 +7,7 @@ using System.Security.Cryptography.X509Certificates;
 using Magntre.Ledger.Persistence;
 using Magntre.Sdk.Grpc;
 using Magntre.Sdk.Tokens;
+using Npgsql;
 
 namespace Magntre.Ledger.Server;
 
@@ -23,7 +24,9 @@ internal sealed record ServeSettings(
     DateTime CertificateEnds,
     IReadOnlyList<LoadedCertificate> Certificates,
     int MaxTrialBalanceRows,
-    int MaxPageSize)
+    int MaxPageSize,
+    CallBounds Calls,
+    int MaxDatabaseConnections)
 {
     public const string ListenVariable = "MAGNTRE_LISTEN";
     public const string CertificateVariable = "MAGNTRE_TLS_CERTIFICATE";
@@ -37,6 +40,10 @@ internal sealed record ServeSettings(
     public const string TargetNameVariable = "MAGNTRE_TARGET_NAME";
     public const string MaxTrialBalanceRowsVariable = "MAGNTRE_MAX_TRIAL_BALANCE_ROWS";
     public const string MaxPageSizeVariable = "MAGNTRE_MAX_PAGE_SIZE";
+    public const string MaxCallsVariable = "MAGNTRE_MAX_CALLS";
+    public const string MaxCallerCallsVariable = "MAGNTRE_MAX_CALLER_CALLS";
+    public const string MaxTenantCallsVariable = "MAGNTRE_MAX_TENANT_CALLS";
+    public const string MaxDatabaseConnectionsVariable = "MAGNTRE_MAX_DATABASE_CONNECTIONS";
 
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
     private const UnixFileMode WritableByOthers = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
@@ -101,6 +108,7 @@ internal sealed record ServeSettings(
             ReadLimits.DefaultTrialBalanceRows,
             ReadLimits.LargestTrialBalanceRows);
         var pageSize = Count(environment, MaxPageSizeVariable, ReadLimits.DefaultPageSize, ReadLimits.LargestPageSize);
+        var (calls, connections) = Capacity(environment, database.ConnectionString);
         var issuer = Value(CoreIssuerVariable);
         var targetName = Value(TargetNameVariable);
         TokenVerifier verifier;
@@ -152,7 +160,43 @@ internal sealed record ServeSettings(
             certificate.NotAfter.ToUniversalTime(),
             loaded,
             trialBalanceRows,
-            pageSize);
+            pageSize,
+            calls,
+            connections);
+    }
+
+    private static (CallBounds Calls, int Connections) Capacity(
+        IReadOnlyDictionary<string, string?> environment,
+        string connectionString)
+    {
+        var calls = new CallBounds(
+            Count(environment, MaxCallsVariable, CallBounds.DefaultServer, CallBounds.Largest),
+            Count(environment, MaxCallerCallsVariable, CallBounds.DefaultCaller, CallBounds.Largest),
+            Count(environment, MaxTenantCallsVariable, CallBounds.DefaultTenant, CallBounds.Largest));
+        var connections = Count(
+            environment,
+            MaxDatabaseConnectionsVariable,
+            ServeHost.DefaultDatabaseConnections,
+            ServeHost.LargestDatabaseConnections);
+
+        RequireAtMost(MaxCallerCallsVariable, calls.Caller, MaxCallsVariable, calls.Server);
+        RequireAtMost(MaxTenantCallsVariable, calls.Tenant, MaxCallsVariable, calls.Server);
+        RequireAtMost(MaxCallsVariable, calls.Server, MaxDatabaseConnectionsVariable, connections);
+        RequireAtMost(
+            $"the Minimum Pool Size of {SchemaLockRequest.ConnectionVariable}",
+            new NpgsqlConnectionStringBuilder(connectionString).MinPoolSize,
+            MaxDatabaseConnectionsVariable,
+            connections);
+        return (calls, connections);
+    }
+
+    private static void RequireAtMost(string name, int value, string bound, int most)
+    {
+        if (value > most)
+        {
+            throw Misconfigured(string.Create(
+                CultureInfo.InvariantCulture, $"{name} is {value}, more than {bound}, which is {most}. A value that is not set has its default."));
+        }
     }
 
     private static int Count(IReadOnlyDictionary<string, string?> environment, string variable, int unset, int largest)

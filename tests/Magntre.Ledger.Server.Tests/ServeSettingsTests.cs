@@ -148,6 +148,65 @@ public sealed class ServeSettingsTests : IDisposable
     }
 
     [Fact]
+    public void The_limits_have_defaults_that_fit_together()
+    {
+        var settings = files.Load();
+
+        Assert.Equal(new CallBounds(40, 20, 10), settings.Calls);
+        Assert.Equal(50, settings.MaxDatabaseConnections);
+    }
+
+    [Fact]
+    public void The_limits_on_calls_and_connections_can_be_set_up_to_each_other()
+    {
+        files.Environment[ServeSettings.MaxCallsVariable] = "10000";
+        files.Environment[ServeSettings.MaxCallerCallsVariable] = "10000";
+        files.Environment[ServeSettings.MaxTenantCallsVariable] = "1";
+        files.Environment[ServeSettings.MaxDatabaseConnectionsVariable] = "10000";
+
+        var settings = files.Load();
+
+        Assert.Equal(new CallBounds(10_000, 10_000, 1), settings.Calls);
+        Assert.Equal(10_000, settings.MaxDatabaseConnections);
+    }
+
+    [Theory]
+    [InlineData(ServeSettings.MaxCallsVariable, "0")]
+    [InlineData(ServeSettings.MaxCallerCallsVariable, "10001")]
+    [InlineData(ServeSettings.MaxTenantCallsVariable, "many")]
+    [InlineData(ServeSettings.MaxDatabaseConnectionsVariable, "-1")]
+    [InlineData(ServeSettings.MaxCallsVariable, "10001")]
+    [InlineData(ServeSettings.MaxTenantCallsVariable, "10001")]
+    [InlineData(ServeSettings.MaxDatabaseConnectionsVariable, "10001")]
+    public void A_limit_that_is_not_a_count_stops_the_start(string variable, string value)
+    {
+        files.Environment[variable] = value;
+
+        Refused(2, variable);
+    }
+
+    [Theory]
+    [InlineData(ServeSettings.MaxCallsVariable, "51", ServeSettings.MaxDatabaseConnectionsVariable)]
+    [InlineData(ServeSettings.MaxDatabaseConnectionsVariable, "39", ServeSettings.MaxCallsVariable)]
+    [InlineData(ServeSettings.MaxCallerCallsVariable, "41", ServeSettings.MaxCallsVariable)]
+    [InlineData(ServeSettings.MaxTenantCallsVariable, "41", ServeSettings.MaxCallsVariable)]
+    [InlineData(ServeSettings.MaxCallsVariable, "19", ServeSettings.MaxCallerCallsVariable)]
+    public void Limits_that_do_not_fit_together_stop_the_start(string variable, string value, string other)
+    {
+        files.Environment[variable] = value;
+
+        Refused(2, variable, other);
+    }
+
+    [Fact]
+    public void More_connections_kept_open_than_the_most_allowed_stop_the_start()
+    {
+        files.Environment[SchemaLockRequest.ConnectionVariable] += ";Minimum Pool Size=51";
+
+        Refused(2, "Minimum Pool Size", ServeSettings.MaxDatabaseConnectionsVariable);
+    }
+
+    [Fact]
     public void Every_variable_that_is_not_set_is_named()
     {
         files.Environment.Clear();

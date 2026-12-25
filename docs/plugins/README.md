@@ -17,9 +17,9 @@ with its hyphens, such as `3f2b1c4a-9d8e-4f7a-b6c5-1a2b3c4d5e6f`, and not all ze
 
 A request message is at most 64 KiB, counted after decompression. Set a deadline on every call.
 
-Each server of this repository runs at most 40 calls at once, 20 of one caller (the token's `sub`) and 10 of one
-tenant, which all plugins of the tenant share (ADR 0033). It queues none: a call over a limit is refused at once.
-Another implementation may set other limits.
+By default a server of this repository runs at most 40 calls at once, 20 of one caller (the token's `sub`) and 10 of
+one tenant, which all plugins of the tenant share (ADR 0033). An operator can set other limits (ADR 0034), and so
+may another implementation. A server queues no call: one over a limit is refused at once.
 
 A server of this repository stores the token's `sub` with every row that a call creates (ADR 0036), and no method
 returns it. A repeat by another caller is answered as any repeat.

@@ -8,22 +8,19 @@ using Microsoft.Extensions.Logging;
 
 namespace Magntre.Ledger.Server;
 
-internal sealed class CallLimits(ILogger<CallLimits> logger, IMeterFactory meters, TimeProvider time)
+internal sealed class CallLimits(ILogger<CallLimits> logger, IMeterFactory meters, TimeProvider time, CallBounds bounds)
     : Interceptor, IDisposable
 {
-    public const int MaxCalls = 40;
-    public const int MaxCallsOfACaller = 20;
-    public const int MaxCallsOfATenant = 10;
     internal const string MeterName = "Magntre.Ledger";
     internal const string CounterName = "magntre.ledger.limit.refusals";
 
     private readonly Counter<long> refusals = meters.Create(MeterName).CreateCounter<long>(CounterName);
-    private readonly ConcurrencyLimiter server = new(Permits(MaxCalls));
-    private readonly PartitionedRateLimiter<string> callers = Each(MaxCallsOfACaller);
-    private readonly PartitionedRateLimiter<string> tenants = Each(MaxCallsOfATenant);
-    private readonly Bound ofServer = new("server", MaxCalls, new(time));
-    private readonly Bound ofCaller = new("caller", MaxCallsOfACaller, new(time));
-    private readonly Bound ofTenant = new("tenant", MaxCallsOfATenant, new(time));
+    private readonly ConcurrencyLimiter server = new(Permits(bounds.Server));
+    private readonly PartitionedRateLimiter<string> callers = Each(bounds.Caller);
+    private readonly PartitionedRateLimiter<string> tenants = Each(bounds.Tenant);
+    private readonly Bound ofServer = new("server", bounds.Server, new(time));
+    private readonly Bound ofCaller = new("caller", bounds.Caller, new(time));
+    private readonly Bound ofTenant = new("tenant", bounds.Tenant, new(time));
 
     public override async Task<TResponse> UnaryServerHandler<TRequest, TResponse>(
         TRequest request,

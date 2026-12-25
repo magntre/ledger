@@ -15,7 +15,8 @@ internal static class ServeHost
     public const int MaxStreamsPerConnection = 100;
     public const int MaxHeaderBytes = 16 * 1024;
     public const int MaxMessageBytes = 64 * 1024;
-    public const int MaxDatabaseConnections = 50;
+    public const int DefaultDatabaseConnections = 50;
+    public const int LargestDatabaseConnections = 10_000;
     public static readonly TimeSpan DatabaseConnectionWait = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(130);
     public static readonly TimeSpan HeadersTimeout = TimeSpan.FromSeconds(30);
@@ -33,9 +34,10 @@ internal static class ServeHost
         builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = DrainTimeout);
         builder.Services.AddPlatformTokens(settings.Verifier, fetchKeys);
         builder.Services.AddPlatformRegistration(settings.TargetName, register);
-        builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(Pooled(settings.Database.ConnectionString)));
+        builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(Pooled(settings.Database.ConnectionString, settings.MaxDatabaseConnections)));
         builder.Services.AddSingleton(provider =>
             LedgerDbContext.CreateOptions(provider.GetRequiredService<NpgsqlDataSource>()));
+        builder.Services.AddSingleton(settings.Calls);
         builder.Services.AddSingleton<CallLimits>();
         builder.Services.AddSingleton(new ReadLimits(settings.MaxTrialBalanceRows, settings.MaxPageSize));
         builder.Services.AddGrpc(options =>
@@ -66,11 +68,11 @@ internal static class ServeHost
         return application;
     }
 
-    private static string Pooled(string connectionString) =>
+    private static string Pooled(string connectionString, int connections) =>
         new NpgsqlConnectionStringBuilder(connectionString)
         {
             Pooling = true,
-            MaxPoolSize = MaxDatabaseConnections,
+            MaxPoolSize = connections,
             Timeout = (int)DatabaseConnectionWait.TotalSeconds,
         }.ConnectionString;
 

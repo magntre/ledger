@@ -20,7 +20,8 @@ public sealed class CallLimitsTests : IDisposable
     {
         loggers = LoggerFactory.Create(builder => builder.AddProvider(log));
         limits = new CallLimits(
-            loggers.CreateLogger<CallLimits>(), services.GetRequiredService<IMeterFactory>(), clock);
+            loggers.CreateLogger<CallLimits>(), services.GetRequiredService<IMeterFactory>(), clock,
+            new CallBounds(CallBounds.DefaultServer, CallBounds.DefaultCaller, CallBounds.DefaultTenant));
     }
 
     public void Dispose()
@@ -67,13 +68,32 @@ public sealed class CallLimitsTests : IDisposable
     }
 
     [Fact]
+    public void Each_limit_is_the_one_set()
+    {
+        using var set = new CallLimits(
+            loggers.CreateLogger<CallLimits>(), services.GetRequiredService<IMeterFactory>(), clock, new CallBounds(3, 2, 1));
+        string? Refused(string caller, string tenant)
+        {
+            var admitted = set.Enter(caller, tenant, out var reached);
+            return reached?.Name;
+        }
+
+        Assert.Null(Refused("a", "t1"));
+        Assert.Equal("tenant", Refused("b", "t1"));
+        Assert.Null(Refused("a", "t2"));
+        Assert.Equal("caller", Refused("a", "t3"));
+        Assert.Null(Refused("b", "t3"));
+        Assert.Equal("server", Refused("c", "t4"));
+    }
+
+    [Fact]
     public void The_contract_page_states_the_limits()
     {
         var page = File.ReadAllText(Path.Combine(OperatorDocsTests.OperationsFolder(), "..", "plugins", "README.md"));
 
         Assert.Contains(
-            $"at most {CallLimits.MaxCalls} calls at once, {CallLimits.MaxCallsOfACaller} of one caller (the token's `sub`) "
-                + $"and {CallLimits.MaxCallsOfATenant} of one tenant",
+            $"at most {CallBounds.DefaultServer} calls at once, {CallBounds.DefaultCaller} of one caller (the token's `sub`) "
+                + $"and {CallBounds.DefaultTenant} of one tenant",
             page.ReplaceLineEndings(" "),
             StringComparison.Ordinal);
     }
