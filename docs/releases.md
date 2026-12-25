@@ -19,7 +19,9 @@ Both are decided again for 1.0.
 ## Making a release
 
 1. Commit the baseline that the migration check compares with
-   ([ADR 0047](architecture/adr/0047-how-a-release-is-made-and-checked.md)).
+   ([ADR 0047](architecture/adr/0047-how-a-release-is-made-and-checked.md)):
+   `(cd src/Magntre.Ledger.Persistence/Migrations && sha256sum 2*.cs) > tests/Magntre.Ledger.Persistence.Tests/released-migrations.sha256`.
+   With it, the database test of the upgrade runs, so the journal rows it writes have to fit that release's schema.
 2. Check the release end to end with one commit of the platform core, and name it in the notes.
 3. Tag the commit and publish the notes as the GitHub release of the tag.
 
