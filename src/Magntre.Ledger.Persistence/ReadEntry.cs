@@ -1,6 +1,6 @@
 namespace Magntre.Ledger.Persistence;
 
-public sealed record ReadEntry(EntryId Id, ExternalId ExternalId, DateOnly PostingDate, IReadOnlyList<EntryLine> Lines);
+public sealed record ReadEntry(EntryId Id, ExternalId ExternalId, DateOnly PostingDate, IReadOnlyList<EntryLine> Lines, EntryId? Reverses = null, EntryId? ReversedBy = null);
 
 public closed record EntryReadResult;
 

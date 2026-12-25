@@ -23,8 +23,9 @@ callers can each reverse one entry under their own external IDs, booking the cor
 - The reference is part of what tells a repeat from a conflict, an absent one comparing as absent (ADR 0006).
   A resend under the same external ID is a repeat, also after the entry was reversed again.
 - Every other append rule applies unchanged, balance rules included.
-- The ledger refuses a new entry, with these values of `magntre-refusal`, in this order and before the other
-  rules of an append. A repeat, or other content under a used external ID, is answered first, as for any append.
+- The ledger refuses a new entry, with these values of `magntre-refusal`, in this order and before the period
+  lock and the balance rules. A repeat, or other content under a used external ID, is answered first, as for any
+  append, and so is an entry that breaks a rule of its own, such as balancing.
   - `NO_SUCH_ENTRY`, `NOT_FOUND`: the ledger does not have the entry to reverse, the same for another tenant's
     or ledger's;
   - `ALREADY_REVERSED`, `FAILED_PRECONDITION`: with the ID of the entry that reversed it in the trailer

@@ -230,6 +230,76 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         Assert.Equal(["0 0"], await Counts(books));
     }
 
+    [Fact]
+    public async Task Reversal_IsStoredAndReadFromBothSides_AndRefusedASecondTime()
+    {
+        var books = await BooksAsync();
+        await using var context = Context(books);
+        var store = Store(context, First);
+        var original = Assert.IsType<Appended>(await store.AppendAsync(books.Ledger, new ExternalId("original"), Posted, books.Lines(), Cancel)).Entry;
+
+        var reversal = Assert.IsType<Appended>(await store.AppendAsync(books.Ledger, new ExternalId("undo"), Posted, books.Mirrored(), original.Id, Cancel)).Entry;
+        var repeat = await store.AppendAsync(books.Ledger, new ExternalId("undo"), Posted, books.Mirrored(), original.Id, Cancel);
+        var withoutTheReference = await store.AppendAsync(books.Ledger, new ExternalId("undo"), Posted, books.Mirrored(), Cancel);
+        var otherSides = await store.AppendAsync(books.Ledger, new ExternalId("other"), Posted, books.Mirrored(), reversal.Id, Cancel);
+        var earlier = await store.AppendAsync(books.Ledger, new ExternalId("earlier"), Posted.AddDays(-1), books.Lines(), reversal.Id, Cancel);
+        var again = await store.AppendAsync(books.Ledger, new ExternalId("again"), Posted, books.Mirrored(), original.Id, Cancel);
+        var undoneAgain = await store.AppendAsync(books.Ledger, new ExternalId("other"), Posted, books.Lines(), reversal.Id, Cancel);
+        var repeatAfterThat = await store.AppendAsync(books.Ledger, new ExternalId("undo"), Posted, books.Mirrored(), original.Id, Cancel);
+        var reads = new EntryReadStore(context, new AppendSettings(), new CapturingLogger());
+        var readOriginal = Assert.IsType<EntryFound>(await reads.ReadAsync(books.Ledger, original.Id, Cancel)).Entry;
+        var readReversal = Assert.IsType<EntryFound>(await reads.ReadAsync(books.Ledger, reversal.Id, Cancel)).Entry;
+
+        Assert.Equal(new Replayed(reversal), repeat);
+        Assert.IsType<Conflict>(withoutTheReference);
+        Assert.Equal(new LinesDoNotMirror(), otherSides);
+        Assert.Equal(new DateBeforeReversedEntry(), earlier);
+        Assert.IsType<Appended>(undoneAgain);
+        Assert.Equal(new Replayed(reversal), repeatAfterThat);
+        Assert.Equal(new AlreadyReversed(reversal.Id), again);
+        Assert.Equal((null, reversal.Id), (readOriginal.Reverses, readOriginal.ReversedBy));
+        Assert.Equal(original.Id, readReversal.Reverses);
+        Assert.NotNull(readReversal.ReversedBy);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reversal_OfAnEntryOfAnotherTenantOrLedger_FindsNoSuchEntry(bool sameTenant)
+    {
+        var books = await BooksAsync();
+        var other = await BooksAsync(sameTenant ? books.Tenant : null);
+        await using var otherContext = Context(other);
+        var foreign = Assert.IsType<Appended>(await Store(otherContext, First).AppendAsync(other.Ledger, new ExternalId("theirs"), Posted, other.Lines(), Cancel)).Entry;
+        await using var context = Context(books);
+
+        var result = await Store(context, First).AppendAsync(books.Ledger, new ExternalId("undo"), Posted, books.Mirrored(), foreign.Id, Cancel);
+
+        Assert.Equal(new NoSuchReversedEntry(), result);
+    }
+
+    [Fact]
+    public async Task Race_WhenAnotherReversalOfTheSameEntryCommits_IsAlreadyReversedByIt()
+    {
+        var books = await BooksAsync();
+        await using var context = Context(books);
+        var original = Assert.IsType<Appended>(await Store(context, First).AppendAsync(books.Ledger, new ExternalId("original"), Posted, books.Lines(), Cancel)).Entry;
+        var rawId = Guid.CreateVersion7();
+        var application = $"race-{Guid.NewGuid()}";
+        await using var raw = await database.OpenAsync(TestCluster.ServerRole);
+        await using var transaction = await raw.BeginTransactionAsync(Cancel);
+        await InsertRawEntryAsync(raw, transaction, books, rawId, 5, reverses: original.Id.Value);
+        var connection = new NpgsqlConnectionStringBuilder(database.ConnectionString(TestCluster.ServerRole)) { ApplicationName = application };
+        await using var racing = new LedgerDbContext(LedgerDbContext.CreateOptions(connection.ConnectionString), books.Tenant);
+
+        var append = Store(racing, First, append: Patient)
+            .AppendAsync(books.Ledger, new ExternalId("undo"), Posted, books.Mirrored(), original.Id, Cancel);
+        await database.WaitUntilWaitingForALockAsync(application, append);
+        await transaction.CommitAsync(Cancel);
+
+        Assert.Equal(new AlreadyReversed(new EntryId(rawId)), await append);
+    }
+
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private LedgerDbContext Context(Books books) => database.Context(TestCluster.ServerRole, books.Tenant);
@@ -293,15 +363,15 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         return (await append, rawId);
     }
 
-    private static async Task InsertRawEntryAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Books books, Guid id, long amount)
+    private static async Task InsertRawEntryAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, Books books, Guid id, long amount, Guid? reverses = null)
     {
         await using var command = new NpgsqlCommand(
             """
             SELECT set_config('app.tenant_id', @tenant::text, true);
-            INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, created_by)
-            VALUES (@tenant, @ledger, @id, 'RACE', '2026-12-18', now(), 'seed');
+            INSERT INTO entries (tenant_id, ledger_id, id, external_id, posting_date, created_at, created_by, reverses_entry_id)
+            VALUES (@tenant, @ledger, @id, 'RACE', '2026-12-18', now(), 'seed', @reverses);
             INSERT INTO lines (tenant_id, ledger_id, entry_id, position, account_id, amount, currency, side)
-            VALUES (@tenant, @ledger, @id, 0, @debited, @amount, 'USD', 1), (@tenant, @ledger, @id, 1, @credited, @amount, 'USD', 2);
+            VALUES (@tenant, @ledger, @id, 0, @debited, @amount, 'USD', @debitSide), (@tenant, @ledger, @id, 1, @credited, @amount, 'USD', @creditSide);
             """,
             connection,
             transaction);
@@ -311,6 +381,10 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         command.Parameters.AddWithValue("debited", books.Debited);
         command.Parameters.AddWithValue("credited", books.Credited);
         command.Parameters.AddWithValue("amount", amount);
+        command.Parameters.AddWithValue("reverses", NpgsqlTypes.NpgsqlDbType.Uuid, (object?)reverses ?? DBNull.Value);
+        command.Parameters.AddWithValue("debitSide", reverses is null ? 1 : 2);
+        command.Parameters.AddWithValue("creditSide", reverses is null ? 2 : 1);
+
         await command.ExecuteNonQueryAsync(Cancel);
     }
 
@@ -320,6 +394,12 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         [
             new EntryLine(new AccountId(Debited), new Money(amount, Usd), Side.Debit),
             new EntryLine(new AccountId(Credited), new Money(amount, Usd), Side.Credit),
+        ];
+
+        public EntryLine[] Mirrored() =>
+        [
+            new EntryLine(new AccountId(Debited), new Money(5, Usd), Side.Credit),
+            new EntryLine(new AccountId(Credited), new Money(5, Usd), Side.Debit),
         ];
     }
 }

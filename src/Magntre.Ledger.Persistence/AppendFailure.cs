@@ -8,6 +8,8 @@ internal static partial class AppendFailure
 {
     public const string EntryKeyIndex = "ux_entries_external_id";
 
+    public const string ReversalIndex = "ux_entries_reverses_entry_id";
+
     public const string AccountKeyIndex = "ux_accounts_external_id";
 
     public const string LedgerKeyIndex = "ux_ledgers_external_id";

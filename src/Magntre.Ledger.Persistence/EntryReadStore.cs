@@ -59,6 +59,12 @@ public sealed class EntryReadStore(
             .OrderBy(row => row.Position)
             .ToListAsync(cancellationToken);
 
+        var reversedBy = await context.Set<JournalEntry>()
+            .AsNoTracking()
+            .Where(row => row.LedgerId == ledger && row.ReversesEntryId == entry)
+            .Select(row => (Guid?)row.Id)
+            .SingleOrDefaultAsync(cancellationToken);
+
         return new EntryFound(new ReadEntry(
             new EntryId(stored.Id),
             new ExternalId(stored.ExternalId),
@@ -66,6 +72,8 @@ public sealed class EntryReadStore(
             [.. lines.Select(row => new EntryLine(
                 new AccountId(row.AccountId),
                 new Money(row.Amount, CurrencyCode.Parse(row.Currency)),
-                row.Side))]));
+                row.Side))],
+            stored.ReversesEntryId is { } reverses ? new EntryId(reverses) : null,
+            reversedBy is { } by ? new EntryId(by) : null));
     }
 }
