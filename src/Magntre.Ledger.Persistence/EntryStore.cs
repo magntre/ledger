@@ -56,6 +56,16 @@ public sealed class EntryStore(
             EntryStoreLog.Overdrawn(logger, tenant, ledger.Value);
             return overdrawn;
         }
+        catch (Exception failure) when (AppendFailure.IsMissingEntryLedger(failure))
+        {
+            EntryStoreLog.NoSuchLedger(logger, tenant, ledger.Value);
+            return new AppendNoSuchLedger();
+        }
+        catch (Exception failure) when (AppendFailure.IsMissingLineAccount(failure))
+        {
+            EntryStoreLog.NoSuchAccount(logger, tenant, ledger.Value);
+            return new AppendNoSuchAccount();
+        }
     }
 
     private async Task<AppendResult> ReadOrAppendRereadingOnRefusalAsync(

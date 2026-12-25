@@ -16,6 +16,10 @@ internal static partial class AppendFailure
 
     public const string LockLedgerKey = "FK_ledger_locks_ledgers_tenant_id_ledger_id";
 
+    public const string EntryLedgerKey = "FK_entries_ledgers_tenant_id_ledger_id";
+
+    public const string LineAccountKey = "FK_lines_accounts_tenant_id_ledger_id_account_id";
+
     public const string PeriodIsOpen = "period_is_open";
 
     public const string AccountNotOverdrawn = "account_not_overdrawn";
@@ -40,6 +44,12 @@ internal static partial class AppendFailure
 
     public static bool IsMissingLockLedger(Exception exception) =>
         Postgres(exception) is { SqlState: ForeignKeyViolation, ConstraintName: LockLedgerKey };
+
+    public static bool IsMissingEntryLedger(Exception exception) =>
+        Postgres(exception) is { SqlState: ForeignKeyViolation, ConstraintName: EntryLedgerKey };
+
+    public static bool IsMissingLineAccount(Exception exception) =>
+        Postgres(exception) is { SqlState: ForeignKeyViolation, ConstraintName: LineAccountKey };
 
     public static DateOnly? LockedThrough(Exception exception)
     {

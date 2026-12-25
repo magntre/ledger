@@ -7,7 +7,7 @@ namespace Magntre.Ledger.Persistence.Tests;
 public class AppendFailureTests
 {
     [Theory]
-    [InlineData(typeof(EntryStoreLog), 6)]
+    [InlineData(typeof(EntryStoreLog), 8)]
     [InlineData(typeof(PeriodLockStoreLog), 4)]
     [InlineData(typeof(AccountStoreLog), 5)]
     [InlineData(typeof(LedgerStoreLog), 3)]
@@ -62,6 +62,21 @@ public class AppendFailureTests
         var failure = new InvalidOperationException("wrapped", Postgres(state, constraint));
 
         Assert.Equal(expected, AppendFailure.IsMissingLockLedger(failure));
+    }
+
+    [Theory]
+    [InlineData("23503", "FK_entries_ledgers_tenant_id_ledger_id", true, false)]
+    [InlineData("23503", "FK_lines_accounts_tenant_id_ledger_id_account_id", false, true)]
+    [InlineData("23503", "FK_lines_entries_tenant_id_ledger_id_entry_id", false, false)]
+    [InlineData("23503", "FK_accounts_ledgers_tenant_id_ledger_id", false, false)]
+    [InlineData("23505", "FK_entries_ledgers_tenant_id_ledger_id", false, false)]
+    [InlineData("23505", "FK_lines_accounts_tenant_id_ledger_id_account_id", false, false)]
+    public void MissingReferencesOfAnAppend_NeedTheCodeAndTheirOwnKey(string state, string constraint, bool ledger, bool account)
+    {
+        var failure = new InvalidOperationException("wrapped", Postgres(state, constraint));
+
+        Assert.Equal(ledger, AppendFailure.IsMissingEntryLedger(failure));
+        Assert.Equal(account, AppendFailure.IsMissingLineAccount(failure));
     }
 
     [Theory]

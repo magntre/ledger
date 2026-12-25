@@ -162,10 +162,11 @@ public class EntryStoreReplayTests(ClonedDatabase database) : IClassFixture<Clon
         await using var theirs = Context(other);
         await Store(mine, First).AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, books.Lines(), Cancel);
 
-        var failure = await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(() =>
-            Store(theirs, Later).AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, books.Lines(), Cancel));
+        var logger = new CapturingLogger();
+        var result = await Store(theirs, Later, logger).AppendAsync(books.Ledger, new ExternalId("INV-1"), Posted, books.Lines(), Cancel);
 
-        Assert.Equal("23503", Assert.IsType<PostgresException>(failure.InnerException).SqlState);
+        Assert.Equal(new AppendNoSuchLedger(), result);
+        Assert.Equal([27], logger.EventIds);
         Assert.Equal(["1 2"], await Counts(books));
     }
 

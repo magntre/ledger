@@ -45,7 +45,10 @@ balance rule of an account is enforced by the database alone (ADR 0023).
   order first sent, returns the stored entry as a repeat. With other content it is a conflict that names the stored
   entry. Neither writes anything. An append that waits too long for a lock gives up,
   writes nothing and says it is busy. An entry whose posting date is on or before the ledger's locked-through date is
-  refused, with that date (see Period lock), unless it repeats an entry that is already stored. A caller that is told it is busy, or that does not
+  refused, with that date (see Period lock), unless it repeats an entry that is already stored. A new entry
+  that names a ledger the tenant does not have, or an account the ledger does not have, is answered as no such
+  ledger or no such account, without saying which account. Nothing is stored, so the caller can send the entry
+  again under the same external ID once it names a ledger and accounts that exist. A caller that is told it is busy, or that does not
   know the outcome, resends the same content under the same external ID.
 - The entry keeps its own copy of the lines and cannot be changed after it is
   built.
