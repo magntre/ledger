@@ -102,7 +102,8 @@ balance rule of an account is enforced by the database alone (ADR 0023).
   A refusal is permanent for that date: resending the same entry gets the same answer until the
   caller sends a date after the locked one, and nothing was stored, so the same key can be used.
 - The lock only moves forward and is never reopened: a correction to a locked period is a new entry
-  dated in an open one. How an entry that reverses another is identified is not decided (ADR 0006).
+  dated in an open one. An entry that reverses another in full will name it (ADR 0046); this is not built
+  yet.
 - A lock is made with a date, and a date on or before the current lock writes nothing and is answered
   as already locked, with the current date, and a ledger the tenant does not have is answered as no
   such ledger. A lock has no key, and is safe to resend after a busy answer or an unknown outcome,
@@ -193,8 +194,8 @@ From the 0.1 release (ADR 0006):
   change or lose the value.
 - A booked fact is a stored value that an entry or a line records, or that the
   comparison between a repeat and a conflict reads. A corrected value is posted as
-  new entries that reverse the old ones, and how the ledger identifies such an entry
-  is not decided (ADR 0006). A drop is allowed only for something that is not a
+  new entries that reverse the old ones, and such an entry will name the one it reverses
+  (ADR 0046). A drop is allowed only for something that is not a
   booked fact.
 
 ## Currency code
