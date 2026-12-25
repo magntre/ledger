@@ -82,8 +82,8 @@ balance rule of an account is enforced by the database alone (ADR 0023).
   The same key in the same tenant returns the stored ledger's ID as a repeat and creates
   nothing. The same key in another tenant is a new ledger. A create that waits too long
   for a lock gives up, writes nothing and says it is busy. A caller that is told it is
-  busy, or that does not know the outcome, resends the same key, and keeps the key until
-  it has the answer, because a new key is a new ledger. The answer never carries the time
+  busy, or that does not know the outcome, resends the same key, because a new key is a new
+  ledger. It keeps the key for as long as the backups go back (ADR 0043). The answer never carries the time
   the ledger was created (ADR 0013).
 - A key is permanent, and all plugins of a tenant share its key space: a plugin that
   sends another plugin's key is told that plugin's ledger ID. Until credentials decide

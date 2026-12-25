@@ -28,8 +28,17 @@ returns it. A repeat by another caller is answered as any repeat.
 
 A create and an append carry a key that the caller chooses, `external_id`: 1 to 128 characters from ASCII letters, digits
 and `- _ . : /`, compared byte for byte, so case matters (ADR 0022). A key is permanent. A ledger's key is
-unique in its tenant, and an account's key and an entry's key are each unique in their ledger. Keep a key until the call is answered, and
-send the same key to try again: a new key is a new thing.
+unique in its tenant, and an account's key and an entry's key are each unique in their ledger. Send the same key to try again: a new key
+is a new thing.
+
+Keep the key and the content of every create and append, also after it is answered, for as long as the backups of
+the ledger go back, and ask the operator how long that is (ADR 0043). Content is what it takes to send the same
+call again: for an account its ledger and balance rule, for an entry its ledger, posting date and lines in their
+order. Keep the order of the appends too, to send them again in it. A ledger or account that was lost is made
+again with a new ID, which takes the place of the old one in what is sent after. A plugin that made it gives both
+IDs to the others that use it, the one that locks periods included, so keep the old one. A ledger restored from a backup has lost what
+it accepted since, and only the callers can send it again. A caller that locks periods also keeps the latest date it
+locked each ledger through, or sent to lock and got no answer for.
 
 All plugins of a tenant share the keys of its ledgers, and all that use a ledger share the keys of its
 accounts and entries. Start a key with the plugin's own name, such as `billing:main`, and put no personal data in it.
@@ -104,7 +113,7 @@ characters.
 
 A request that repeats the stored entry of its key, with the same posting date and the same lines in the same
 order, appends nothing and answers that entry's `entry_id`, the same as the first time, also when the period is
-locked by then. So keep the key and the content until the append is answered, and send both again.
+locked by then. So send the same key and content again.
 
 An entry that lowers very many accounts with long histories can take longer than the ledger allows, and then
 answers `UNAVAILABLE` each time it is sent.

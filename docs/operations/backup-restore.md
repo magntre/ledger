@@ -106,20 +106,22 @@ survived answers as before, so a caller that is unsure starts earlier.
 
 1. Send every `CreateLedger` and then every `CreateAccount` that was answered with an ID after the backup
    started, or not answered at all, with the same key and the same `balance_rule`. A ledger or account that was
-   lost is made again **with a new ID**. Store it in place of the old one.
-2. Send every such `AppendEntry` again, with the same key, posting date and lines in the same order, using the
-   new ledger and account IDs where step 1 gave some. Send them in the order they were first answered. An
+   lost is made again **with a new ID**. Store it in place of the old one, and give both IDs to every other
+   caller that uses it, the ones that lock periods included.
+2. Only after every caller has done step 1, send every such `AppendEntry` again, with the same key, posting date and lines in the same order, using the
+   new ledger and account IDs where step 1 gave some, their own or another caller's. Send them in the order they were first answered. An
    entry that survived answers its old `entry_id` and appends nothing. A lost one is appended with a
    **new `entry_id`**. Store that.
 3. If an append is refused with `OVERDRAWN`, send the other lost appends and then send it again. If it is still
    refused when nothing else is left, something is missing: stop and find out what.
-4. The caller that locks periods sends its latest `LockPeriod` for each ledger again. Do this after the appends:
-   a lock set first refuses the lost entries dated in the locked period.
+4. The callers that lock periods send their latest `LockPeriod` for each ledger again, with the
+   new ledger ID where step 1 gave one. Do this only after every
+   caller has sent its appends: a lock set first refuses the lost entries dated in the locked period.
 
 A caller must never give a new key to something it sent before: the ledger would take it as a second entry.
 What no caller can send again is lost.
-[The contract](https://github.com/magntre/ledger/blob/main/docs/plugins/README.md) asks a caller to keep a key and
-its content only until the call is answered, so ask whoever runs each caller how long it keeps them.
+[The contract](https://github.com/magntre/ledger/blob/main/docs/plugins/README.md) asks every caller to keep its keys
+and their content for as long as your backups go back, so tell whoever runs each caller how long that is.
 
 A caller restored to an earlier point than the ledger no longer knows keys that the ledger holds, and a
 caller that chooses its keys at random would append the same thing twice. That is why both are restored to
