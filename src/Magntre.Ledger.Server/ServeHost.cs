@@ -37,6 +37,7 @@ internal static class ServeHost
         builder.Services.AddSingleton(provider =>
             LedgerDbContext.CreateOptions(provider.GetRequiredService<NpgsqlDataSource>()));
         builder.Services.AddSingleton<CallLimits>();
+        builder.Services.AddSingleton(new ReadLimits(settings.MaxTrialBalanceRows));
         builder.Services.AddGrpc(options =>
         {
             options.MaxReceiveMessageSize = MaxMessageBytes;

@@ -7,6 +7,7 @@ service LedgerService {
   rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse);
   rpc AppendEntry(AppendEntryRequest) returns (AppendEntryResponse);
   rpc GetBalance(GetBalanceRequest) returns (GetBalanceResponse);
+  rpc GetTrialBalance(GetTrialBalanceRequest) returns (GetTrialBalanceResponse);
 }
 
 message CreateLedgerRequest {
@@ -74,4 +75,23 @@ message CurrencyTotals {
   string currency = 1;
   string debits = 2;
   string credits = 3;
+}
+
+message GetTrialBalanceRequest {
+  string ledger_id = 1;
+  string as_of = 2;
+}
+
+message GetTrialBalanceResponse {
+  repeated TrialBalanceRow rows = 1;
+  string locked_through = 2;
+  bool final = 3;
+}
+
+message TrialBalanceRow {
+  string account_id = 1;
+  string external_id = 2;
+  string currency = 3;
+  string debits = 4;
+  string credits = 5;
 }

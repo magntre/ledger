@@ -10,6 +10,7 @@ namespace Magntre.Ledger.Server;
 internal sealed partial class LedgerGrpcService(
     DbContextOptions<LedgerDbContext> database,
     TimeProvider time,
+    ReadLimits reads,
     ILogger<LedgerStore> ledgerLogger,
     ILogger<AccountStore> accountLogger,
     ILogger<EntryStore> entryLogger,

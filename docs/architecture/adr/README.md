@@ -63,3 +63,4 @@ Status: proposed | accepted (date) | accepted (date), partly superseded by NNNN 
 - [0036](0036-each-row-records-the-caller-that-created-it.md): Each row records the caller that created it
 - [0037](0037-an-entry-is-appended-over-grpc.md): An entry is appended over gRPC
 - [0038](0038-a-balance-is-read-over-grpc.md): A balance is read over gRPC
+- [0039](0039-a-trial-balance-is-read-in-one-capped-statement.md): A trial balance is read in one capped statement

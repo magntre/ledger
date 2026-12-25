@@ -1,7 +1,7 @@
 usage: Magntre.Ledger.Server serve
 
-Runs the ledger server. It serves four gRPC methods yet, CreateLedger, CreateAccount,
-AppendEntry and GetBalance of magntre.ledger.v1.LedgerService. A call needs a token from the platform core whose tenant is a UUID
+Runs the ledger server. It serves five gRPC methods yet, CreateLedger, CreateAccount,
+AppendEntry, GetBalance and GetTrialBalance of magntre.ledger.v1.LedgerService. A call needs a token from the platform core whose tenant is a UUID
 in lower case. The ledger's contract for plugins is in docs/plugins/ of its repository.
 
 How to set it up, with its certificates, the core's configuration and containers, is described at
@@ -21,7 +21,7 @@ and, in magntre-token-reason, the reason that the core's token specification giv
 the server is ready (it holds a key set it can use) a second after it starts, and at each change.
 
 It registers with the core as the target named by {{target-name}}, at start and about every 30
-seconds, with these scopes: {{scopes}}. ledger.read holds GetBalance, ledger.post holds
+seconds, with these scopes: {{scopes}}. ledger.read holds GetBalance and GetTrialBalance, ledger.post holds
 AppendEntry, ledger.accounts holds CreateAccount, ledger.ledgers holds CreateLedger, and the others hold no method yet. A caller granted
 ledger.post for a tenant can move money in every account of every ledger of that tenant. The core's configuration must list the target with
 these scopes and name the caller whose secret the server holds as the one that registers it.
@@ -42,7 +42,7 @@ call waits {{connection-wait-seconds}} seconds for one, opening it included. A c
 call, and one that fails for another reason of the server's (INTERNAL), has a line in the log with
 its method, tenant, kind of failure and trace ID. So has a call whose tenant is not a UUID.
 
-environment, all required but the last. Files are PEM:
+environment, all required but the last two. Files are PEM:
   {{server-connection}}
       connection string of the server role, with the same rules as for check
   {{listen}}
@@ -66,6 +66,9 @@ environment, all required but the last. Files are PEM:
       the issuer that the core puts in its tokens
   {{target-name}}
       the name the core has for this ledger, which a token must be for and which it registers
+  {{max-trial-balance-rows}}
+      optional: the most rows GetTrialBalance answers, one for each account and currency, from 1 to
+      {{largest-trial-balance-rows}}. A trial balance with more is refused whole. {{default-trial-balance-rows}} if not set
   {{insecure-variable}}
       optional, for the database connection, as for check
 

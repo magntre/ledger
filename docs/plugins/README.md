@@ -40,7 +40,7 @@ A grant of a scope gives what the scope says. A method is in exactly one.
 
 | Scope | Gives | Methods |
 |---|---|---|
-| `ledger.read` | every method that only reads | `LedgerService/GetBalance` |
+| `ledger.read` | every method that only reads | `LedgerService/GetBalance`, `LedgerService/GetTrialBalance` |
 | `ledger.post` | appends and reversals | `LedgerService/AppendEntry` |
 | `ledger.accounts` | creating accounts | `LedgerService/CreateAccount` |
 | `ledger.ledgers` | creating ledgers | `LedgerService/CreateLedger` |
@@ -133,6 +133,7 @@ The trailer `magntre-refusal` holds one of these:
 | `UNBALANCED` | debits and credits differ in the currency of `magntre-currency` |
 | `AMOUNT_OVERFLOW` | a side's total in the currency of `magntre-currency` is too large |
 | `PERIOD_LOCKED` | the posting date is on or before `magntre-locked-through`, a date as `YYYY-MM-DD` |
+| `TOO_MANY_ROWS` | the trial balance has more rows than the ledger answers in one call |
 | `OVERDRAWN` | the account of `magntre-account-id` would break its balance rule in `magntre-currency` |
 | `NO_SUCH_LEDGER` | the tenant has no ledger with `ledger_id`, also when another tenant has one |
 | `NO_SUCH_ACCOUNT` | the ledger has no account with an `account_id` of a line |
@@ -167,6 +168,33 @@ account normally has.
 An account with so many lines that they cannot be summed in the time the ledger allows answers `UNAVAILABLE`
 each time.
 
+### `magntre.ledger.v1.LedgerService/GetTrialBalance`
+
+Answers the debit and credit totals of every account of the ledger `ledger_id`, counting every line with a
+posting date on or before `as_of` (`YYYY-MM-DD`, required, any date but `0001-01-01`). The whole answer is read at one moment, so in each
+currency the debits of its rows add up to the credits. A sum over the rows can be above the largest amount.
+
+| Field of the answer | Meaning |
+|---|---|
+| `rows` | one `account_id`, `external_id`, `currency`, `debits` and `credits` for each account and currency that has a line, ordered by `external_id` and then `currency`, both by their ASCII codes. An account with no line is left out |
+| `locked_through`, `final` | as in `GetBalance` |
+
+There are no pages. The ledger answers at most 5,000 rows unless its operator has set another number, up to
+10,000, and refuses a trial balance with more rather than answering part of it. An answer of 10,000 rows is
+below 4 MiB.
+
+| Case | Status | Trailers | What the caller does |
+|---|---|---|---|
+| read | `OK` | | |
+| a field is malformed, and the message names it | `INVALID_ARGUMENT` | | fixes the request |
+| the tenant has no such ledger (`NO_SUCH_LEDGER`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
+| more rows than the ledger answers (`TOO_MANY_ROWS`) | `FAILED_PRECONDITION` | `magntre-refusal` | asks the operator for more rows, or reads account by account with `GetBalance`, whose answers are of different moments and need not balance |
+| a total of an account is above the largest amount | `OUT_OF_RANGE` | `magntre-account-id`, `magntre-currency` | does not send it again |
+| waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
+
+A ledger with so many lines that they cannot be summed in the time the ledger allows answers `UNAVAILABLE`
+each time.
+
 ## Statuses
 
 | Status | When | What the caller does |
@@ -176,7 +204,7 @@ each time.
 | `PERMISSION_DENIED` | the token does not list the method, or its tenant is not a UUID as above | does not send it again |
 | `NOT_FOUND` | the tenant has no ledger with `ledger_id`, also when another tenant has one, or the ledger has no account that a line names | sends it again only after creating what is missing |
 | `ALREADY_EXISTS` | the key has an account with another `balance_rule`, or an entry with other content | does not send it again as it is |
-| `FAILED_PRECONDITION` | an append is refused by a lock or a balance rule | see `AppendEntry` |
+| `FAILED_PRECONDITION` | an append is refused by a lock or a balance rule, or a trial balance is too long | see `AppendEntry` and `GetTrialBalance` |
 | `ABORTED` | it waited too long for another call, on the same key or account | sends it again, waiting longer each time |
 | `RESOURCE_EXHAUSTED` | the message is over 64 KiB, or the ledger has too many calls at once | does not send a message that large again; otherwise sends it again, waiting longer each time |
 | `UNAVAILABLE` | the ledger or its database cannot answer now | sends it again, waiting longer each time |

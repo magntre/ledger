@@ -21,7 +21,8 @@ internal sealed record ServeSettings(
     string Issuer,
     string TargetName,
     DateTime CertificateEnds,
-    IReadOnlyList<LoadedCertificate> Certificates)
+    IReadOnlyList<LoadedCertificate> Certificates,
+    int MaxTrialBalanceRows)
 {
     public const string ListenVariable = "MAGNTRE_LISTEN";
     public const string CertificateVariable = "MAGNTRE_TLS_CERTIFICATE";
@@ -33,6 +34,7 @@ internal sealed record ServeSettings(
     public const string CoreSecretFileVariable = "MAGNTRE_CORE_SECRET_FILE";
     public const string CoreIssuerVariable = "MAGNTRE_CORE_ISSUER";
     public const string TargetNameVariable = "MAGNTRE_TARGET_NAME";
+    public const string MaxTrialBalanceRowsVariable = "MAGNTRE_MAX_TRIAL_BALANCE_ROWS";
 
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
     private const UnixFileMode WritableByOthers = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
@@ -91,6 +93,11 @@ internal sealed record ServeSettings(
         }
 
         var listen = ParseListen(Value(ListenVariable));
+        var trialBalanceRows = Count(
+            environment,
+            MaxTrialBalanceRowsVariable,
+            ReadLimits.DefaultTrialBalanceRows,
+            ReadLimits.LargestTrialBalanceRows);
         var issuer = Value(CoreIssuerVariable);
         var targetName = Value(TargetNameVariable);
         TokenVerifier verifier;
@@ -140,7 +147,21 @@ internal sealed record ServeSettings(
             issuer,
             targetName,
             certificate.NotAfter.ToUniversalTime(),
-            loaded);
+            loaded,
+            trialBalanceRows);
+    }
+
+    private static int Count(IReadOnlyDictionary<string, string?> environment, string variable, int unset, int largest)
+    {
+        var value = environment.GetValueOrDefault(variable);
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return unset;
+        }
+
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var count) && count >= 1 && count <= largest
+            ? count
+            : throw Misconfigured(string.Create(CultureInfo.InvariantCulture, $"{variable} must be a whole number from 1 to {largest}."));
     }
 
     private static IPEndPoint ParseListen(string value) =>
