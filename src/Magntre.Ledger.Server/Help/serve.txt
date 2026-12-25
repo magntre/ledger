@@ -23,7 +23,10 @@ the server is ready (it holds a key set it can use) a second after it starts, an
 It registers with the core as the target named by {{target-name}}, at start and about every 30
 seconds, with these scopes: {{scopes}}. ledger.read holds GetBalance, GetTrialBalance and
 ListAccountLines, ledger.post holds
-AppendEntry, ledger.accounts holds CreateAccount, ledger.ledgers holds CreateLedger, and the others hold no method yet. A caller granted
+AppendEntry, ledger.accounts holds CreateAccount, ledger.ledgers holds CreateLedger and ledger.lock holds
+LockPeriod. A caller granted ledger.lock for a tenant can close the periods of every ledger of that
+tenant, and nothing reopens them. The server locks only for a caller that {{lock-callers}}
+also names. A caller granted
 ledger.post for a tenant can move money in every account of every ledger of that tenant. The core's configuration must list the target with
 these scopes and name the caller whose secret the server holds as the one that registers it.
 Mark ledger.lock there as for certificate callers only and as not to be held together with ledger.post.
@@ -85,6 +88,9 @@ environment, all required but those marked optional. Files are PEM:
       optional: the most database connections the server keeps, from 1 to {{largest-database-connections}}, and
       not less than a Minimum Pool Size of the connection string. Each server has its own, so see that
       PostgreSQL's max_connections holds them all. {{default-database-connections}} if not set
+  {{lock-callers}}
+      optional: the callers (the token's sub) that may lock a period, separated by commas. If not
+      set, no caller can lock.
   {{insecure-variable}}
       optional, for the database connection, as for check
 

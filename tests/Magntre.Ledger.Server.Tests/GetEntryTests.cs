@@ -38,7 +38,7 @@ public sealed class GetEntryTests
     [InlineData(Ledger, "first", "entry_id is not an entry ID.")]
     public async Task A_malformed_field_is_answered_before_anything_is_read(string ledger, string entry, string problem)
     {
-        var service = new LedgerGrpcService(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+        var service = new LedgerGrpcService(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
         var request = new GetEntryRequest { LedgerId = ledger, EntryId = entry };
 
         var refused = await Assert.ThrowsAsync<RpcException>(() => service.GetEntry(request, new FakeCall("billing", Ledger)));

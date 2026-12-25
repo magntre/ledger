@@ -39,6 +39,8 @@ internal static class ServeHost
             LedgerDbContext.CreateOptions(provider.GetRequiredService<NpgsqlDataSource>()));
         builder.Services.AddSingleton(settings.Calls);
         builder.Services.AddSingleton<CallLimits>();
+        builder.Services.AddSingleton<LockRefusals>();
+        builder.Services.AddSingleton(settings.LockCallers);
         builder.Services.AddSingleton(new ReadLimits(settings.MaxTrialBalanceRows, settings.MaxPageSize));
         builder.Services.AddGrpc(options =>
         {

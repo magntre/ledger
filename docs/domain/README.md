@@ -116,8 +116,10 @@ balance rule of an account is enforced by the database alone (ADR 0023).
 - The database refuses the entry, so the rule holds for any writer. Locks are rows of an append-only
   table that the server role may only read and insert, and a row that is not later than the current
   lock is refused. Which caller may lock is decided by the platform core's policy and carried in the
-  token's list of methods (ADR 0024), which does not exist yet, so a lock must not be offered to a caller
-  that also posts entries.
+  token's list of methods (ADR 0024). A caller granted `ledger.lock` can lock any ledger of its tenant, and it
+  must not be granted to a caller that also posts entries. The ledger refuses a lock whose token also lists an
+  append, or has no certificate thumbprint (ADR 0024, ADR 0042). It also locks only for a caller that the
+  operator names in the ledger's configuration, and with none named nobody can lock (ADR 0042).
 
 ## Who created a row
 

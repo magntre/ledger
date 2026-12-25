@@ -54,4 +54,18 @@ internal static partial class ServeLog
         string tenant,
         string? traceId,
         long leftOut);
+
+    [LoggerMessage(
+        EventId = 7,
+        Level = LogLevel.Warning,
+        Message = "Refused a lock: {Reason}, sub {Caller}, tenant {Tenant}, jti {TokenId}. Trace {TraceId}. "
+            + "Lines left out before this one: {LeftOut}")]
+    public static partial void LockRefused(
+        ILogger logger,
+        string reason,
+        string caller,
+        string tenant,
+        string tokenId,
+        string? traceId,
+        long leftOut);
 }

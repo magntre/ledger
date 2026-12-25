@@ -159,7 +159,7 @@ public sealed partial class HelpTests
     [Theory]
     [InlineData(typeof(MigrationRequest), 2)]
     [InlineData(typeof(SchemaLockRequest), 1)]
-    [InlineData(typeof(ServeSettings), 16)]
+    [InlineData(typeof(ServeSettings), 17)]
     public void Every_environment_variable_a_command_reads_is_on_that_commands_page(Type request, int expected)
     {
         var variables = request

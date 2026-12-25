@@ -26,7 +26,8 @@ internal sealed record ServeSettings(
     int MaxTrialBalanceRows,
     int MaxPageSize,
     CallBounds Calls,
-    int MaxDatabaseConnections)
+    int MaxDatabaseConnections,
+    LockCallers LockCallers)
 {
     public const string ListenVariable = "MAGNTRE_LISTEN";
     public const string CertificateVariable = "MAGNTRE_TLS_CERTIFICATE";
@@ -44,6 +45,7 @@ internal sealed record ServeSettings(
     public const string MaxCallerCallsVariable = "MAGNTRE_MAX_CALLER_CALLS";
     public const string MaxTenantCallsVariable = "MAGNTRE_MAX_TENANT_CALLS";
     public const string MaxDatabaseConnectionsVariable = "MAGNTRE_MAX_DATABASE_CONNECTIONS";
+    public const string LockCallersVariable = "MAGNTRE_LOCK_CALLERS";
 
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
     private const UnixFileMode WritableByOthers = UnixFileMode.GroupWrite | UnixFileMode.OtherWrite;
@@ -109,6 +111,10 @@ internal sealed record ServeSettings(
             ReadLimits.LargestTrialBalanceRows);
         var pageSize = Count(environment, MaxPageSizeVariable, ReadLimits.DefaultPageSize, ReadLimits.LargestPageSize);
         var (calls, connections) = Capacity(environment, database.ConnectionString);
+        var lockCallers = LockCallers.Parse(environment.GetValueOrDefault(LockCallersVariable))
+            ?? throw Misconfigured(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{LockCallersVariable} must be caller names separated by commas, each 1 to {CallerName.MaxLength} visible ASCII characters."));
         var issuer = Value(CoreIssuerVariable);
         var targetName = Value(TargetNameVariable);
         TokenVerifier verifier;
@@ -162,7 +168,8 @@ internal sealed record ServeSettings(
             trialBalanceRows,
             pageSize,
             calls,
-            connections);
+            connections,
+            lockCallers);
     }
 
     private static (CallBounds Calls, int Connections) Capacity(

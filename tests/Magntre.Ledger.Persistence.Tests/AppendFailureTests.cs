@@ -23,7 +23,7 @@ public class AppendFailureTests
 
         Assert.All(parameters, parameter => Assert.NotEqual(typeof(string), parameter.ParameterType));
         Assert.All(parameters, parameter => Assert.True(
-            parameter.ParameterType == typeof(ILogger) || parameter.ParameterType == typeof(Guid) || parameter.ParameterType == typeof(long)));
+            parameter.ParameterType == typeof(ILogger) || parameter.ParameterType == typeof(Guid) || parameter.ParameterType == typeof(long) || parameter.ParameterType == typeof(DateOnly)));
     }
 
     [Theory]

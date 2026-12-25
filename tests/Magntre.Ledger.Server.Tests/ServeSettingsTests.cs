@@ -147,6 +147,31 @@ public sealed class ServeSettingsTests : IDisposable
         Refused(2, ServeSettings.MaxPageSizeVariable);
     }
 
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData(" ", "")]
+    [InlineData("closing", "closing")]
+    [InlineData("closing, year-end,closing", "closing year-end")]
+    public void The_callers_that_may_lock_are_none_unless_named(string? value, string expected)
+    {
+        files.Environment[ServeSettings.LockCallersVariable] = value;
+
+        Assert.Equal(expected, string.Join(' ', files.Load().LockCallers.Names.Order(StringComparer.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData(",")]
+    [InlineData("closing,")]
+    [InlineData("closing,,year-end")]
+    [InlineData("year end")]
+    [InlineData("cl\u00f6sing")]
+    public void A_list_of_lock_callers_with_an_empty_or_malformed_name_stops_the_start(string value)
+    {
+        files.Environment[ServeSettings.LockCallersVariable] = value;
+
+        Refused(2, ServeSettings.LockCallersVariable);
+    }
+
     [Fact]
     public void The_limits_have_defaults_that_fit_together()
     {

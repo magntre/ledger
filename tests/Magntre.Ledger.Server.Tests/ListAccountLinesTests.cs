@@ -94,7 +94,7 @@ public sealed class ListAccountLinesTests
     public async Task A_malformed_field_is_answered_before_anything_is_read(
         string ledger, string account, string from, string to, int pageSize, string pageToken, string problem)
     {
-        var service = new LedgerGrpcService(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+        var service = new LedgerGrpcService(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
         var request = new ListAccountLinesRequest
         {
             LedgerId = ledger,

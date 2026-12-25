@@ -44,7 +44,7 @@ A grant of a scope gives what the scope says. A method is in exactly one.
 | `ledger.post` | appends and reversals | `LedgerService/AppendEntry` |
 | `ledger.accounts` | creating accounts | `LedgerService/CreateAccount` |
 | `ledger.ledgers` | creating ledgers | `LedgerService/CreateLedger` |
-| `ledger.lock` | locking a period, and nothing else | none yet |
+| `ledger.lock` | locking a period, and nothing else | `LedgerService/LockPeriod` |
 
 A caller granted `ledger.post` for a tenant can move money in every account of every ledger of that tenant,
 within their balance rules, and can use any entry key of those ledgers, also one that another plugin meant to
@@ -138,6 +138,7 @@ The trailer `magntre-refusal` holds one of these:
 | `NO_SUCH_LEDGER` | the tenant has no ledger with `ledger_id`, also when another tenant has one |
 | `NO_SUCH_ACCOUNT` | the ledger has no account with an `account_id` of a line |
 | `NO_SUCH_ENTRY` | the ledger has no entry with `entry_id` |
+| `LOCK_DATE_TOO_LATE`, `LOCK_TOKEN_ALSO_APPENDS`, `LOCK_TOKEN_UNBOUND`, `LOCK_CALLER_NOT_NAMED` | a lock is refused (see `LockPeriod`) |
 
 ### `magntre.ledger.v1.LedgerService/GetBalance`
 
@@ -260,17 +261,51 @@ that an `AppendEntry` conflicts with, are read.
 | the tenant has no such ledger (`NO_SUCH_LEDGER`), or the ledger no such entry (`NO_SUCH_ENTRY`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
 | waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
 
+### `magntre.ledger.v1.LedgerService/LockPeriod`
+
+Locks a ledger through a date: from then on no entry is appended with a posting date on or before it, by any
+caller. A lock only moves forward. Nothing in the contract reopens one, so a correction to a locked period is a
+new entry dated in an open one.
+
+A caller granted `ledger.lock` can lock every ledger of its tenant. A grant cannot be limited to one ledger yet.
+The ledger refuses a lock whose token has no certificate thumbprint, or also lists `LedgerService/AppendEntry`, so
+that a fault in a posting program cannot close a ledger for good. So the caller that locks has a certificate and does
+not post. The ledger also locks only for a caller that the operator names, by the token's `sub`, in the ledger's
+configuration. It checks all of this before it reads the request's fields.
+
+| Request field | |
+| --- | --- |
+| `ledger_id` | the ledger to lock |
+| `through` | the last date to lock, as `YYYY-MM-DD`; at the latest yesterday in UTC |
+
+The answer's `locked_through` is the date through which the ledger is now locked. It is `through`, or a later
+date if an earlier lock already covered `through`, in which case nothing was written. So a lock has no key: after
+`ABORTED` or an unknown outcome, send it again.
+
+A lock waits for the appends in flight, and the appends that start meanwhile wait behind it and can be answered
+`ABORTED`.
+
+| The call | Status | Trailer | The caller |
+| --- | --- | --- | --- |
+| `through` is after yesterday in UTC (`LOCK_DATE_TOO_LATE`), answered before the ledger is looked up | `FAILED_PRECONDITION` | `magntre-refusal`, `magntre-latest-lock-date` | locks through that date, or waits: the latest date moves forward each UTC day |
+| the tenant has no such ledger (`NO_SUCH_LEDGER`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
+| the token also lists `AppendEntry` (`LOCK_TOKEN_ALSO_APPENDS`) | `PERMISSION_DENIED` | `magntre-refusal` | locks with another caller |
+| the token has no certificate thumbprint (`LOCK_TOKEN_UNBOUND`) | `PERMISSION_DENIED` | `magntre-refusal` | locks with a caller that has a certificate |
+| the ledger's configuration does not name the caller (`LOCK_CALLER_NOT_NAMED`) | `PERMISSION_DENIED` | `magntre-refusal` | has the operator name it |
+| `ledger_id` or `through` is malformed | `INVALID_ARGUMENT` | | fixes the request |
+| waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
+
 ## Statuses
 
 | Status | When | What the caller does |
 |---|---|---|
 | `INVALID_ARGUMENT` | a field is malformed | fixes the request |
 | `UNAUTHENTICATED` | the token is refused; `magntre-token-reason` says why | gets a new token |
-| `PERMISSION_DENIED` | the token does not list the method, or its tenant is not a UUID as above | does not send it again |
+| `PERMISSION_DENIED` | the token does not list the method, its tenant is not a UUID as above, or it may not lock (see `LockPeriod`) | does not send it again |
 | `NOT_FOUND` | the tenant has no ledger with `ledger_id`, also when another tenant has one, or the ledger has no account that a line names | sends it again only after creating what is missing |
 | `ALREADY_EXISTS` | the key has an account with another `balance_rule`, or an entry with other content | does not send it again as it is |
-| `FAILED_PRECONDITION` | an append is refused by a lock or a balance rule, or a trial balance is too long | see `AppendEntry` and `GetTrialBalance` |
-| `ABORTED` | it waited too long for another call, on the same key or account | sends it again, waiting longer each time |
+| `FAILED_PRECONDITION` | an append is refused by a lock or a balance rule, a trial balance is too long, or a lock date is too late | see `AppendEntry`, `GetTrialBalance` and `LockPeriod` |
+| `ABORTED` | it waited too long for another call, on the same key, account or ledger | sends it again, waiting longer each time |
 | `RESOURCE_EXHAUSTED` | the message is over 64 KiB, or the ledger has too many calls at once | does not send a message that large again; otherwise sends it again, waiting longer each time |
 | `UNAVAILABLE` | the ledger or its database cannot answer now | sends it again, waiting longer each time |
 | `OUT_OF_RANGE` | a total of a read is above the largest amount | does not send it again |

@@ -10,6 +10,6 @@ internal static class LedgerScopes
         new("ledger.post", ["/magntre.ledger.v1.LedgerService/AppendEntry"]),
         new("ledger.accounts", ["/magntre.ledger.v1.LedgerService/CreateAccount"]),
         new("ledger.ledgers", ["/magntre.ledger.v1.LedgerService/CreateLedger"]),
-        new("ledger.lock", []),
+        new("ledger.lock", ["/magntre.ledger.v1.LedgerService/LockPeriod"]),
     ];
 }
