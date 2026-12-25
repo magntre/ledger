@@ -17,6 +17,8 @@ only what is too long for the help or changes faster than the executable.
 
 - [Setting up PostgreSQL authentication](postgres-setup.md): TLS, `pg_hba.conf`, a password file or a
   client certificate, and container secrets.
+- [Running PostgreSQL in a container](database-container.md): a database authority and server certificate,
+  and a PostgreSQL that accepts the ledger over TLS only.
 - [Running serve with the platform core](serve-setup.md): certificates, the core's configuration,
   containers and Kubernetes.
 - [Backup and restore](backup-restore.md): what to keep, how to restore it, and what callers have to do
