@@ -1,7 +1,8 @@
 usage: Magntre.Ledger.Server serve
 
-Runs the ledger server. It serves six gRPC methods yet, CreateLedger, CreateAccount,
-AppendEntry, GetBalance, GetTrialBalance and ListAccountLines of magntre.ledger.v1.LedgerService. A call needs a token from the platform core whose tenant is a UUID
+Runs the ledger server. It serves these gRPC methods of magntre.ledger.v1.LedgerService:
+CreateLedger, CreateAccount, AppendEntry, GetBalance, GetEntry, ListAccounts, ListAccountLines,
+GetTrialBalance and LockPeriod. A call needs a token from the platform core whose tenant is a UUID
 in lower case. The ledger's contract for plugins is in docs/plugins/ of its repository.
 
 How to set it up, with its certificates, the core's configuration and containers, is described at
@@ -21,8 +22,8 @@ and, in magntre-token-reason, the reason that the core's token specification giv
 the server is ready (it holds a key set it can use) a second after it starts, and at each change.
 
 It registers with the core as the target named by {{target-name}}, at start and about every 30
-seconds, with these scopes: {{scopes}}. ledger.read holds GetBalance, GetTrialBalance and
-ListAccountLines, ledger.post holds
+seconds, with these scopes: {{scopes}}. ledger.read holds GetBalance, GetEntry,
+ListAccounts, ListAccountLines and GetTrialBalance, ledger.post holds
 AppendEntry, ledger.accounts holds CreateAccount, ledger.ledgers holds CreateLedger and ledger.lock holds
 LockPeriod. A caller granted ledger.lock for a tenant can close the periods of every ledger of that
 tenant, and nothing reopens them. The server locks only for a caller that {{lock-callers}}
