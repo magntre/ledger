@@ -52,25 +52,7 @@ The server needs its certificate and key, and three authorities that must be sep
 issues the server certificates of plugins, the ledger's among them (`server-ca`), the one that issues
 caller certificates (`caller-ca`) and the one that issued the core's server certificate (`core-ca`).
 
-A core set up as
-[its page](https://github.com/magntre/core/blob/aca42a231e7d/docs/operator/README.md#making-the-certificates) says
-has all three already, under other names:
-
-| Here | On the core's page |
-| --- | --- |
-| `server-ca` | `plugin-ca`, not the core's `server-ca` |
-| `caller-ca` | `caller-ca` |
-| `core-ca` | the core's `server-ca` |
-
-The keys of those authorities stay where they are. Run `mkdir ca pki`, and copy the certificates `plugin-ca.crt` to
-`pki/server-ca.pem`, `caller-ca.crt` to `pki/caller-ca.pem` and the core's `server-ca.crt` to `pki/core-ca.pem`. Then
-run the commands below without the `mkdir` line, the three `authority` lines and `openssl x509`. Sign the request
-as the core's page does for a target: copy `ca/server.csr` and `ca/server.ext` to the host that keeps
-`plugin-ca.key`, run there the line below, and copy `server.pem` back to `pki/`, with mode 644.
-
-```sh
-openssl x509 -req -in server.csr -CA plugin-ca.crt -CAkey plugin-ca.key -days 90 -extfile server.ext -out server.pem
-```
+With a core that is already running, read what follows the commands before you run them.
 
 On a machine of your own with OpenSSL 3.5 or later, in a folder outside any repository, with the ledger's
 host name in the first line:
@@ -99,6 +81,26 @@ openssl x509 -req -in ca/server.csr -CA pki/server-ca.pem -CAkey ca/server-ca.ke
 chmod 755 pki
 chmod 644 pki/*.pem
 chmod 400 pki/server.key
+```
+
+A core set up as
+[its page](https://github.com/magntre/core/blob/aca42a231e7d/docs/operator/README.md#making-the-certificates) says
+has all three already, under other names:
+
+| Here | On the core's page |
+| --- | --- |
+| `server-ca` | `plugin-ca`, not the core's `server-ca` |
+| `caller-ca` | `caller-ca` |
+| `core-ca` | the core's `server-ca` |
+
+The keys of those authorities stay where they are. Run `mkdir ca pki`, and copy the certificates `plugin-ca.crt` to
+`pki/server-ca.pem`, `caller-ca.crt` to `pki/caller-ca.pem` and the core's `server-ca.crt` to `pki/core-ca.pem`. Then
+run the commands above without the `mkdir` line, the three `authority` lines and `openssl x509`. Sign the request
+as the core's page does for a target: copy `ca/server.csr` and `ca/server.ext` to the host that keeps
+`plugin-ca.key`, run there the line below, and copy `server.pem` back to `pki/`, with mode 644.
+
+```sh
+openssl x509 -req -in server.csr -CA plugin-ca.crt -CAkey plugin-ca.key -days 90 -extfile server.ext -out server.pem
 ```
 
 - The authorities made here last three years and the server certificate 90 days. The log warns before a certificate
