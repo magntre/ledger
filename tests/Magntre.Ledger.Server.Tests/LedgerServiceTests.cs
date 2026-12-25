@@ -151,6 +151,7 @@ public sealed class LedgerServiceTests : IDisposable
         Assert.Equal(Tenant, conflict.Trailers.GetValue("magntre-account-id"));
         var missing = Assert.Throws<RpcException>(() => LedgerGrpcService.Answer(new NoSuchLedger()));
         Assert.Equal(StatusCode.NotFound, missing.StatusCode);
+        Assert.Equal("NO_SUCH_LEDGER", missing.Trailers.GetValue("magntre-refusal"));
         var busy = Assert.Throws<RpcException>(() => LedgerGrpcService.Answer(new AccountBusy()));
         Assert.Equal(StatusCode.Aborted, busy.StatusCode);
     }

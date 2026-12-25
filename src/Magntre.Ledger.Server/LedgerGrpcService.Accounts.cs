@@ -44,7 +44,7 @@ internal sealed partial class LedgerGrpcService
         AccountConflict conflict => throw new RpcException(
             new Status(StatusCode.AlreadyExists, "The key has an account with another balance_rule."),
             new Metadata { { AccountIdTrailer, conflict.Id.ToString() } }),
-        NoSuchLedger => throw Refused(StatusCode.NotFound, "The tenant has no ledger with this ledger_id."),
+        NoSuchLedger => throw NoSuchLedgerRefusal(),
         AccountBusy => throw Refused(StatusCode.Aborted, "Another create of this key is under way. Send it again."),
     };
 }
