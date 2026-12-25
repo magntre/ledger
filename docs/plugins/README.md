@@ -40,7 +40,7 @@ A grant of a scope gives what the scope says. A method is in exactly one.
 
 | Scope | Gives | Methods |
 |---|---|---|
-| `ledger.read` | every method that only reads | `LedgerService/GetBalance`, `LedgerService/GetTrialBalance`, `LedgerService/ListAccountLines`, `LedgerService/ListAccounts` |
+| `ledger.read` | every method that only reads | `LedgerService/GetBalance`, `LedgerService/GetTrialBalance`, `LedgerService/ListAccountLines`, `LedgerService/ListAccounts`, `LedgerService/GetEntry` |
 | `ledger.post` | appends and reversals | `LedgerService/AppendEntry` |
 | `ledger.accounts` | creating accounts | `LedgerService/CreateAccount` |
 | `ledger.ledgers` | creating ledgers | `LedgerService/CreateLedger` |
@@ -137,6 +137,7 @@ The trailer `magntre-refusal` holds one of these:
 | `OVERDRAWN` | the account of `magntre-account-id` would break its balance rule in `magntre-currency` |
 | `NO_SUCH_LEDGER` | the tenant has no ledger with `ledger_id`, also when another tenant has one |
 | `NO_SUCH_ACCOUNT` | the ledger has no account with an `account_id` of a line |
+| `NO_SUCH_ENTRY` | the ledger has no entry with `entry_id` |
 
 ### `magntre.ledger.v1.LedgerService/GetBalance`
 
@@ -243,6 +244,20 @@ and otherwise in none.
 | read | `OK` | | |
 | a field is malformed, or the token is not of this list, and the message names it | `INVALID_ARGUMENT` | | fixes the request; if the token is refused, starts again without it |
 | the tenant has no such ledger (`NO_SUCH_LEDGER`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
+| waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
+
+### `magntre.ledger.v1.LedgerService/GetEntry`
+
+Reads the entry `entry_id` of the ledger `ledger_id`: its `entry_id`, `external_id`, `posting_date` as `YYYY-MM-DD`
+and `lines`. Each line has `account_id`, `side`, `amount` and `currency` as `AppendEntry` takes them, in the order
+they were appended in. It is how the other side of a line of `ListAccountLines`, and the entry
+that an `AppendEntry` conflicts with, are read.
+
+| Case | Status | Trailers | What the caller does |
+|---|---|---|---|
+| read | `OK` | | |
+| a field is malformed, and the message names it | `INVALID_ARGUMENT` | | fixes the request |
+| the tenant has no such ledger (`NO_SUCH_LEDGER`), or the ledger no such entry (`NO_SUCH_ENTRY`) | `NOT_FOUND` | `magntre-refusal` | fixes the request |
 | waited too long for a lock | `ABORTED` | | sends it again, waiting longer each time |
 
 ## Statuses

@@ -42,6 +42,8 @@ public sealed class AppendEntryCallTests(ClonedDatabase database) : IClassFixtur
         var listed = await client.AccountsAsync(first, new ListAccountsRequest { LedgerId = ledger });
 
         Assert.Equal(["billing:cash", "billing:sales"], listed.Accounts.Select(account => account.ExternalId));
+        var one = await client.EntryAsync(first, new GetEntryRequest { LedgerId = ledger, EntryId = lines.Lines[0].EntryId });
+        Assert.Equal(("billing:invoice-1", 2), (one.ExternalId, one.Lines.Count));
         Assert.Equal(["billing:invoice-1 250"], lines.Lines.Select(line => $"{line.EntryExternalId} {line.Amount}"));
         Assert.Equal(appended, repeated);
         Assert.Equal(StatusCode.AlreadyExists, conflict.StatusCode);

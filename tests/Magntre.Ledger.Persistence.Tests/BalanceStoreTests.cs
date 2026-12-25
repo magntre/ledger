@@ -293,6 +293,27 @@ public class BalanceStoreTests(ClonedDatabase database) : IClassFixture<ClonedDa
         Assert.Equal(new AccountListNoSuchLedger(), await stranger.ListAsync(books.Ledger, null, 1, Cancel));
     }
 
+    [Fact]
+    public async Task AnEntry_IsReadWithItsLines_ForTheLedgerOfTheTenant()
+    {
+        var books = await BooksAsync();
+        await AppendAsync(books, "invoice-1", Day(3), (books.Cash, Usd, 250, Side.Debit), (books.Sales, Usd, 250, Side.Credit));
+        var appended = new EntryId((Guid)(await database.QueryAsync($"SELECT id FROM entries WHERE tenant_id = '{books.Tenant}'"))[0][0]!);
+        var store = new EntryReadStore(Context(books), new AppendSettings(), new CapturingLogger());
+
+        var entry = Assert.IsType<EntryFound>(await store.ReadAsync(books.Ledger, appended, Cancel)).Entry;
+
+        Assert.Equal((appended, Day(3)), (entry.Id, entry.PostingDate));
+        Assert.Equal(
+            [(books.Cash, Side.Debit, (Int128)250), (books.Sales, Side.Credit, 250)],
+            entry.Lines.Select(line => (line.Account.Value, line.Side, line.Money.Amount)));
+        Assert.Equal(new EntryNoSuchEntry(), await store.ReadAsync(books.Ledger, new EntryId(Guid.CreateVersion7()), Cancel));
+        var sibling = await BooksAsync(books.Tenant);
+        Assert.Equal(new EntryNoSuchEntry(), await store.ReadAsync(sibling.Ledger, appended, Cancel));
+        var stranger = new EntryReadStore(Context(books with { Tenant = new TenantId(Guid.NewGuid()) }), new AppendSettings(), new CapturingLogger());
+        Assert.Equal(new EntryNoSuchLedger(), await stranger.ReadAsync(books.Ledger, appended, Cancel));
+    }
+
     private static DateOnly Day(int day) => new(2026, 12, day);
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;

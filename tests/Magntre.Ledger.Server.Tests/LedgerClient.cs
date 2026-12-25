@@ -19,6 +19,7 @@ internal sealed class LedgerClient : IAsyncDisposable
     private const string TrialBalance = "/magntre.ledger.v1.LedgerService/GetTrialBalance";
     private const string AccountLines = "/magntre.ledger.v1.LedgerService/ListAccountLines";
     private const string Accounts = "/magntre.ledger.v1.LedgerService/ListAccounts";
+    private const string OneEntry = "/magntre.ledger.v1.LedgerService/GetEntry";
 
     private readonly Signer signer;
     private readonly WebApplication application;
@@ -115,6 +116,12 @@ internal sealed class LedgerClient : IAsyncDisposable
 
     public async Task<ListAccountsResponse> AccountsAsync(string tenant, ListAccountsRequest request) =>
         await CallAsync(tenant, Accounts, compress: false, (client, headers) => client.ListAccountsAsync(
+            request,
+            headers,
+            cancellationToken: TestContext.Current.CancellationToken));
+
+    public async Task<GetEntryResponse> EntryAsync(string tenant, GetEntryRequest request) =>
+        await CallAsync(tenant, OneEntry, compress: false, (client, headers) => client.GetEntryAsync(
             request,
             headers,
             cancellationToken: TestContext.Current.CancellationToken));

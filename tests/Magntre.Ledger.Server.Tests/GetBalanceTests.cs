@@ -61,7 +61,7 @@ public sealed class GetBalanceTests
     [InlineData(Id, Id, "", "as_of is not a date.")]
     public async Task A_malformed_field_is_answered_before_anything_is_read(string ledger, string account, string asOf, string problem)
     {
-        var service = new LedgerGrpcService(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
+        var service = new LedgerGrpcService(null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!);
         var request = new GetBalanceRequest { LedgerId = ledger, AccountId = account, AsOf = asOf };
 
         var refused = await Assert.ThrowsAsync<RpcException>(() => service.GetBalance(request, new FakeCall("billing", Id)));

@@ -8,6 +8,7 @@ internal enum MissingRefusal
 {
     NoSuchLedger,
     NoSuchAccount,
+    NoSuchEntry,
 }
 
 internal sealed partial class LedgerGrpcService
