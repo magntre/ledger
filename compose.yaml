@@ -48,9 +48,11 @@ services:
       - /var/lib/postgresql:size=1g
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
-      interval: 1s
+      interval: 30s
       timeout: 3s
-      retries: 30
+      retries: 4
+      start_period: 60s
+      start_interval: 1s
     networks: [db]
 
   buf:

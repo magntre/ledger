@@ -16,7 +16,7 @@ of date. A test run that finds no tests fails. Package licenses are recorded in
 
 `./dev <tool> [args...]` runs the `dotnet`, `dotnet-db` or `buf` service from
 `compose.yaml` with `docker compose run --rm`. Arguments and the exit code pass through
-unchanged. Requirements: Docker with the Compose plugin.
+unchanged. Requirements: Docker Engine 25 or later with the Compose plugin.
 
 `./dev buf lint` lints the copy of the ledger's contract in `proto/` with the rules of `buf.yaml`. The copies of the platform core's `.proto` files (see Calls to the platform core) are linted in the
 core's repository.

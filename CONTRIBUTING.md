@@ -18,7 +18,7 @@ follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Development
 
-You need Git and Docker with the Compose plugin. Every tool runs in a container
+You need Git and Docker Engine 25 or later with the Compose plugin. Every tool runs in a container
 through `./dev`; [docs/dev/](docs/dev/README.md) covers the commands, tests,
 migrations and build policy.
 
