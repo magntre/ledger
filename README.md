@@ -56,7 +56,7 @@ flowchart LR
 
 ## Getting started
 
-You need Git and Docker with the Compose plugin. Nothing else is installed on
+You need Git and Docker Engine 25 or later with the Compose plugin. Nothing else is installed on
 your machine: every tool runs in a container through `./dev`.
 
 ```sh
